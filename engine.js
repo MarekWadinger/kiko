@@ -1,0 +1,217 @@
+// Audio in and out, the live pitch graph, and sung phrases with scoring.
+import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
+
+const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
+const BLACK = new Set([1, 3, 6, 8, 10]);
+export const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
+export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
+
+// current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
+// as long as the app; watch() adds hooks that the next cancel() drops.
+export const eng = { ctx: null, mic: false, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+
+let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
+const trail = [], recent = [], waiters = [], temp = new Set();
+
+export class Cancelled extends Error {}
+export const token = () => session;
+// Resolves like p, but throws Cancelled if cancel() ran meanwhile, which ends the flow awaiting it.
+export const guard = (tok, p) => p.then((v) => { if (tok !== session) throw new Cancelled(); return v; });
+export const now = () => eng.ctx.currentTime;
+const sleepUntil = (t) => new Promise((r) => waiters.push({ t, r }));
+export const sleep = (sec) => sleepUntil(now() + sec);
+export const watch = (f) => { temp.add(f); return () => temp.delete(f); };
+
+function newBus() {
+  bus?.disconnect();
+  bus = eng.ctx.createGain();
+  bus.connect(eng.ctx.destination);
+}
+
+// Silences scheduled notes and drops pending sleeps, so whatever was running never wakes up.
+export function cancel() {
+  session++;
+  targets = [];
+  waiters.length = 0;
+  temp.clear();
+  if (eng.ctx) newBus();
+}
+
+// A soft piano-ish tone: harmonics make low bass notes audible on phone speakers.
+export function tone(m, when, dur, vol = 0.35) {
+  const f = midiToFreq(m), g = eng.ctx.createGain();
+  g.connect(bus);
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(vol, when + 0.02);
+  g.gain.setTargetAtTime(vol * 0.5, when + 0.05, 0.4);
+  g.gain.setTargetAtTime(0, when + dur - 0.06, 0.02);
+  [1, 0.5, 0.3, 0.15].forEach((a, i) => {
+    const o = eng.ctx.createOscillator(), og = eng.ctx.createGain();
+    o.frequency.value = f * (i + 1);
+    og.gain.value = a / 2;
+    o.connect(og).connect(g);
+    o.start(when);
+    o.stop(when + dur + 0.2);
+  });
+}
+
+export async function startAudio() {
+  if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; // iOS: play despite the silent switch
+  eng.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await eng.ctx.resume();
+  newBus();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    analyser = eng.ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    eng.ctx.createMediaStreamSource(stream).connect(analyser);
+    buf = new Float32Array(analyser.fftSize);
+    eng.mic = true;
+  } catch (e) {
+    console.warn('microphone unavailable', e);
+  }
+  last = now();
+  requestAnimationFrame(loop);
+}
+
+// Call and response: the notes play (grey bars), then the same bars come back for you to sing.
+// listen = false plays only the first note as a cue. Returns per note { score: share in tune, cents: average miss }.
+export async function phrase(notes, beat, { listen = true } = {}) {
+  const t0 = now() + 0.4, cue = listen ? notes : notes.slice(0, 1), cueBeat = listen ? beat : Math.min(beat, 1.2);
+  targets = [];
+  cue.forEach((m, i) => {
+    const a = t0 + i * cueBeat;
+    tone(m, a, cueBeat * 0.92);
+    targets.push({ t0: a, t1: a + cueBeat * 0.92, midi: m, listen: true });
+  });
+  const sing0 = t0 + cue.length * cueBeat + 0.7;
+  const sing = notes.map((m, i) => ({ t0: sing0 + i * beat, t1: sing0 + (i + 0.92) * beat, midi: m, hit: 0, n: 0, dev: 0, dn: 0 }));
+  targets.push(...sing);
+  await sleepUntil(sing0 + notes.length * beat);
+  return sing.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  const t = now(), dt = Math.min(t - last, 0.1);
+  last = t;
+
+  let m = null;
+  if (analyser) {
+    analyser.getFloatTimeDomainData(buf);
+    let ss = 0;
+    for (let i = 0; i < buf.length; i++) ss += buf[i] * buf[i];
+    eng.rms = Math.sqrt(ss / buf.length);
+    const p = detectPitch(buf, eng.ctx.sampleRate);
+    if (p) m = freqToMidi(p.freq);
+  }
+  // Median of the last 5 frames drops single-frame octave jumps.
+  recent.push(m);
+  if (recent.length > 5) recent.shift();
+  const voiced = recent.filter((x) => x !== null).sort((a, b) => a - b);
+  eng.current = m !== null && voiced.length >= 3 ? voiced[voiced.length >> 1] : null;
+
+  // While a reference note plays, the mic hears the speaker: don't draw or score that.
+  eng.listening = targets.some((x) => x.listen && t >= x.t0 && t <= x.t1 + 0.3);
+  const mine = eng.listening ? null : eng.current;
+  trail.push({ t, m: mine });
+  while (trail.length && trail[0].t < t - PAST) trail.shift();
+  if (mine !== null) {
+    eng.view.lo = Math.min(eng.view.lo, Math.floor(mine) - 2);
+    eng.view.hi = Math.max(eng.view.hi, Math.ceil(mine) + 2);
+  }
+
+  for (const s of targets) {
+    if (s.listen) continue;
+    const grace = Math.min(0.2, (s.t1 - s.t0) / 4); // time to find the note
+    if (t > s.t0 + grace && t < s.t1) {
+      s.n++;
+      if (mine !== null) {
+        const d = Math.abs(mine - s.midi);
+        s.dev += Math.min(d, 2); // cap so one octave slip doesn't swamp the average
+        s.dn++;
+        if (d * 100 <= eng.tol) s.hit++;
+      }
+    } else if (t >= s.t1 && s.score === undefined) {
+      s.score = s.n ? s.hit / s.n : 0;
+      eng.onNote?.(s);
+    }
+  }
+  for (let i = waiters.length - 1; i >= 0; i--) if (t >= waiters[i].t) waiters.splice(i, 1)[0].r();
+  eng.onFrame.forEach((f) => f(t, dt));
+  temp.forEach((f) => f(t, dt));
+  readout();
+  if (cv.offsetParent) draw(t);
+}
+
+export const verdict = (score) => (score >= 0.9 ? 'Perfect' : score >= 0.7 ? 'Great' : score >= 0.4 ? 'Good' : 'Miss');
+const devColor = (cents) => (cents <= eng.tol ? '#3ddc84' : cents <= eng.tol * 2 ? '#ffc53d' : '#ff5c5c');
+const scoreColor = (s) => (s >= 0.7 ? '#3ddc84cc' : s >= 0.4 ? '#ffc53dcc' : '#ff5c5ccc');
+
+function readout() {
+  const dot = document.getElementById('dot'), c0 = eng.current;
+  if (c0 === null) {
+    document.getElementById('note').textContent = eng.mic ? '–' : 'No mic';
+    document.getElementById('cents').textContent = '';
+    document.getElementById('hz').textContent = '';
+    dot.hidden = true;
+    return;
+  }
+  const r = Math.round(c0), c = Math.round((c0 - r) * 100);
+  document.getElementById('note').textContent = midiName(r);
+  document.getElementById('cents').textContent = `${c > 0 ? '+' : ''}${c}¢`;
+  document.getElementById('hz').textContent = `${midiToFreq(c0).toFixed(1)} Hz`;
+  dot.hidden = false;
+  dot.style.left = `${50 + c}%`;
+  dot.style.background = devColor(Math.abs(c));
+  if (r !== shownKey) {
+    document.querySelector('#keys .sung')?.classList.remove('sung');
+    document.querySelector(`#keys [data-m="${r}"]`)?.classList.add('sung');
+    shownKey = r;
+  }
+}
+
+const cv = document.getElementById('graph'), g = cv.getContext('2d');
+function draw(t) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const { lo, hi } = eng.view, rowH = H / (hi - lo + 1);
+  const y = (m) => H - ((m - lo + 0.5) / (hi - lo + 1)) * H;
+  const x = (s) => ((s - t + PAST) / (PAST + FUTURE)) * W;
+
+  g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
+  g.textBaseline = 'middle';
+  for (let m = lo; m <= hi; m++) {
+    const black = isBlack(m);
+    if (black) { g.fillStyle = '#ffffff07'; g.fillRect(0, y(m) - rowH / 2, W, rowH); }
+    if (m % 12 === 0) { g.fillStyle = '#ffffff28'; g.fillRect(0, y(m) + rowH / 2, W, 1); }
+    if (!black && rowH > 6) { g.fillStyle = '#ffffff55'; g.fillText(midiName(m), 4, y(m)); }
+  }
+  for (const s of targets) {
+    const x0 = x(s.t0), x1 = x(s.t1);
+    if (x1 < 0 || x0 > W) continue;
+    g.fillStyle = s.listen ? '#ffffff30' : s.score === undefined ? '#4f8cff99' : scoreColor(s.score);
+    g.fillRect(x0, y(s.midi) - rowH * 0.45, x1 - x0, rowH * 0.9);
+    if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
+    if (s.score !== undefined) {
+      g.fillStyle = '#fff';
+      g.font = 'bold 13px system-ui';
+      g.fillText(verdict(s.score), x0, y(s.midi) - rowH * 0.45 - 9);
+      g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
+    }
+  }
+  g.fillStyle = '#ffffff50';
+  g.fillRect(x(t), 0, 1.5, H);
+
+  g.lineWidth = 3;
+  g.lineCap = 'round';
+  for (let i = 1; i < trail.length; i++) {
+    const a = trail[i - 1], b = trail[i];
+    if (a.m === null || b.m === null) continue;
+    const tgt = targets.find((s) => !s.listen && b.t >= s.t0 && b.t <= s.t1);
+    g.strokeStyle = devColor(Math.abs(b.m - (tgt ? tgt.midi : Math.round(b.m))) * 100);
+    g.beginPath(); g.moveTo(x(a.t), y(a.m)); g.lineTo(x(b.t), y(b.m)); g.stroke();
+  }
+}

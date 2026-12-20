@@ -13,17 +13,18 @@ Allow the microphone when asked. Headphones help, and on iPhone turn off silent 
 
 | Tab | What you do |
 | --- | --- |
-| Tuner | Sing anything and see your pitch on a piano roll; tap keys to hear notes |
-| Range | Find your lowest and highest comfortable notes and your voice type |
-| Match | Hear a note, sing it back; notes you miss come back more often |
-| Warm-ups | Call-and-response scales and arpeggios that climb through your range |
-| Ear | Name intervals by ear, with a song that starts with each one |
+| Today | A guided 10–15 minute session: posture, a measured breath hiss, sirens, humming, your next lesson, an ear quiz and a cool-down |
+| Course | 28 lessons in 7 units (first notes, steps, leaps, control, memory, ear, mastery); 1–3 stars each, and stars unlock the next |
+| Practice | Live tuner with a piano keyboard, a drill of the notes you miss most, free warm-ups and the range check |
+| Progress | Level, XP, streaks, trends in accuracy, pitch error, breath and range, a map of your notes, and badges |
+
+XP fills a daily goal and levels you up; a streak counts the days you reach the goal.
 
 ## Develop
 
 ```sh
 python3 -m http.server 8765   # then open http://localhost:8765
-node test.mjs                  # pitch detector tests
+node test.mjs                  # pitch detector, course and game tests
 ```
 
 The microphone needs HTTPS or localhost.
