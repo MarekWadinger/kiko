@@ -60,6 +60,10 @@
   .meter { position: relative; height: 8px; background: var(--card); border-radius: 4px; margin: 4px 0 8px; }
   .meter::after { content: ''; position: absolute; left: 50%; top: -3px; width: 2px; height: 14px; background: var(--dim); }
   #dot { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--green); transition: left .08s; }
+  .mic { height: 4px; background: var(--card); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  #micbar { height: 100%; width: 0; background: var(--dim); transition: width .06s; }
+  #micinfo { color: var(--yellow); }
+  #micinfo:empty { display: none; }
   canvas { width: 100%; height: 36vh; min-height: 220px; background: var(--card); border-radius: 12px; display: block; }
   .kb { display: flex; gap: 6px; align-items: stretch; margin: 10px 0; }
   #keys { position: relative; flex: 1; height: 110px; display: flex; }
@@ -155,6 +159,8 @@
         <div class="readout"><span id="note">–</span><span id="cents"></span><span id="hz"></span><span id="combo"></span></div>
         <div class="meter"><div id="dot" hidden></div></div>
         <canvas id="graph"></canvas>
+        <div class="mic" title="Microphone level"><div id="micbar"></div></div>
+        <p id="micinfo" class="hint"></p>
       </div>
     </div>
     <div class="kb"><button id="kbDown" aria-label="Lower octave">◀</button><div id="keys"></div><button id="kbUp" aria-label="Higher octave">▶</button></div>

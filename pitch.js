@@ -11,8 +11,8 @@ export const midiName = (m) => {
 // McLeod pitch method: normalised autocorrelation (NSDF), then the first peak within 90% of the
 // highest one. Taking the first, not the highest, is what avoids octave errors on low voices.
 // http://www.cs.otago.ac.nz/tartini/papers/A_Smarter_Way_to_Find_Pitch.pdf
-// minRms 0.002 is about -54 dBFS: soft singing on an iPhone mic. Noise is rejected by clarity, not loudness.
-export function detectPitch(buf, sr, { minHz = 60, maxHz = 1100, minRms = 0.002, minClarity = 0.7 } = {}) {
+// minRms 0.001 is -60 dBFS: soft singing on an iPhone mic. Noise is rejected by clarity, not loudness.
+export function detectPitch(buf, sr, { minHz = 60, maxHz = 1100, minRms = 0.001, minClarity = 0.7 } = {}) {
   const n = buf.length;
   let ss = 0;
   for (let i = 0; i < n; i++) ss += buf[i] * buf[i];

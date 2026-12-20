@@ -8,7 +8,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set();
@@ -55,23 +55,59 @@ export function tone(m, when, dur, vol = 0.35) {
   });
 }
 
+// iPhone order: the microphone first, then the AudioContext. Opening the mic switches the iOS audio
+// session, which pauses a context that is already running, and a paused context feeds the analyser
+// silence. While the mic is open, WebKit also lets the context start without a fresh tap.
 export async function startAudio() {
   if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; // iOS: play despite the silent switch
-  eng.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  await eng.ctx.resume();
-  newBus();
+  let stream = null;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    analyser = eng.ctx.createAnalyser();
-    analyser.fftSize = 4096;
-    eng.ctx.createMediaStreamSource(stream).connect(analyser);
-    buf = new Float32Array(analyser.fftSize);
-    eng.mic = true;
+    stream = await openMic();
   } catch (e) {
+    eng.error = `${e.name}: ${e.message}`;
     console.warn('microphone unavailable', e);
   }
+  eng.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  eng.ctx.resume().catch(() => {});
+  newBus();
+  if (stream) connectMic(stream);
   last = now();
   requestAnimationFrame(loop);
+}
+
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+
+let micStream = null, micSource = null;
+function connectMic(stream) {
+  micSource?.disconnect();
+  micStream = stream;
+  analyser = eng.ctx.createAnalyser();
+  analyser.fftSize = 4096;
+  micSource = eng.ctx.createMediaStreamSource(stream);
+  micSource.connect(analyser);
+  // Safari can skip nodes that lead nowhere: route the analyser to the speakers at zero volume.
+  const mute = eng.ctx.createGain();
+  mute.gain.value = 0;
+  analyser.connect(mute).connect(eng.ctx.destination);
+  buf = new Float32Array(analyser.fftSize);
+  eng.mic = true;
+  eng.error = '';
+}
+
+// iOS pauses ("interrupted") the context on calls, Siri or the lock screen, and ends the mic track when
+// the app goes to the background: wake both up again.
+let wakeAt = 0;
+export async function revive() {
+  if (!eng.ctx) return;
+  if (eng.ctx.state !== 'running') {
+    // A mic input that lived through a pause can come back at the wrong speed (89¢ sharp in WebKit): rebuild it.
+    try { await eng.ctx.resume(); } catch { return; }
+    if (eng.ctx.state === 'running' && micStream) connectMic(micStream);
+  }
+  if (micStream && micStream.getAudioTracks().every((t) => t.readyState === 'ended')) {
+    micStream = null;
+    try { connectMic(await openMic()); } catch (e) { eng.error = `${e.name}: ${e.message}`; }
+  }
 }
 
 // Call and response: the notes play (grey bars), then the same bars come back for you to sing.
@@ -93,6 +129,7 @@ export async function phrase(notes, beat, { listen = true } = {}) {
 
 function loop() {
   requestAnimationFrame(loop);
+  if (performance.now() > wakeAt) { wakeAt = performance.now() + 1000; revive(); }
   const t = now(), dt = Math.min(t - last, 0.1);
   last = t;
 
@@ -148,7 +185,21 @@ export const verdict = (score) => (score >= 0.9 ? 'Perfect' : score >= 0.7 ? 'Gr
 const devColor = (cents) => (cents <= eng.tol ? '#3ddc84' : cents <= eng.tol * 2 ? '#ffc53d' : '#ff5c5c');
 const scoreColor = (s) => (s >= 0.7 ? '#3ddc84cc' : s >= 0.4 ? '#ffc53dcc' : '#ff5c5ccc');
 
+// The level bar shows sound arriving even when no note is recognised; the line under it says why not.
+let silentSince = null;
+function micStatus() {
+  const db = eng.rms > 0 ? 20 * Math.log10(eng.rms) : -100; // -70 dB (silence) .. -10 dB (loud) fills the bar
+  document.getElementById('micbar').style.width = `${Math.max(0, Math.min(100, ((db + 70) / 60) * 100))}%`;
+  silentSince = eng.rms === 0 ? silentSince ?? performance.now() : null;
+  document.getElementById('micinfo').textContent =
+    !eng.mic ? `Microphone off (${eng.error || 'not allowed'}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.`
+    : eng.ctx.state !== 'running' ? `Audio is paused by the system (${eng.ctx.state}). Tap anywhere to wake it.`
+    : silentSince && performance.now() - silentSince > 2000 ? 'The microphone sends pure silence. Close the app fully (swipe it away) and open it again.'
+    : '';
+}
+
 function readout() {
+  micStatus();
   const dot = document.getElementById('dot'), c0 = eng.current;
   if (c0 === null) {
     document.getElementById('note').textContent = eng.mic ? '–' : 'No mic';
@@ -215,3 +266,5 @@ function draw(t) {
     g.beginPath(); g.moveTo(x(a.t), y(a.m)); g.lineTo(x(b.t), y(b.m)); g.stroke();
   }
 }
+
+window.singEngine = eng; // for debugging from the console

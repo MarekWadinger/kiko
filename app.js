@@ -1,5 +1,5 @@
 import { midiName } from './pitch.js';
-import { eng, startAudio, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, startAudio, revive, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { UNITS, LESSONS, VOICES, voiceOf, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso } from './game.js';
 
@@ -15,9 +15,9 @@ const persist = () => { localStorage.setItem('stats', JSON.stringify(stats)); lo
 setInterval(persist, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) persist();
-  else if (eng.ctx) { eng.ctx.resume(); wakeLock(); }
+  else if (eng.ctx) { revive(); wakeLock(); }
 });
-document.addEventListener('pointerdown', () => eng.ctx?.resume());
+document.addEventListener('pointerdown', revive);
 const wakeLock = () => navigator.wakeLock?.request('screen').catch(() => {});
 
 eng.onFrame.add((t, dt) => { if (eng.current !== null && !eng.listening) day(stats).sec += dt; });
