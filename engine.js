@@ -8,7 +8,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, error: '', current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', micMode: 'raw', clarity: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set();
@@ -75,7 +75,26 @@ export async function startAudio() {
   requestAnimationFrame(loop);
 }
 
-const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+// Two ways iOS can deliver the mic: raw, or voice-processed as in calls (echo cancellation on). Which one hears a
+// singer depends on the phone, so the mic check tries both and keeps the better one in eng.micMode.
+const MODES = {
+  raw: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+  voice: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
+};
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: MODES[eng.micMode] });
+
+export async function setMicMode(mode) {
+  eng.micMode = mode;
+  micStream?.getTracks().forEach((t) => t.stop());
+  micStream = null;
+  try {
+    connectMic(await openMic());
+  } catch (e) {
+    eng.mic = false;
+    eng.error = `${e.name}: ${e.message}`;
+  }
+}
+export const micSettings = () => micStream?.getAudioTracks()[0]?.getSettings?.() ?? null;
 
 let micStream = null, micSource = null;
 function connectMic(stream) {
@@ -139,8 +158,9 @@ function loop() {
     let ss = 0;
     for (let i = 0; i < buf.length; i++) ss += buf[i] * buf[i];
     eng.rms = Math.sqrt(ss / buf.length);
-    const p = detectPitch(buf, eng.ctx.sampleRate);
-    if (p) m = freqToMidi(p.freq);
+    const p = detectPitch(buf, eng.ctx.sampleRate, { minClarity: 0 });
+    eng.clarity = p?.clarity ?? 0; // how note-like the sound is, kept for the mic check
+    if (p && p.clarity >= 0.7) m = freqToMidi(p.freq);
   }
   // Median of the last 5 frames drops single-frame octave jumps.
   recent.push(m);

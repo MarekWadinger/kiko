@@ -1,5 +1,5 @@
 import { midiName } from './pitch.js';
-import { eng, startAudio, revive, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, startAudio, revive, setMicMode, micSettings, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { UNITS, LESSONS, VOICES, voiceOf, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso } from './game.js';
 
@@ -225,13 +225,13 @@ const hiss = (thr) => new Promise((r) => {
 });
 
 const STEPS = {
-  async posture(g, label) {
+  async posture(g, label, first) {
     act({ title: 'Posture', step: label, text: 'Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.' });
     await g(countdown(20, 'Ready'));
-    gain(10);
+    if (first) gain(10);
   },
-  async breath(g, label) {
-    if (!eng.mic) return;
+  async breath(g, label, first) {
+    if (!eng.mic) { act({ title: 'Breath', step: label, text: 'The breath timer needs the microphone. Run the mic check in Practice.' }); return; }
     act({ title: 'Breath', step: label, text: 'Stay quiet for a moment…' });
     const quiet = await g(level(1.5));
     const thr = Math.max(0.004, quiet * 4);
@@ -241,13 +241,12 @@ const STEPS = {
     const secs = await g(hiss(thr));
     const best = Math.max(0, ...stats.breath.map((b) => b[1]));
     if (secs >= 1) stats.breath.push([iso(), Math.round(secs * 10) / 10]);
-    gain(secs > best ? 20 : 10);
+    if (first || secs > best) gain(secs > best ? 20 : 10);
     act({ title: 'Breath', step: label, text: secs < 1 ? "I couldn't hear the hiss. Next time, hiss a little closer to the microphone."
       : `${secs > best && best ? 'New personal best! ' : ''}Trained singers manage 30 seconds or more, and it grows with daily practice.` });
     $('#actBig').textContent = `${secs.toFixed(1)} s`;
-    await g(buttons('Next'));
   },
-  async siren(g, label) {
+  async siren(g, label, first) {
     act({ title: 'Sirens', step: label, stage: true, text: 'Lip trill ("brrr") or hum on "ng", sliding from your lowest note to your highest and back, like a siren. Keep it light, no pushing.' });
     let lo = null, hi = null;
     const last6 = [];
@@ -264,36 +263,47 @@ const STEPS = {
     });
     await g(countdown(20, 'Done'));
     stop();
-    gain(10);
-    if (lo !== null && hi - lo >= 5) {
+    if (first) gain(10);
+    if (lo === null || hi - lo < 5) act({ title: 'Sirens', step: label, text: "I didn't catch a clear slide. Go slower at the top and bottom, where you turn around." });
+    else {
       const wider = stats.ranges.length && hi - lo > Math.max(...stats.ranges.map((r) => r[2] - r[1]));
       stats.ranges.push([iso(), lo, hi]);
       act({ title: 'Sirens', step: label, text: `You covered ${hi - lo} half steps.${wider ? ' Your widest yet!' : ''}` });
       $('#actBig').textContent = `${midiName(lo)} – ${midiName(hi)}`;
-      await g(buttons('Next'));
     }
   },
-  async hum(g, label) {
+  async hum(g, label, first) {
     const m = center(settings.low, settings.high);
     act({ title: 'Hum', step: label, stage: true, text: `Hum "mmm" on ${midiName(m)}: lips closed, teeth apart. Feel the buzz on your lips and hold it steady.` });
     eng.tol = 40;
     const [r] = await g(phrase([m], 5, { listen: false }));
     recordNote(stats, m, r.score, r.cents);
-    gain(10);
+    if (first) gain(10);
+    act({ title: 'Hum', step: label, text: `${pct(r.score)} of the time on ${midiName(m)}.${r.cents !== null ? ` On average ${Math.round(r.cents)}¢ off.` : " I didn't hear the hum: check the level bar in Practice."}` });
   },
-  async cooldown(g, label) {
+  async cooldown(g, label, first) {
     act({ title: 'Cool-down', step: label, text: 'Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.' });
     await g(countdown(30, 'Finish'));
-    gain(10);
+    if (first) gain(10);
   },
 };
+
+const REPEATABLE = new Set(['breath', 'siren', 'hum']);
+async function doStep(g, kind, label) {
+  for (let attempt = 0; ; attempt++) {
+    await STEPS[kind](g, label, attempt === 0);
+    if (!REPEATABLE.has(kind) || !(await g(buttons('Next', '↻ Try again')))) return;
+  }
+}
+const NAMES = { breath: 'Breath', siren: 'Sirens', hum: 'Hum' };
+for (const kind of REPEATABLE) $(`#ex-${kind}`).onclick = () => run((g) => doStep(g, kind, NAMES[kind]));
 
 function todaySession() {
   run(async (g) => {
     const plan = dailyPlan(stats.lessons), xp0 = stats.xp;
     for (const [i, step] of plan.entries()) {
       const label = `Step ${i + 1}/${plan.length}`;
-      if (step.kind !== 'lesson') { await STEPS[step.kind](g, label); continue; }
+      if (step.kind !== 'lesson') { await doStep(g, step.kind, label); continue; }
       const lesson = lessonById(step.id);
       act({ title: `${lesson.id} ${lesson.title}`, step: label, text: lesson.desc });
       await g(buttons('Start'));
@@ -311,6 +321,55 @@ function todaySession() {
     await g(buttons('Done'));
   });
 }
+
+// ---------- mic check ----------
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); // wall clock: works even while the audio clock is paused
+// Level, note-likeness and pitch over a few seconds of singing.
+const record = (sec) => new Promise((r) => {
+  const rms = [], cl = [], notes = [], end = performance.now() + sec * 1000;
+  const stop = watch(() => {
+    rms.push(eng.rms); cl.push(eng.clarity);
+    if (eng.current !== null) notes.push(eng.current);
+    if (performance.now() < end) return;
+    stop();
+    const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0, peak = Math.max(0, ...rms);
+    r({ peakDb: peak > 0 ? Math.round(20 * Math.log10(peak)) : -100, heard: notes.length / Math.max(1, rms.length), clarity: +med(cl).toFixed(2), note: notes.length ? midiName(med(notes)) : '–' });
+  });
+});
+
+function micCheck() {
+  run(async (g) => {
+    act({ title: 'Mic check', stage: true, text: 'Two 3-second takes. When it says "Sing now", sing a steady "aaah" on any comfortable note, at normal volume, phone at arm\'s length.' });
+    await g(buttons('Start'));
+    const res = {};
+    for (const [i, mode] of ['raw', 'voice'].entries()) {
+      act({ title: 'Mic check', step: `${i + 1}/2`, stage: true, text: 'Getting the microphone ready…' });
+      await g(setMicMode(mode));
+      await g(wait(1000));
+      act({ title: 'Mic check', step: `${i + 1}/2`, stage: true, text: 'Sing now: "aaah"…' });
+      res[mode] = await g(record(3));
+    }
+    const best = res.voice.heard > res.raw.heard + 0.1 ? 'voice' : 'raw';
+    settings.micMode = best;
+    persist();
+    await g(setMicMode(best));
+    const b = res[best], pctHeard = pct(b.heard);
+    const verdict = b.heard >= 0.4 ? `Fixed: I heard your note (${b.note}) ${pctHeard} of the time with the ${best === 'raw' ? 'raw' : 'call-style'} microphone, and I'll keep using it.`
+      : b.peakDb < -60 ? `The microphone delivers almost no sound (loudest ${b.peakDb} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.`
+      : `I hear sound (loudest ${b.peakDb} dB) but no clear note. Please copy the report and send it to me.`;
+    const report = [`sing mic report ${new Date().toISOString()}`, navigator.userAgent,
+      `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
+      `track ${JSON.stringify(micSettings())}`,
+      ...['raw', 'voice'].map((m) => `${m}: loudest ${res[m].peakDb} dB, note heard ${pct(res[m].heard)}, clarity ${res[m].clarity}, note ${res[m].note}`),
+      `kept: ${best}`].join('\n');
+    act({ title: 'Mic check', progress: 1, text: verdict });
+    $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
+    while (await g(buttons('Done', 'Copy report'))) {
+      await navigator.clipboard?.writeText(report).then(() => toast('Report copied: paste it to me'), () => toast('Copy failed: select the text instead'));
+    }
+  });
+}
+$('#micGo').onclick = micCheck;
 
 // ---------- range check ----------
 function setRange(lo, hi) {
@@ -538,6 +597,7 @@ $('#startBtn').onclick = async () => {
   wakeLock();
 };
 
+eng.micMode = settings.micMode ?? 'raw';
 eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
 eng.tol = settings.tol;
 renderKeys();
