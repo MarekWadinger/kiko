@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sing">
+<meta name="theme-color" content="#111318">
+<title>Sing</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+  :root { color-scheme: dark; --bg: #111318; --card: #1b1e26; --fg: #e8eaf0; --dim: #8a90a0; --blue: #4f8cff; --green: #3ddc84; --yellow: #ffc53d; --red: #ff5c5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, system-ui, sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 8px 12px 24px; }
+  header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--dim); font-size: 14px; }
+  header select { margin-left: auto; }
+  #live { margin-top: 8px; }
+  .readout { display: flex; align-items: baseline; gap: 12px; }
+  #note { font-size: 56px; font-weight: 700; min-width: 2.6em; font-variant-numeric: tabular-nums; }
+  #cents, #hz { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .meter { position: relative; height: 8px; background: var(--card); border-radius: 4px; margin: 4px 0 8px; }
+  .meter::after { content: ''; position: absolute; left: 50%; top: -3px; width: 2px; height: 14px; background: var(--dim); }
+  #dot { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--green); transition: left .08s; }
+  canvas { width: 100%; height: 38vh; min-height: 220px; background: var(--card); border-radius: 12px; display: block; }
+  nav { display: flex; gap: 4px; margin: 10px 0; overflow-x: auto; }
+  nav button { flex: 1; background: none; color: var(--dim); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 4px; }
+  nav button.on { color: var(--fg); border-color: var(--blue); }
+  button, select { font: inherit; color: var(--fg); background: var(--card); border: 1px solid #2c303b; border-radius: 10px; padding: 10px 14px; }
+  button.go { background: var(--blue); border-color: var(--blue); font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .hint { color: var(--dim); font-size: 14px; }
+  .big { font-size: 28px; font-weight: 600; }
+  .status { font-weight: 600; }
+  .kb { display: flex; gap: 6px; align-items: stretch; }
+  #keys { position: relative; flex: 1; height: 120px; display: flex; }
+  #keys .w { flex: 1; background: #f4f4f6; border: 1px solid #999; border-radius: 0 0 6px 6px; padding: 0; color: #555; font-size: 10px; display: flex; align-items: flex-end; justify-content: center; }
+  #keys .b { position: absolute; top: 0; height: 62%; background: #222; border: 1px solid #000; border-radius: 0 0 4px 4px; padding: 0; z-index: 1; }
+  #keys .sung { background: var(--green) !important; }
+  #earBtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
+  #earBtns .right { background: var(--green); color: #000; }
+  #earBtns .wrong { background: var(--red); color: #000; }
+  #stop { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); background: var(--red); border: 0; font-weight: 600; z-index: 5; }
+  .overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; z-index: 10; }
+  .overlay button { font-size: 22px; padding: 18px 36px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span id="streak"></span><span id="voice"></span>
+    <select id="tol" aria-label="Strictness">
+      <option value="50">Easy (±50¢)</option>
+      <option value="25">Normal (±25¢)</option>
+      <option value="12">Strict (±12¢)</option>
+    </select>
+  </header>
+
+  <div id="live">
+    <div class="readout"><span id="note">–</span><span id="cents"></span><span id="hz"></span></div>
+    <div class="meter"><div id="dot" hidden></div></div>
+    <canvas id="graph"></canvas>
+  </div>
+
+  <nav>
+    <button data-tab="tuner" class="on">Tuner</button>
+    <button data-tab="range">Range</button>
+    <button data-tab="drill">Match</button>
+    <button data-tab="warmup">Warm-ups</button>
+    <button data-tab="ear">Ear</button>
+  </nav>
+
+  <section data-panel="tuner">
+    <div class="kb"><button id="kbDown" aria-label="Lower octave">◀</button><div id="keys"></div><button id="kbUp" aria-label="Higher octave">▶</button></div>
+    <p class="hint">Sing any note: the line is your pitch, green means in tune. Tap a key to hear it, and the key you sing lights up.</p>
+  </section>
+
+  <section data-panel="range" hidden>
+    <p>Slide down to the lowest note you can hold comfortably for a second, then up to the highest. Don't strain: comfortable notes, not heroic ones.</p>
+    <div class="big" id="rangeLive">–</div>
+    <div class="row"><button id="rangeGo" class="go">Start listening</button><button id="rangeSave">Save as my range</button></div>
+    <p class="hint">Or pick a voice type:</p>
+    <div class="row" id="voices"></div>
+  </section>
+
+  <section data-panel="drill" hidden>
+    <p>Hear a note, then sing it back and hold it while the bar passes the line. 10 rounds; notes you miss come back more often.</p>
+    <div class="row"><button id="drillGo" class="go">Start</button><span id="drillStatus" class="status"></span></div>
+    <p id="drillHist" class="hint"></p>
+  </section>
+
+  <section data-panel="warmup" hidden>
+    <div class="row">
+      <select id="pattern" aria-label="Exercise"></select>
+      <select id="tempo" aria-label="Tempo"><option value="0.9">Slow</option><option value="0.65" selected>Medium</option><option value="0.45">Fast</option></select>
+      <label><input type="checkbox" id="listenFirst" checked> Play it first</label>
+    </div>
+    <div class="row"><button id="warmGo" class="go">Start</button><span id="warmStatus" class="status"></span></div>
+    <p class="hint">Listen, then sing each bar as it crosses the line. Every round moves up a half step through your range. Untick "Play it first" to sing from the bars alone, with only the first note as a cue.</p>
+  </section>
+
+  <section data-panel="ear" hidden>
+    <div class="row">
+      <select id="earLevel" aria-label="Level"><option value="0">Level 1</option><option value="1">Level 2</option><option value="2">All intervals</option></select>
+      <select id="earDir" aria-label="Direction"><option value="up">Rising</option><option value="down">Falling</option><option value="mixed">Rising or falling</option><option value="together">Together</option></select>
+    </div>
+    <div class="row"><button id="earPlay" class="go">New interval</button><button id="earAgain">Play again</button></div>
+    <div id="earBtns"></div>
+    <p id="earMsg" class="status"></p>
+  </section>
+</div>
+
+<button id="stop" hidden>■ Stop</button>
+
+<div id="start" class="overlay">
+  <div class="big">🎤 Sing</div>
+  <button id="startBtn" class="go">Tap to start</button>
+  <p class="hint">Uses your microphone; nothing leaves this device.<br>Headphones help. On iPhone, turn off silent mode to hear the notes.</p>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
