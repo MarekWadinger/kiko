@@ -87,8 +87,8 @@ async function start() {
     analyser.fftSize = 4096;
     ctx.createMediaStreamSource(stream).connect(analyser);
     buf = new Float32Array(analyser.fftSize);
-  } catch {
-    $('#note').textContent = 'No mic';
+  } catch (e) {
+    console.warn('microphone unavailable', e);
   }
   $('#start').hidden = true;
   wakeLock();
