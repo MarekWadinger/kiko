@@ -30,3 +30,45 @@ assert.equal(detectPitch(Float32Array.from({ length: 4096 }, () => Math.random()
 assert.equal(midiName(40), 'E2');
 assert.equal(midiName(69), 'A4');
 console.log('ok');
+
+// ---------- course ----------
+const { LESSONS, rounds, quizQuestion, stars, unlocked, nextLesson, dailyPlan } = await import('./course.js');
+for (const [lo, hi] of [[40, 64], [43, 67], [60, 84], [48, 60]])
+  for (const l of LESSONS) {
+    if (l.kind === 'quiz') continue;
+    for (let k = 0; k < 20; k++)
+      for (const r of rounds(l, lo, hi))
+        assert.ok(r.notes.every((m) => m >= lo && m <= hi), `${l.id} leaves ${lo}–${hi}: ${r.notes}`);
+    if (hi - lo >= 24) assert.ok(rounds(l, lo, hi).length > 0, `${l.id} empty for a two-octave range`);
+  }
+for (const l of LESSONS.filter((x) => x.kind === 'quiz'))
+  for (let k = 0; k < 50; k++) {
+    const q = quizQuestion(l);
+    assert.ok(q.answer >= 0 && q.answer < q.options.length, `${l.id} answer outside options`);
+  }
+assert.deepEqual([0.59, 0.6, 0.75, 0.9].map(stars), [0, 1, 2, 3]);
+assert.ok(unlocked('1.1', {}) && unlocked('6.1', {}) && !unlocked('1.2', {}) && !unlocked('2.1', {}));
+assert.ok(unlocked('1.2', { 1.1: { stars: 1 } }));
+const u1 = { 1.1: { stars: 1 }, 1.2: { stars: 2 }, 1.3: { stars: 1 }, 1.4: { stars: 3 } };
+assert.ok(unlocked('2.1', u1) && !unlocked('3.1', u1));
+assert.equal(nextLesson({}).id, '1.1');
+assert.equal(nextLesson(u1, (l) => l.kind !== 'quiz').id, '2.1');
+assert.deepEqual(dailyPlan({}).filter((s) => s.kind === 'lesson').map((s) => s.id), ['1.1', '6.1']);
+
+// ---------- game ----------
+const { fresh, addXP, levelOf, streak, bestStreak, newBadges, GOAL } = await import('./game.js');
+assert.deepEqual([0, 99, 100, 299, 300].map((x) => levelOf(x).level), [1, 1, 2, 2, 3]);
+const s = fresh({ days: { '2026-12-18': { sec: 400 } }, ear: [3, 4] }); // a first-version save
+assert.equal(s.ear[0], 3);
+addXP(s, GOAL, '2026-12-19');
+addXP(s, 20, '2026-12-20');
+assert.equal(streak(s, new Date(2026, 11, 20)), 2, 'today short of the goal still extends to yesterday');
+addXP(s, GOAL, '2026-12-20');
+assert.equal(streak(s, new Date(2026, 11, 20)), 3);
+assert.equal(streak(s, new Date(2026, 11, 22)), 0);
+assert.equal(bestStreak(s), 3);
+s.lessons['1.1'] = { best: 1, stars: 3, plays: 1 };
+const ctx = { streak: 3, allDone: false, span: 20, level: 2 };
+assert.deepEqual(newBadges(s, ctx).map((b) => b.id), ['first-lesson', 'streak-3', 'stars-3', 'perfect', 'range-18']);
+assert.deepEqual(newBadges(s, ctx), [], 'badges are awarded once');
+console.log('course and game ok');

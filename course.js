@@ -1,0 +1,157 @@
+// The course: units, lessons and the exercises they generate. Pure (no DOM, no audio) so test.mjs can check it.
+
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const deg = (d) => MAJOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7); // major-scale degree -> semitones: 2 -> 4, 7 -> 12
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// [name, lowest, highest] as MIDI notes: E2–E4, G2–G4, C3–C5, F3–F5, A3–A5, C4–C6.
+export const VOICES = [['Bass', 40, 64], ['Baritone', 43, 67], ['Tenor', 48, 72], ['Alto', 53, 77], ['Mezzo', 57, 81], ['Soprano', 60, 84]];
+export const voiceOf = (lo, hi) => VOICES.reduce((b, v) =>
+  Math.abs(v[1] - lo) + Math.abs(v[2] - hi) < Math.abs(b[1] - lo) + Math.abs(b[2] - hi) ? v : b)[0];
+
+// [semitones, name, a song whose first two notes rise by that interval]
+export const INTERVALS = [
+  [1, 'Minor 2nd', 'Jaws'], [2, 'Major 2nd', 'Happy Birthday'], [3, 'Minor 3rd', 'Greensleeves'],
+  [4, 'Major 3rd', 'When the Saints'], [5, 'Perfect 4th', 'Here Comes the Bride'], [6, 'Tritone', 'The Simpsons'],
+  [7, 'Perfect 5th', 'Twinkle Twinkle'], [8, 'Minor 6th', 'Love Story'], [9, 'Major 6th', 'My Bonnie'],
+  [10, 'Minor 7th', 'Somewhere (West Side Story)'], [11, 'Major 7th', 'Take On Me (chorus)'], [12, 'Octave', 'Somewhere Over the Rainbow'],
+];
+
+const FIVE = [0, 2, 4, 5, 7, 5, 4, 2, 0];
+const ARP = [0, 4, 7, 12, 7, 4, 0];
+
+// tol: cents off the target that still count as in tune. Each unit tightens it.
+export const UNITS = [
+  { id: 'u1', title: 'First notes', icon: '🌱', open: true, lessons: [
+    { id: '1.1', title: 'One note', desc: 'Hear a note, then sing it back. The notes stay close together.', tol: 50, kind: 'match', count: 6, span: 2, beat: 2 },
+    { id: '1.2', title: 'Nearby notes', desc: 'A little more distance between the notes.', tol: 50, kind: 'match', count: 8, span: 4, beat: 2 },
+    { id: '1.3', title: 'Hold it', desc: 'Hear the note, then hold it steady for three seconds.', tol: 50, kind: 'sustain', count: 4, secs: 3 },
+    { id: '1.4', title: 'Across your range', desc: 'Notes from your whole comfortable range.', tol: 50, kind: 'match', count: 10, span: 9, beat: 1.8 },
+  ] },
+  { id: 'u2', title: 'Steps', icon: '🪜', after: 'u1', lessons: [
+    { id: '2.1', title: 'Neighbours', desc: 'Two notes a step apart: 1-2-1.', tol: 40, kind: 'pattern', patterns: [[0, 2, 0]], keys: 4, beat: 0.9 },
+    { id: '2.2', title: 'Three notes', desc: '1-2-3-2-1, moving up each round.', tol: 40, kind: 'pattern', patterns: [[0, 2, 4, 2, 0]], keys: 4, beat: 0.8 },
+    { id: '2.3', title: 'Five-note scale', desc: 'The classic warm-up: up five notes and back.', tol: 40, kind: 'pattern', patterns: [FIVE], keys: 4, beat: 0.7 },
+    { id: '2.4', title: 'Minor mood', desc: 'The same shapes in minor: the third is a half step lower.', tol: 40, kind: 'pattern', patterns: [[0, 2, 3, 2, 0], [0, 2, 3, 5, 7, 5, 3, 2, 0]], keys: 4, beat: 0.75 },
+  ] },
+  { id: 'u3', title: 'Leaps', icon: '🦘', after: 'u2', lessons: [
+    { id: '3.1', title: 'Thirds', desc: 'Jump a third and back, major then minor.', tol: 35, kind: 'pattern', patterns: [[0, 4, 0], [0, 3, 0]], keys: 4, beat: 0.9 },
+    { id: '3.2', title: 'Major chord', desc: 'Sing the notes of a chord: 1-3-5-3-1.', tol: 35, kind: 'pattern', patterns: [[0, 4, 7, 4, 0]], keys: 4, beat: 0.8 },
+    { id: '3.3', title: 'Fifths and octaves', desc: 'Bigger jumps. Aim for the top note before you sing it.', tol: 35, kind: 'pattern', patterns: [[0, 7, 0], [0, 7, 12, 7, 0]], keys: 3, beat: 0.9 },
+    { id: '3.4', title: 'Thirds pattern', desc: '1-3-2-4-3-5-4-2-1: a workout for your ear.', tol: 35, kind: 'pattern', patterns: [[0, 4, 2, 5, 4, 7, 5, 2, 0]], keys: 3, beat: 0.65 },
+  ] },
+  { id: 'u4', title: 'Control', icon: '🎯', after: 'u3', lessons: [
+    { id: '4.1', title: 'Long notes', desc: 'Five seconds per note. Keep the line flat.', tol: 30, kind: 'sustain', count: 4, secs: 5 },
+    { id: '4.2', title: 'Quick scale', desc: 'The five-note scale, faster.', tol: 30, kind: 'pattern', patterns: [FIVE], keys: 4, beat: 0.45 },
+    { id: '4.3', title: 'Quick arpeggio', desc: '1-3-5-8-5-3-1, light and quick.', tol: 30, kind: 'pattern', patterns: [ARP], keys: 3, beat: 0.45 },
+    { id: '4.4', title: 'Edges of your range', desc: 'Hold notes near your lowest and highest. Stay relaxed.', tol: 30, kind: 'sustain', count: 4, secs: 3, where: 'edges' },
+  ] },
+  { id: 'u5', title: 'Memory', icon: '🧠', after: 'u4', lessons: [
+    { id: '5.1', title: 'Echo 3', desc: 'Hear a short tune, sing it back.', tol: 35, kind: 'melody', count: 5, len: 3, maxStep: 1, beat: 0.75 },
+    { id: '5.2', title: 'Echo 4', desc: 'Four-note tunes with small jumps.', tol: 35, kind: 'melody', count: 5, len: 4, maxStep: 2, beat: 0.7 },
+    { id: '5.3', title: 'Echo 5', desc: 'Five-note tunes with bigger jumps.', tol: 35, kind: 'melody', count: 5, len: 5, maxStep: 3, beat: 0.65 },
+    { id: '5.4', title: 'Sing from the bars', desc: 'You hear only the first note. Read the rest from the bars.', tol: 35, kind: 'pattern', patterns: [[0, 2, 4, 2, 0], [0, 4, 7, 4, 0], FIVE], keys: 3, beat: 0.8, listen: false },
+  ] },
+  { id: 'u6', title: 'Ear', icon: '👂', open: true, lessons: [
+    { id: '6.1', title: 'Higher or lower?', desc: 'Is the second note higher or lower than the first?', kind: 'quiz', quiz: 'hl', count: 10 },
+    { id: '6.2', title: 'Big intervals', desc: 'Major 3rd, 5th and octave.', kind: 'quiz', quiz: 'interval', set: [4, 7, 12], dir: 'up', count: 10 },
+    { id: '6.3', title: 'More intervals', desc: 'Six intervals, all rising.', kind: 'quiz', quiz: 'interval', set: [3, 4, 5, 7, 9, 12], dir: 'up', count: 10 },
+    { id: '6.4', title: 'All intervals', desc: 'All twelve, rising or falling.', kind: 'quiz', quiz: 'interval', set: INTERVALS.map((x) => x[0]), dir: 'mixed', count: 12 },
+  ] },
+  { id: 'u7', title: 'Mastery', icon: '👑', after: 'u5', lessons: [
+    { id: '7.1', title: 'Pro scale', desc: 'Five-note scales at ±15 cents.', tol: 15, kind: 'pattern', patterns: [FIVE], keys: 5, beat: 0.6 },
+    { id: '7.2', title: 'Pro arpeggio', desc: 'Arpeggios at ±15 cents.', tol: 15, kind: 'pattern', patterns: [ARP], keys: 4, beat: 0.55 },
+    { id: '7.3', title: 'Pro long notes', desc: 'Five steady seconds at ±15 cents.', tol: 15, kind: 'sustain', count: 4, secs: 5 },
+    { id: '7.4', title: 'Pro echo', desc: 'Five-note tunes with big jumps at ±15 cents.', tol: 15, kind: 'melody', count: 6, len: 5, maxStep: 4, beat: 0.6 },
+  ] },
+];
+for (const u of UNITS) for (const l of u.lessons) l.unit = u.id;
+export const LESSONS = UNITS.flatMap((u) => u.lessons);
+export const lessonById = (id) => LESSONS.find((l) => l.id === id);
+export const unitOf = (l) => UNITS.find((u) => u.id === l.unit);
+
+export const stars = (score) => (score >= 0.9 ? 3 : score >= 0.75 ? 2 : score >= 0.6 ? 1 : 0);
+export const center = (lo, hi) => lo + Math.round((hi - lo) * 0.4); // a little below the middle: easiest to sing
+const starred = (progress, id) => (progress[id]?.stars ?? 0) > 0;
+
+// A lesson opens when the one before it has a star; a unit opens when the unit it follows is all starred.
+export function unlocked(id, progress) {
+  const l = lessonById(id), u = unitOf(l), i = u.lessons.indexOf(l);
+  if (i > 0) return starred(progress, u.lessons[i - 1].id);
+  return u.open || UNITS.find((x) => x.id === u.after).lessons.every((x) => starred(progress, x.id));
+}
+
+// First open lesson without a star, else the open one with the fewest stars.
+export function nextLesson(progress, filter = () => true) {
+  const open = LESSONS.filter((l) => filter(l) && unlocked(l.id, progress));
+  const s = (l) => progress[l.id]?.stars ?? 0;
+  return open.find((l) => !s(l)) ?? open.reduce((a, b) => (s(b) < s(a) ? b : a));
+}
+
+export const dailyPlan = (progress) => [
+  { kind: 'posture', name: 'Posture' },
+  { kind: 'breath', name: 'Breath' },
+  { kind: 'siren', name: 'Sirens' },
+  { kind: 'hum', name: 'Hum' },
+  { kind: 'lesson', id: nextLesson(progress, (l) => l.kind !== 'quiz').id },
+  { kind: 'lesson', id: nextLesson(progress, (l) => l.kind === 'quiz').id, count: 5 },
+  { kind: 'cooldown', name: 'Cool-down' },
+];
+
+// Rounds to sing: { notes, beat (seconds per note), listen (play all notes first, or only the first) }.
+// Returns [] when the range is too narrow for the lesson.
+export function rounds(lesson, lo, hi, rnd = Math.random) {
+  const pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const c = center(lo, hi), out = [];
+  if (lesson.kind === 'match') {
+    const a = clamp(c - (lesson.span >> 1), lo, hi), b = Math.min(hi, a + lesson.span);
+    let prev;
+    for (let i = 0; i < lesson.count; i++) {
+      let m;
+      do m = pick(a, b); while (m === prev && b > a);
+      prev = m;
+      out.push({ notes: [m], beat: lesson.beat, listen: true });
+    }
+  } else if (lesson.kind === 'sustain') {
+    if (hi - lo < 4) return [];
+    for (let i = 0; i < lesson.count; i++) {
+      const m = lesson.where === 'edges' ? (i % 2 ? hi - 1 : lo + 1) : clamp(c + pick(-2, 2), lo, hi);
+      out.push({ notes: [m], beat: lesson.secs, listen: false });
+    }
+  } else if (lesson.kind === 'pattern') {
+    const top = Math.max(...lesson.patterns.flat());
+    if (hi - lo < top) return [];
+    const start = clamp(c - 4, lo, hi - top), roots = hi - top - lo + 1;
+    for (let k = 0; k < lesson.keys; k++) {
+      const root = lo + ((start - lo + k) % roots); // climb a half step per round, wrapping at the top
+      out.push({ notes: lesson.patterns[k % lesson.patterns.length].map((p) => root + p), beat: lesson.beat, listen: lesson.listen ?? true });
+    }
+  } else if (lesson.kind === 'melody') {
+    for (let i = 0; i < lesson.count; i++) {
+      let d = pick(0, 4);
+      const ds = [d];
+      while (ds.length < lesson.len) {
+        d = clamp(d + pick(1, lesson.maxStep) * (rnd() < 0.5 ? -1 : 1), 0, 7);
+        if (d !== ds.at(-1)) ds.push(d);
+      }
+      const semis = ds.map(deg), top = Math.max(...semis), root = clamp(c - 4, lo, hi - top);
+      if (root < lo || root + top > hi) return [];
+      out.push({ notes: semis.map((s) => root + s), beat: lesson.beat, listen: true });
+    }
+  }
+  return out;
+}
+
+export function quizQuestion(lesson, rnd = Math.random) {
+  const pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  if (lesson.quiz === 'hl') {
+    const d = pick(1, 5) * (rnd() < 0.5 ? -1 : 1), a = pick(52, 62);
+    return { notes: [a, a + d], together: false, options: ['Lower', 'Higher'], answer: d > 0 ? 1 : 0,
+      explain: `It went ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} half step${Math.abs(d) > 1 ? 's' : ''}.` };
+  }
+  const iv = lesson.set[pick(0, lesson.set.length - 1)], a = pick(48, 59);
+  const down = lesson.dir === 'down' || (lesson.dir === 'mixed' && rnd() < 0.5);
+  const [, name, song] = INTERVALS[iv - 1];
+  return { notes: down ? [a + iv, a] : [a, a + iv], together: false, options: lesson.set.map((s) => INTERVALS[s - 1][1]),
+    answer: lesson.set.indexOf(iv), explain: `${down ? 'Falling ' : ''}${name}: think "${song}"${down ? ', sung upward' : ''}.` };
+}
