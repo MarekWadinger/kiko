@@ -4,10 +4,28 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const deg = (d) => MAJOR[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7); // major-scale degree -> semitones: 2 -> 4, 7 -> 12
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// [name, lowest, highest] as MIDI notes: E2–E4, G2–G4, C3–C5, F3–F5, A3–A5, C4–C6.
-export const VOICES = [['Bass', 40, 64], ['Baritone', 43, 67], ['Tenor', 48, 72], ['Alto', 53, 77], ['Mezzo', 57, 81], ['Soprano', 60, 84]];
-export const voiceOf = (lo, hi) => VOICES.reduce((b, v) =>
-  Math.abs(v[1] - lo) + Math.abs(v[2] - hi) < Math.abs(b[1] - lo) + Math.abs(b[2] - hi) ? v : b)[0];
+// Standard comfortable ranges of the seven voice types, as MIDI notes (C4 = 60).
+export const VOICE_TYPES = [
+  { name: 'Bass', lo: 40, hi: 64, who: 'male', famous: 'Johnny Cash (bass-baritone), Barry White, Leonard Cohen',
+    about: 'The lowest voice and the floor of every choir. A true bass is rare: most low male voices are bass-baritones.' },
+  { name: 'Baritone', lo: 43, hi: 67, who: 'male', famous: 'Frank Sinatra, Elvis Presley, Justin Bieber, Joe Cocker',
+    about: 'The most common male voice: warm in the middle with a solid low end. Most songs written for men sit right in it.' },
+  { name: 'Tenor', lo: 48, hi: 72, who: 'male', famous: 'Bruno Mars, Ed Sheeran, Sam Smith, The Weeknd',
+    about: 'The high male voice, bright and ringing at the top. Opera gives it most of the leading roles.' },
+  { name: 'Countertenor', lo: 55, hi: 76, who: 'male', famous: 'Andreas Scholl, Philippe Jaroussky',
+    about: 'A man singing in the alto range, mostly with a trained falsetto. Heard above all in Baroque music.' },
+  { name: 'Contralto', lo: 53, hi: 77, who: 'female', famous: 'Alison Moyet, Sade, Suzanne Vega',
+    about: 'The lowest female voice: dark, rich and rare. It overlaps a lot with a tenor.' },
+  { name: 'Mezzo-soprano', lo: 57, hi: 81, who: 'female', famous: 'Adele, Beyoncé, Taylor Swift, Lady Gaga',
+    about: 'The middle female voice and the most common one: full in the middle, flexible up high.' },
+  { name: 'Soprano', lo: 60, hi: 84, who: 'female', famous: 'Céline Dion, Kylie Minogue, Ariana Grande',
+    about: 'The highest voice: light and bright, with the top notes that carry over an orchestra.' },
+];
+// Kept for the range check's presets; a countertenor is a technique more than a natural range, so it is never guessed.
+export const VOICES = VOICE_TYPES.filter((v) => v.name !== 'Countertenor').map((v) => [v.name, v.lo, v.hi]);
+export const voiceType = (lo, hi) => VOICE_TYPES.filter((v) => v.name !== 'Countertenor')
+  .reduce((b, v) => (Math.abs(v.lo - lo) + Math.abs(v.hi - hi) < Math.abs(b.lo - lo) + Math.abs(b.hi - hi) ? v : b));
+export const voiceOf = (lo, hi) => voiceType(lo, hi).name;
 
 // [semitones, name, a song whose first two notes rise by that interval]
 export const INTERVALS = [
@@ -154,4 +172,42 @@ export function quizQuestion(lesson, rnd = Math.random) {
   const [, name, song] = INTERVALS[iv - 1];
   return { notes: down ? [a + iv, a] : [a, a + iv], together: false, options: lesson.set.map((s) => INTERVALS[s - 1][1]),
     answer: lesson.set.indexOf(iv), explain: `${down ? 'Falling ' : ''}${name}: think "${song}"${down ? ', sung upward' : ''}.` };
+}
+
+// Full reported ranges, falsetto and whistle notes included: https://vocalcheck.io/celebrity-vocal-ranges/
+export const SINGERS = [
+  ['Mariah Carey', 41, 104], ['Ariana Grande', 50, 100], ['Christina Aguilera', 48, 96], ['Céline Dion', 47, 88],
+  ['Beyoncé', 45, 88], ['Lady Gaga', 42, 84], ['Alison Moyet', 44, 86], ['Kylie Minogue', 49, 90], ['Nicki Minaj', 46, 88],
+  ['Sade Adu', 47, 87], ['Whitney Houston', 45, 84], ['Adele', 48, 83], ['Rihanna', 47, 80], ['Taylor Swift', 46, 79],
+  ['Suzanne Vega', 45, 75], ['Axl Rose', 29, 94], ['Prince', 40, 95], ['Jack White', 36, 93], ['Freddie Mercury', 41, 89],
+  ['Tom Petty', 36, 82], ['Michael Jackson', 39, 78], ['Chris Brown', 42, 85], ['Jason Wade', 34, 76], ['Joe Cocker', 40, 80],
+  ['Shawn Mendes', 41, 81], ['Elvis Presley', 34, 68], ['Sam Smith', 48, 82], ['The Weeknd', 41, 80], ['Johnny Cash', 34, 67],
+  ['Ed Sheeran', 43, 74], ['Justin Bieber', 45, 77], ['Zac Brown', 39, 72], ['Bruno Mars', 48, 76], ['Frank Sinatra', 43, 69],
+];
+// Lowest and highest sung note of the recording, from sheet music: https://findkaraoke.net/karaoke-song-list
+export const SONGS = [
+  ["Can't Help Falling in Love", 'Elvis Presley', 45, 61], ["Ain't No Sunshine", 'Bill Withers', 52, 67], ['Africa', 'Toto', 47, 69],
+  ['Creep', 'TLC', 60, 77], ["Don't Stop Believin'", 'Journey', 49, 73], ['Fly Me to the Moon', 'Frank Sinatra', 43, 67],
+  ['Hurt', 'Johnny Cash', 41, 55], ['Ring of Fire', 'Johnny Cash', 42, 57], ['Hotel California', 'Eagles', 52, 70],
+  ['Jolene', 'Dolly Parton', 59, 76], ['My Way', 'Frank Sinatra', 43, 66], ['Rolling in the Deep', 'Adele', 58, 74],
+];
+// Rough comfortable ranges of untrained adults, about 1.5 octaves.
+export const TYPICAL = [['Typical man', 45, 64], ['Typical woman', 57, 76]];
+
+const overlap = (lo, hi, a, b) => Math.max(0, Math.min(hi, b) - Math.max(lo, a)) / (Math.max(hi, b) - Math.min(lo, a));
+// Singers whose range is most like yours: shared notes over all notes of both (intersection over union).
+export const closestSingers = (lo, hi, n = 3) => [...SINGERS].sort((x, y) => overlap(lo, hi, y[1], y[2]) - overlap(lo, hi, x[1], x[2])).slice(0, n);
+// Singers whose range holds all of yours, tightest first.
+export const containingSingers = (lo, hi, n = 3) => SINGERS.filter(([, a, b]) => a <= lo && b >= hi).sort((x, y) => x[2] - x[1] - (y[2] - y[1])).slice(0, n);
+
+// Smallest key change that fits a song into your range, in any octave: { key: -6..6 half steps, octave: -1, 0 or 1 },
+// or null when the song spans more than your range.
+export function songFit(lo, hi, a, b) {
+  let best = null;
+  for (let key = -6; key <= 6; key++)
+    for (const octave of [0, -1, 1, -2, 2]) {
+      const t = key + 12 * octave;
+      if (a + t >= lo && b + t <= hi && (!best || Math.abs(key) < Math.abs(best.key))) best = { key, octave };
+    }
+  return best;
 }

@@ -72,3 +72,16 @@ const ctx = { streak: 3, allDone: false, span: 20, level: 2 };
 assert.deepEqual(newBadges(s, ctx).map((b) => b.id), ['first-lesson', 'streak-3', 'stars-3', 'perfect', 'range-18']);
 assert.deepEqual(newBadges(s, ctx), [], 'badges are awarded once');
 console.log('course and game ok');
+
+// ---------- ranges ----------
+const { SINGERS, SONGS, VOICE_TYPES, voiceOf, closestSingers, containingSingers, songFit } = await import('./course.js');
+assert.ok([...SINGERS, ...SONGS.map(([t, , a, b]) => [t, a, b]), ...VOICE_TYPES.map((v) => [v.name, v.lo, v.hi])].every(([, lo, hi]) => lo < hi), 'every range runs low to high');
+assert.equal(voiceOf(43, 67), 'Baritone');
+assert.equal(voiceOf(40, 63), 'Bass');
+assert.equal(closestSingers(43, 69)[0][0], 'Frank Sinatra');
+assert.deepEqual(containingSingers(44, 66).map((s) => s[0]), ['Frank Sinatra', 'Ed Sheeran', 'Johnny Cash']);
+assert.deepEqual(songFit(43, 67, 43, 66), { key: 0, octave: 0 }, 'My Way fits a baritone as written');
+assert.deepEqual(songFit(45, 69, 43, 66), { key: 2, octave: 0 }, 'moved up 2 half steps when the bottom is missing');
+assert.deepEqual(songFit(55, 79, 43, 66), { key: 0, octave: 1 }, 'a woman sings it an octave up');
+assert.equal(songFit(43, 60, 43, 66), null, 'too wide for the range');
+console.log('ranges ok');

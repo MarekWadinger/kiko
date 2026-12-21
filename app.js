@@ -1,6 +1,6 @@
 import { midiName } from './pitch.js';
 import { eng, startAudio, revive, setMicMode, micSettings, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
-import { UNITS, LESSONS, VOICES, voiceOf, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso } from './game.js';
 
 const $ = (s) => document.querySelector(s);
@@ -333,20 +333,46 @@ const record = (sec) => new Promise((r) => {
     if (performance.now() < end) return;
     stop();
     const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0, peak = Math.max(0, ...rms);
-    r({ peakDb: peak > 0 ? Math.round(20 * Math.log10(peak)) : -100, heard: notes.length / Math.max(1, rms.length), clarity: +med(cl).toFixed(2), note: notes.length ? midiName(med(notes)) : '–' });
+    r({ peakDb: peak > 0 ? Math.round(20 * Math.log10(peak)) : -100, heard: notes.length / Math.max(1, rms.length), clarity: +med(cl).toFixed(2), note: notes.length ? midiName(med(notes)) : '–', pitch: notes.length ? med(notes) : null });
   });
 });
 
+// Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
+// steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
+async function speakerTest() {
+  await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
+  const saved = eng.offset, misses = [];
+  eng.offset = 0;
+  for (const [i, m] of [57, 45, 69].entries()) {
+    act({ title: 'Mic check', step: '1/3', stage: true, text: `Speaker test ${i + 1}/3: stay quiet while the phone plays ${midiName(m)}…` });
+    tone(m, now() + 0.05, 1.8, 0.7);
+    await wait(500);
+    const r = await record(1.1);
+    if (r.pitch !== null && r.heard > 0.3) misses.push((r.pitch - m) * 100);
+  }
+  const med = misses.length ? [...misses].sort((a, b) => a - b)[misses.length >> 1] : null;
+  if (misses.length >= 2 && Math.abs(med) < 300) { // octave slips are a different problem, not a calibration
+    eng.offset = Math.abs(med) >= 15 ? -Math.round(med) : 0;
+    settings.centsOffset = eng.offset;
+    persist();
+    return { text: eng.offset ? `Speaker test: this phone hears ${Math.round(med) > 0 ? 'sharp' : 'flat'} by ${Math.abs(Math.round(med))} cents, now corrected.` : `Speaker test: pitch accurate to ${Math.abs(Math.round(med))} cents.`,
+      report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢` };
+  }
+  eng.offset = saved;
+  return { text: "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.", report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
+}
+
 function micCheck() {
   run(async (g) => {
-    act({ title: 'Mic check', stage: true, text: 'Two 3-second takes. When it says "Sing now", sing a steady "aaah" on any comfortable note, at normal volume, phone at arm\'s length.' });
+    act({ title: 'Mic check', stage: true, text: 'First the phone plays three test notes through its speaker (take headphones off, volume up). Then two 3-second takes: when it says "Sing now", sing a steady "aaah" at normal volume, phone at arm\'s length.' });
     await g(buttons('Start'));
+    const cal = await g(speakerTest());
     const res = {};
     for (const [i, mode] of ['raw', 'voice'].entries()) {
-      act({ title: 'Mic check', step: `${i + 1}/2`, stage: true, text: 'Getting the microphone ready…' });
+      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Getting the microphone ready…' });
       await g(setMicMode(mode));
       await g(wait(1000));
-      act({ title: 'Mic check', step: `${i + 1}/2`, stage: true, text: 'Sing now: "aaah"…' });
+      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Sing now: "aaah"…' });
       res[mode] = await g(record(3));
     }
     const best = res.voice.heard > res.raw.heard + 0.1 ? 'voice' : 'raw';
@@ -361,8 +387,8 @@ function micCheck() {
       `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
       `track ${JSON.stringify(micSettings())}`,
       ...['raw', 'voice'].map((m) => `${m}: loudest ${res[m].peakDb} dB, note heard ${pct(res[m].heard)}, clarity ${res[m].clarity}, note ${res[m].note}`),
-      `kept: ${best}`].join('\n');
-    act({ title: 'Mic check', progress: 1, text: verdict });
+      `speaker test: ${cal.report}`, `kept: ${best}, pitch correction ${eng.offset}¢`].join('\n');
+    act({ title: 'Mic check', progress: 1, text: `${cal.text} ${verdict}` });
     $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
     while (await g(buttons('Done', 'Copy report'))) {
       await navigator.clipboard?.writeText(report).then(() => toast('Report copied: paste it to me'), () => toast('Copy failed: select the text instead'));
@@ -407,7 +433,7 @@ function rangeCheck() {
       : "I couldn't hear both ends clearly (they need to be at least a fifth apart). Try again, or pick your voice type:" });
     $('#actQuiz').append(...VOICES.map(([name, lo, hi]) => h('button', { onclick: () => { setRange(lo, hi); $('#actText').textContent = `Saved: ${name}, ${midiName(lo)} to ${midiName(hi)}.`; } }, `${name} ${midiName(lo)}–${midiName(hi)}`)));
     gain(10);
-    await g(buttons('Done'));
+    if (await g(buttons('See my voice type', 'Done')) === 0) { closeAct(); goTab('voice'); }
   });
 }
 
@@ -489,13 +515,15 @@ const stepName = (s) => {
 
 function renderHome() {
   const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats);
-  $('#chip').textContent = `Lv ${lv.level} · 🔥 ${st}`;
-  $('#lvl').textContent = `Level ${lv.level} · ${lv.title}`;
+  $('#lvl').textContent = `Level ${lv.level}`;
+  $('#chip').textContent = `${stats.xp} XP`;
+  $('#title').textContent = lv.title;
   $('#xpbar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
-  $('#xptext').textContent = `${stats.xp} XP · ${lv.to - stats.xp} XP to level ${lv.level + 1}`;
-  $('#flame').textContent = `🔥 ${st} day streak`;
+  $('#xptext').textContent = `${lv.to - stats.xp} XP to level ${lv.level + 1}`;
+  $('#flame').textContent = `🔥 ${st} day${st === 1 ? '' : 's'}`;
+  $('#goalnum').textContent = `${Math.min(today, GOAL)} / ${GOAL}`;
   $('#goalbar').style.width = `${Math.min(1, today / GOAL) * 100}%`;
-  $('#goaltext').textContent = today >= GOAL ? `Daily goal done: ${today} XP today. See you tomorrow!` : `Daily goal: ${today} / ${GOAL} XP. One session gets you there.`;
+  $('#goaltext').textContent = today >= GOAL ? 'Daily goal reached. See you tomorrow!' : 'One session reaches the daily goal and keeps your streak alive.';
   $('#rangeNudge').hidden = !settings.fresh;
   $('#planList').replaceChildren(...dailyPlan(stats.lessons).map((s) => h('li', {}, stepName(s))));
   const next = nextLesson(stats.lessons, (l) => l.kind !== 'quiz');
@@ -507,12 +535,12 @@ function renderCourse() {
   const next = nextLesson(stats.lessons, (l) => l.kind !== 'quiz');
   $('#units').replaceChildren(...UNITS.map((u) => {
     const got = u.lessons.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0);
-    return h('div', { className: 'unit' },
-      h('h2', {}, `${u.icon} ${u.title}`, h('small', {}, `★ ${got}/${u.lessons.length * 3}`)),
+    return h('div', {},
+      h('div', { className: 'unit-head' }, h('div', { className: 'ic' }, u.icon), h('div', {}, h('b', {}, u.title), h('small', {}, `★ ${got} of ${u.lessons.length * 3}`))),
       h('div', { className: 'lessons' }, ...u.lessons.map((l) => {
         const open = unlocked(l.id, stats.lessons), s = stats.lessons[l.id]?.stars ?? 0;
-        return h('button', { className: `lesson${l === next ? ' next' : ''}`, disabled: !open, onclick: () => openLesson(l) },
-          h('span', { className: 'hint' }, open ? l.id : `🔒 ${l.id}`), h('b', {}, l.title),
+        return h('button', { className: `lesson${l === next ? ' next' : ''}${s ? ' done' : ''}`, disabled: !open, onclick: () => openLesson(l) },
+          h('span', { className: 'id' }, open ? `Lesson ${l.id}` : `🔒 ${l.id}`), h('b', {}, l.title),
           h('span', { className: 'st' }, '★'.repeat(s) + '☆'.repeat(3 - s)));
       })));
   }));
@@ -529,13 +557,13 @@ function lineChart(title, pts, fmt, sub) {
   const x = (i) => L + (i * (W - L - R)) / (pts.length - 1), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
   box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
-    <line x1="${L}" x2="${W - R}" y1="${y(hi)}" y2="${y(hi)}" stroke="#2c303b"/><line x1="${L}" x2="${W - R}" y1="${y(lo)}" y2="${y(lo)}" stroke="#2c303b"/>
+    <line x1="${L}" x2="${W - R}" y1="${y(hi)}" y2="${y(hi)}" stroke="#252b38"/><line x1="${L}" x2="${W - R}" y1="${y(lo)}" y2="${y(lo)}" stroke="#252b38"/>
     <text x="${L - 4}" y="${y(hi) + 3}" text-anchor="end">${fmt(hi)}</text><text x="${L - 4}" y="${y(lo) + 3}" text-anchor="end">${fmt(lo)}</text>
     <text x="${L}" y="${H - 4}">${pts[0].label}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${pts.at(-1).label}</text>
-    <path d="${d}" fill="none" stroke="#4f8cff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${x(pts.length - 1)}" cy="${y(pts.at(-1).v)}" r="4" fill="#4f8cff" stroke="#1b1e26" stroke-width="2"/>
-    <line class="cross" y1="${T}" y2="${H - B}" stroke="#8a90a0" visibility="hidden"/>
-    <circle class="hov" r="4" fill="#4f8cff" stroke="#1b1e26" stroke-width="2" visibility="hidden"/>
+    <path d="${d}" fill="none" stroke="#7c7cff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(pts.length - 1)}" cy="${y(pts.at(-1).v)}" r="4" fill="#7c7cff" stroke="#141821" stroke-width="2"/>
+    <line class="cross" y1="${T}" y2="${H - B}" stroke="#5d6477" visibility="hidden"/>
+    <circle class="hov" r="4" fill="#7c7cff" stroke="#141821" stroke-width="2" visibility="hidden"/>
     <rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>`);
   const svg = box.querySelector('svg'), cross = svg.querySelector('.cross'), hov = svg.querySelector('.hov'), tip = h('div', { className: 'tip', hidden: true });
   box.append(tip);
@@ -553,6 +581,103 @@ function lineChart(title, pts, fmt, sub) {
   svg.onpointerleave = () => { for (const el of [cross, hov]) el.setAttribute('visibility', 'hidden'); tip.hidden = true; };
   box.append(h('details', {}, h('summary', {}, 'Numbers'), h('table', {}, ...pts.map((p) => h('tr', {}, h('td', {}, p.label), h('td', {}, fmt(p.v)))))));
   return box;
+}
+
+// ---------- voice page ----------
+const eyebrow = (t) => h('div', { className: 'eyebrow' }, t);
+const range = (a, b) => `${midiName(a)}–${midiName(b)}`;
+
+// A keyboard with your range lit and the usual range of your voice type shaded behind it.
+function piano(lo, hi, vt) {
+  const from = Math.min(36, Math.floor(Math.min(lo, vt.lo) / 12) * 12), to = Math.max(84, Math.ceil((Math.max(hi, vt.hi) + 1) / 12) * 12);
+  const notes = Array.from({ length: to - from + 1 }, (_, i) => from + i), whites = notes.filter((m) => !isBlack(m)), w = 100 / whites.length;
+  const keys = notes.map((m) => {
+    const cls = `${isBlack(m) ? 'b' : 'w'}${m >= lo && m <= hi ? ' you' : m >= vt.lo && m <= vt.hi ? ' typ' : ''}`;
+    const k = h('i', { className: cls, title: midiName(m) });
+    if (isBlack(m)) k.style.cssText = `left:${whites.filter((x) => x < m).length * w - w * 0.32}%;width:${w * 0.64}%`;
+    return k;
+  });
+  const axis = whites.map((m, i) => (m % 12 === 0 ? h('span', { style: `left:${(i + 0.5) * w}%` }, midiName(m)) : null)).filter(Boolean);
+  return [h('div', { className: 'piano' }, ...keys), h('div', { className: 'piano-axis' }, ...axis),
+    h('div', { className: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent)' }), 'Your range'), h('span', {}, h('i', { style: 'background:#8f95a8' }), `Typical ${vt.name.toLowerCase()} range`))];
+}
+
+// One singer: their range in grey and yours in the accent colour, on a scale shared by the whole list.
+function matches(list, lo, hi) {
+  const min = Math.min(lo, ...list.map((r) => r[1])) - 1, max = Math.max(hi, ...list.map((r) => r[2])) + 1, x = (m) => ((m - min) / (max - min)) * 100;
+  const bar = (cls, a, b) => h('i', { className: cls, style: `left:${x(a)}%;width:${x(b) - x(a)}%` });
+  return list.map(([name, a, b]) => h('div', { className: 'match' },
+    h('div', { className: 'split' }, h('b', {}, name), h('span', {}, range(a, b))),
+    h('div', { className: 'track' }, bar('them', a, b)), h('div', { className: 'track' }, bar('me', lo, hi))));
+}
+
+function songList(lo, hi) {
+  const fits = SONGS.map((sg) => ({ sg, fit: songFit(lo, hi, sg[2], sg[3]) })).filter((x) => x.fit)
+    .sort((p, q) => Math.abs(p.fit.key) - Math.abs(q.fit.key) || Math.abs(p.fit.octave) - Math.abs(q.fit.octave));
+  const stretch = SONGS.filter((sg) => !songFit(lo, hi, sg[2], sg[3])).map((sg) => ({ sg, need: sg[3] - sg[2] - (hi - lo) })).sort((p, q) => p.need - q.need).slice(0, 3);
+  // "Original key" or "Up 2"; the details go on the small line under it.
+  const keyText = ({ key }) => (key === 0 ? 'Original key' : `${key > 0 ? 'Up' : 'Down'} ${Math.abs(key)}`);
+  const keyNote = ({ key, octave }, a, b) => [key ? `half step${Math.abs(key) > 1 ? 's' : ''}` : '', octave > 0 ? 'octave up' : octave < 0 ? 'octave down' : '', range(a, b)].filter(Boolean).join(' · ');
+  return [
+    ...(fits.length ? fits.map(({ sg: [t, artist, a, b], fit }) => h('div', { className: 'match song split' },
+      h('div', {}, h('b', {}, t), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, keyText(fit), h('small', {}, keyNote(fit, a, b)))))
+      : [h('p', { className: 'hint' }, 'None of the songs I have data for fits yet. Widen your range with the Sirens and the course.')]),
+    ...(stretch.length ? [eyebrow('Stretch goals'), ...stretch.map(({ sg: [t, artist, a, b], need }) => h('div', { className: 'match song split' },
+      h('div', {}, h('b', {}, t), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, `+${need}`, h('small', {}, `half step${need > 1 ? 's' : ''} more · ${range(a, b)}`))))] : []),
+  ];
+}
+
+// All seven voice types, the typical untrained ranges, and you, on one note axis.
+function typeChart(lo, hi, mine) {
+  const rows = [...[...VOICE_TYPES].reverse().map((v) => [v.name, v.lo, v.hi, v.name === mine ? 'mine' : '']),
+    ...TYPICAL.map(([n, a, b]) => [n, a, b, 'typical']), ...(mine ? [['You', lo, hi, 'you']] : [])];
+  const min = Math.min(40, lo) - 1, max = Math.max(84, hi) + 1, x = (m) => ((m - min) / (max - min)) * 100;
+  const grid = [];
+  for (let c = Math.ceil(min / 12) * 12; c <= max; c += 12) grid.push(h('span', { style: `left:${x(c)}%` }, h('b', {}, c === 60 ? 'C4 · middle C' : midiName(c))));
+  return h('div', { className: 'types' }, h('div', { className: 'type-grid' }, ...grid),
+    ...rows.map(([name, a, b, cls]) => h('div', { className: `type-row ${cls}` },
+      h('label', { style: `left:min(${x(a)}%, 52%)` }, name, h('small', {}, range(a, b))),
+      h('i', { style: `left:${x(a)}%;width:${x(b) - x(a)}%` }))),
+    h('div', { className: 'types-pad' }));
+}
+
+function renderVoice() {
+  const lo = settings.low, hi = settings.high, vt = voiceType(lo, hi), span = hi - lo, known = !settings.fresh;
+  const singerSrc = h('p', { className: 'small' }, 'Singer ranges are full reported ranges, falsetto and whistle notes included, from ',
+    h('a', { href: 'https://vocalcheck.io/celebrity-vocal-ranges/', target: '_blank', rel: 'noopener' }, 'vocalcheck.io'), '. Their songs use far less.');
+  const inside = containingSingers(lo, hi);
+  $('#voice').replaceChildren(
+    eyebrow('Your voice type'),
+    ...(known ? [
+      h('div', { className: 'hero' }, `You are a ${vt.name}`),
+      h('p', { className: 'lede' }, vt.about),
+      h('div', { className: 'card lohi' },
+        h('div', {}, h('small', {}, 'Lowest'), h('b', {}, midiName(lo))),
+        h('div', { className: 'mid' }, `${(span / 12).toFixed(1)} octaves`),
+        h('div', {}, h('small', {}, 'Highest'), h('b', {}, midiName(hi)))),
+      eyebrow('Your range on the piano'),
+      h('div', { className: 'card' }, ...piano(lo, hi, vt)),
+      h('div', { className: 'card' },
+        eyebrow('Closest to your range'), h('p', { className: 'hint' }, 'Singers whose range is most like yours.'), ...matches(closestSingers(lo, hi), lo, hi),
+        ...(inside.length ? [eyebrow('Your range fits inside'), h('p', { className: 'hint' }, 'Every note you can sing is within their range.'), ...matches(inside, lo, hi)] : []),
+        singerSrc),
+      h('div', { className: 'card' },
+        eyebrow('Songs that fit your range'), h('p', { className: 'hint' }, 'Each fits between your lowest and highest note, in the key shown.'), ...songList(lo, hi),
+        h('p', { className: 'small' }, 'Song ranges are the lowest and highest sung notes of the recording, from sheet music via ',
+          h('a', { href: 'https://findkaraoke.net/karaoke-song-list', target: '_blank', rel: 'noopener' }, 'findkaraoke.net'), '.')),
+      h('button', { className: 'big ghost', onclick: rangeCheck }, 'Redo the range check'),
+    ] : [
+      h('div', { className: 'hero' }, 'Find your voice'),
+      h('p', { className: 'lede' }, 'Sing your lowest and highest comfortable notes. In a minute you will know your voice type, which singers share your range, and which songs fit you.'),
+      h('button', { className: 'go big', onclick: rangeCheck }, 'Check my range'),
+    ]),
+    eyebrow('The seven voice types'),
+    h('div', { className: 'card' }, typeChart(lo, hi, known ? vt.name : null),
+      h('p', { className: 'small' }, 'Standard comfortable ranges. Trained singers often reach a few half steps beyond them.')),
+    h('div', { className: 'card' }, ...VOICE_TYPES.map((v) => h('div', { className: `vt${known && v.name === vt.name ? ' mine' : ''}` },
+      h('div', { className: 'split' }, h('b', {}, v.name + (known && v.name === vt.name ? ' · you' : '')), h('span', {}, `${range(v.lo, v.hi)} · ${v.who}`)),
+      h('p', { className: 'hint' }, v.about), h('p', { className: 'small' }, `Famous: ${v.famous}`)))),
+  );
 }
 
 function renderProgress() {
@@ -574,7 +699,7 @@ function renderProgress() {
   );
   $('#notemap').replaceChildren(...Array.from({ length: settings.high - settings.low + 1 }, (_, i) => {
     const m = settings.low + i, r = stats.notes[m], cell = h('div', {}, midiName(m), h('br'), r ? pct(r[0] / r[1]) : '–');
-    if (r) { const a = r[0] / r[1]; cell.style.background = `color-mix(in oklab, #22314f, #9cc3ff ${Math.round(a * 100)}%)`; cell.style.color = a > 0.55 ? '#0b1220' : '#e8eaf0'; }
+    if (r) { const a = r[0] / r[1]; cell.style.background = `color-mix(in oklab, #1f2240, #c4c3ff ${Math.round(a * 100)}%)`; cell.style.color = a > 0.55 ? '#0b1220' : '#e8eaf0'; }
     return cell;
   }));
   $('#badges').replaceChildren(...BADGES.map((b) => h('div', { className: `badge${stats.badges[b.id] ? '' : ' locked'}` },
@@ -582,14 +707,15 @@ function renderProgress() {
   $('#rangeNow').textContent = `Now: ${midiName(settings.low)} to ${midiName(settings.high)} (${voiceOf(settings.low, settings.high)}).`;
 }
 
-function render() { renderHome(); renderCourse(); renderProgress(); }
+function render() { renderHome(); renderVoice(); renderCourse(); renderProgress(); }
 
-document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => {
-  document.querySelectorAll('nav.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('section[data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== b.dataset.go));
+function goTab(name) {
+  document.querySelectorAll('nav.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.go === name));
+  document.querySelectorAll('section[data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== name));
   render();
   scrollTo(0, 0);
-}));
+}
+document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
 $('#todayBtn').onclick = todaySession;
 $('#startBtn').onclick = async () => {
   await startAudio();
@@ -598,6 +724,7 @@ $('#startBtn').onclick = async () => {
 };
 
 eng.micMode = settings.micMode ?? 'raw';
+eng.offset = settings.centsOffset ?? 0;
 eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
 eng.tol = settings.tol;
 renderKeys();

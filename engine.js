@@ -8,7 +8,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, error: '', micMode: 'raw', clarity: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', micMode: 'raw', clarity: 0, offset: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set();
@@ -160,7 +160,8 @@ function loop() {
     eng.rms = Math.sqrt(ss / buf.length);
     const p = detectPitch(buf, eng.ctx.sampleRate, { minClarity: 0 });
     eng.clarity = p?.clarity ?? 0; // how note-like the sound is, kept for the mic check
-    if (p && p.clarity >= 0.7) m = freqToMidi(p.freq);
+    // offset: per-device correction in cents, measured by the speaker test in the mic check
+    if (p && p.clarity >= 0.7) m = freqToMidi(p.freq) + eng.offset / 100;
   }
   // Median of the last 5 frames drops single-frame octave jumps.
   recent.push(m);
@@ -263,7 +264,7 @@ function draw(t) {
   for (const s of targets) {
     const x0 = x(s.t0), x1 = x(s.t1);
     if (x1 < 0 || x0 > W) continue;
-    g.fillStyle = s.listen ? '#ffffff30' : s.score === undefined ? '#4f8cff99' : scoreColor(s.score);
+    g.fillStyle = s.listen ? '#ffffff30' : s.score === undefined ? '#7c7cffb3' : scoreColor(s.score);
     g.fillRect(x0, y(s.midi) - rowH * 0.45, x1 - x0, rowH * 0.9);
     if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
     if (s.score !== undefined) {
