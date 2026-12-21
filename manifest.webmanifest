@@ -1,7 +1,7 @@
 {
   "name": "Sing: voice trainer",
   "short_name": "Sing",
-  "start_url": ".",
+  "start_url": "app.html",
   "display": "standalone",
   "background_color": "#111318",
   "theme_color": "#111318",
