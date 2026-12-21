@@ -197,7 +197,7 @@ function loop() {
 
   for (const s of targets) {
     if (s.listen) continue;
-    const grace = Math.min(0.2, (s.t1 - s.t0) / 4); // time to find the note
+    const grace = Math.min(0.2, (s.t1 - s.t0) * 0.4); // time to find the note, and for the detector window to catch up
     if (t > s.t0 + grace && t < s.t1) {
       s.n++;
       if (mine !== null) {

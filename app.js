@@ -401,7 +401,7 @@ $('#micGo').onclick = micCheck;
 // ---------- sing along ----------
 const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) => {
   const k = sg.notes.findIndex((n) => n.line === line) + i;
-  return h('span', { className: k < at ? 'sung' : k === at ? 'now' : '' }, w.endsWith('-') ? w.slice(0, -1) : `${w} `);
+  return h('span', { className: k < at ? 'sung' : k === at ? 'now' : '' }, w === '_' ? '' : w.endsWith('-') ? w.slice(0, -1) : `${w} `);
 }));
 
 async function singAlong(g, sg) {
@@ -416,7 +416,7 @@ async function singAlong(g, sg) {
   settings.kGuide = $('#kGuide').checked;
   settings.kSpeed = +$('#kSpeed').value;
   persist();
-  const notes = sg.notes.map((n) => ({ ...n, m: n.m + key })), beat = 60 / sg.bpm / settings.kSpeed;
+  const notes = sg.notes.map((n) => ({ ...n, m: n.m + key, w: n.w === '_' ? '~' : n.w })), beat = 60 / sg.bpm / settings.kSpeed;
   eng.view = { lo: Math.min(...notes.map((n) => n.m)) - 3, hi: Math.max(...notes.map((n) => n.m)) + 3 };
   eng.tol = 50;
   act({ title: sg.title, text: '', stage: true });
@@ -437,7 +437,9 @@ async function singAlong(g, sg) {
   try {
     const res = await g(song(notes, beat, { guide: settings.kGuide }));
     res.forEach((x, k) => recordNote(stats, notes[k].m, x.score, x.cents));
-    const r = finish({ id, title: sg.title }, mean(res.map((x) => x.score)), mean(res.map((x) => x.cents).filter((c) => c !== null)));
+    // Weighted by length: passing notes shorter than the detector's window would otherwise drag the score down.
+    const sum = (f) => notes.reduce((a, n, k) => a + f(n, k), 0);
+    const r = finish({ id, title: sg.title }, sum((n, k) => n.d * res[k].score) / sum((n) => n.d), mean(res.map((x) => x.cents).filter((c) => c !== null)));
     showResult({ ...r, lesson: { id: '🎤', title: sg.title } });
   } finally { stop(); }
   if ((await g(buttons('Sing it again', 'Done'))) === 0) return singAlong(g, sg);

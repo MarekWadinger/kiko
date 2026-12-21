@@ -214,7 +214,7 @@ export function songFit(lo, hi, a, b) {
 
 // Public-domain sing-alongs: traditional tunes, or composers and lyricists dead for over 70 years.
 // notes: "C4:1" is a note and its length in beats. words: one syllable per note,
-// hyphens join syllables of a word, "/" starts a new lyric line.
+// hyphens join syllables of a word, "/" starts a new lyric line, "_" holds the last syllable onto the next note.
 const KARAOKE_SRC = [
   { id: 'twinkle', title: 'Twinkle, Twinkle, Little Star', by: 'Traditional, words Jane Taylor (1806)', bpm: 100,
     notes: 'C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2',
@@ -237,6 +237,15 @@ const KARAOKE_SRC = [
   { id: 'merry', title: 'We Wish You a Merry Christmas', by: 'Traditional English carol', bpm: 110,
     notes: 'D4:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F#4:0.5 E4:1 E4:1 E4:1 A4:1 A4:0.5 B4:0.5 A4:0.5 G4:0.5 F#4:1 D4:1 D4:1 B4:1 B4:0.5 C5:0.5 B4:0.5 A4:0.5 G4:1 E4:1 D4:0.5 D4:0.5 E4:1 A4:1 F#4:1 G4:2',
     words: 'We wish you a mer-ry Christ-mas, / we wish you a mer-ry Christ-mas, / we wish you a mer-ry Christ-mas, / and a hap-py new year!' },
+  { id: 'silent', title: 'Silent Night', by: 'Franz Xaver Gruber (1818), words Joseph Mohr, English John Freeman Young', bpm: 140,
+    notes: 'G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:0.5 B4:1 C5:3 E5:3 C5:1.5 G4:0.5 E4:1 G4:1.5 F4:0.5 D4:1 C4:6',
+    words: 'Si-lent _ night, ho-ly _ night, / All is calm, all is bright, / \'Round yon Vir-gin _ Mo-ther and Child, / Ho-ly In-fant so ten-der and mild, / Sleep in hea-ven-ly peace, _ / Sleep in hea-ven-ly _ peace.' },
+  { id: 'deck', title: 'Deck the Halls', by: 'Traditional Welsh, words Thomas Oliphant (1862)', bpm: 120,
+    notes: 'G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4:1 B3:1 C4:2 G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4:1 B3:1 C4:2 D4:1.5 E4:0.5 F4:1 D4:1 E4:1.5 F4:0.5 G4:1 D4:1 E4:0.5 F#4:0.5 G4:1 A4:0.5 B4:0.5 C5:1 B4:1 A4:1 G4:2 G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:1.5 F4:0.5 E4:1 D4:1 C4:2',
+    words: 'Deck the halls with boughs of hol-ly, Fa la la la la, la la la la. / \'Tis the sea-son to be jol-ly, Fa la la la la, la la la la. / Don we now our gay ap-pa-rel, Fa la la, la la la, la la la. / Troll the an-cient Yule-tide ca-rol, Fa la la la la, la la la la.' },
+  { id: 'wenceslas', title: 'Good King Wenceslas', by: 'Piae Cantiones (1582), words John Mason Neale (1853)', bpm: 110,
+    notes: 'G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 D5:1 C5:1 B4:1 A4:1 B4:1 A4:1 G4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 D4:1 D4:1 E4:1 F#4:1 G4:1 G4:1 A4:2 D5:1 C5:1 B4:1 A4:1 G4:2 C5:2 G4:4',
+    words: 'Good King Wen-ces-las looked out / On the feast of Ste-phen, / When the snow lay round a-bout, / Deep and crisp and e-ven. / Bright-ly shone the moon that night, / Though the frost was cru-el, / When a poor man came in sight, / Gath-\'ring win-ter fu-_ el.' },
 ];
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
