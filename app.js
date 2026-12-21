@@ -248,12 +248,21 @@ const level = (sec) => new Promise((r) => {
   const vals = [], end = now() + sec;
   const stop = watch((t) => { vals.push(eng.rms); if (t >= end) { stop(); r(vals.sort((a, b) => a - b)[vals.length >> 1]); } });
 });
-// Seconds of continuous hiss: starts when the level rises above thr, ends after half a second below it.
+// A live input meter with the cutoff marked, from -70 to -10 dBFS, so the singer sees what the mic hears.
+const dbPos = (x) => Math.max(0, Math.min(100, ((20 * Math.log10(x + 1e-9)) + 70) / 60 * 100));
+function meter() {
+  const fill = h('i'), mark = h('b');
+  $('#actResult').replaceChildren(h('div', { className: 'meter' }, fill, mark));
+  return (rms, thr) => { fill.style.width = `${dbPos(rms)}%`; mark.style.left = `${dbPos(thr)}%`; fill.classList.toggle('on', rms > thr); };
+}
+// Seconds of continuous hiss: starts when the level rises above thr, ends after 0.8 s below it.
+// A voiced "zzz" counts too: phones turn a steady hiss down as background noise, but not a buzz with a pitch.
 const hiss = (thr) => new Promise((r) => {
   let start = null, quietSince = null;
-  const giveUp = now() + 8;
+  const giveUp = now() + 8, show = meter();
   const stop = watch((t) => {
-    const on = eng.rms > thr;
+    const on = eng.rms > thr || eng.clarity >= 0.6;
+    show(eng.rms, thr);
     if (start === null) {
       if (on) start = t;
       else if (t > giveUp) { stop(); r(0); }
@@ -262,9 +271,34 @@ const hiss = (thr) => new Promise((r) => {
     $('#actBig').textContent = `${(t - start).toFixed(1)} s`;
     if (on) quietSince = null;
     else if (quietSince === null) quietSince = t;
-    else if (t - quietSince > 0.5) { stop(); r(quietSince - start); }
+    else if (t - quietSince > 0.8) { stop(); r(quietSince - start); }
   });
 });
+
+// Learns where this singer's hiss stops on this device: room level first, then a hiss that fades
+// to nothing, with a tap when it ends. The cutoff sits halfway (in dB) between the faintest hiss and the room.
+async function hissCalibrate(g, label = '') {
+  act({ title: 'Calibrate hiss', step: label, text: 'Stay quiet for a moment…' });
+  const room = await g(level(1.5));
+  act({ title: 'Calibrate hiss', step: label, text: 'Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.' });
+  const trace = [], show = meter();
+  const stop = watch((t) => { trace.push([t, eng.rms]); show(eng.rms, room * 1.5); });
+  await g(buttons('I stopped'));
+  stop();
+  const end = now(), tail = trace.filter(([t]) => t > end - 1 && t < end - 0.3).map(([, v]) => v).sort((a, b) => a - b);
+  const faint = tail[tail.length >> 1] ?? 0;
+  if (faint < room * 1.4) {
+    act({ title: 'Calibrate hiss', step: label, text: "I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default." });
+    await g(buttons('OK'));
+    return;
+  }
+  settings.hissThr = Math.sqrt(faint * room);
+  persist();
+  const db = (x) => Math.round(20 * Math.log10(x));
+  act({ title: 'Calibrate hiss', step: label, text: `Saved for this device: your hiss counts down to ${db(settings.hissThr)} dB (room ${db(room)} dB, faintest hiss ${db(faint)} dB).` });
+  await g(buttons('Continue'));
+}
+$('#ex-hisscal').onclick = () => run((g) => hissCalibrate(g));
 
 const STEPS = {
   async posture(g, label, first) {
@@ -274,9 +308,11 @@ const STEPS = {
   },
   async breath(g, label, first) {
     if (!eng.mic) { act({ title: 'Breath', step: label, text: 'The breath timer needs the microphone. Run the mic check in Practice.' }); return; }
+    if (!settings.hissThr) await hissCalibrate(g, label);
     act({ title: 'Breath', step: label, text: 'Stay quiet for a moment…' });
     const quiet = await g(level(1.5));
-    const thr = Math.max(0.004, quiet * 4);
+    // The calibrated cutoff, raised if the room got noisier since.
+    const thr = Math.max(settings.hissThr ?? quiet * 2.5, quiet * 1.5, 0.002);
     act({ title: 'Breath', step: label, text: 'Breathe in low, into your belly and lower back. Keep your shoulders still.' });
     for (let k = 4; k > 0; k--) { $('#actBig').textContent = k; await g(sleep(1)); }
     act({ title: 'Breath', step: label, text: 'Now hiss "sssss": slow, even, and as long as you can.' });
@@ -285,7 +321,8 @@ const STEPS = {
     if (secs >= 1) stats.breath.push([iso(), Math.round(secs * 10) / 10]);
     if (first || secs > best) gain(secs > best ? 20 : 10);
     act({ title: 'Breath', step: label, text: secs < 1 ? "I couldn't hear the hiss. Next time, hiss a little closer to the microphone."
-      : `${secs > best && best ? 'New personal best! ' : ''}Trained singers manage 30 seconds or more, and it grows with daily practice.` });
+      : `${secs > best && best ? 'New personal best! ' : ''}Trained singers manage 30 seconds or more, and it grows with daily practice.`
+        + (secs < 8 ? ' Stopped before you did? Recalibrate with "Calibrate hiss" in Practice, or buzz "zzz" instead.' : '') });
     $('#actBig').textContent = `${secs.toFixed(1)} s`;
   },
   async siren(g, label, first) {

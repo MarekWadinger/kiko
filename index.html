@@ -271,6 +271,10 @@
   .overlay .hero { font-size: 56px; }
   .overlay button { font-size: 20px; padding: 18px 44px; border-radius: 18px; }
   [hidden] { display: none !important; }
+  .meter { position: relative; height: 14px; border-radius: 7px; background: #1c2130; overflow: hidden; margin: 14px 0; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: #3a4256; transition: width .05s; }
+  .meter i.on { background: var(--green); }
+  .meter b { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; border-radius: 2px; }
 </style>
 </head>
 <body>
@@ -362,7 +366,7 @@
     <div class="card">
       <h3>Exercises</h3>
       <p class="hint">Repeat any of them as often as you like.</p>
-      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button><button id="ex-steady">📏 Steady tone</button><button id="ex-relative">🪜 Relative steps</button></div>
+      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-hisscal">🎚️ Calibrate hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button><button id="ex-steady">📏 Steady tone</button><button id="ex-relative">🪜 Relative steps</button></div>
     </div>
     <div class="card">
       <h3>Weak-note drill</h3>
