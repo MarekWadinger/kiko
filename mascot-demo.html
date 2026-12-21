@@ -110,8 +110,10 @@
     const only = params.get('reel');
     star.toggleAttribute('festive', params.has('festive'));
     await wait(400);
-    if (only in MOOD_TITLES) await mood(only, 5000, MOOD_TITLES[only]);
-    else if (only in ACT_TITLES) await act(only, ACT_TITLES[only], 2);
+    // "wave" names both an action and a mood: ?reel=wave plays the action, ?reel=wave-mood the mood.
+    const onlyMood = only?.replace(/-mood$/, '');
+    if (only in ACT_TITLES) await act(only, ACT_TITLES[only], 2);
+    else if (onlyMood in MOOD_TITLES) await mood(onlyMood, 5000, MOOD_TITLES[onlyMood]);
     else {
       label('Pip the robin', '&lt;sing-bird&gt;'); await star.play('fly-in'); await wait(700);
       for (const m of Object.keys(MOOD_TITLES)) await mood(m, m === 'idle' ? 3200 : 2700, MOOD_TITLES[m]);
