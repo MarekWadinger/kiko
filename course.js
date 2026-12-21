@@ -213,7 +213,7 @@ export function songFit(lo, hi, a, b) {
 }
 
 // Public-domain sing-alongs: traditional tunes, or composers and lyricists dead for over 70 years.
-// notes: "C4:1" is a note and its length in beats. words: one syllable per note,
+// notes: "C4:1" is a note and its length in beats, "r:0.5" a rest. words: one syllable per note,
 // hyphens join syllables of a word, "/" starts a new lyric line, "_" holds the last syllable onto the next note.
 const KARAOKE_SRC = [
   { id: 'twinkle', title: 'Twinkle, Twinkle, Little Star', by: 'Traditional, words Jane Taylor (1806)', bpm: 100,
@@ -246,6 +246,12 @@ const KARAOKE_SRC = [
   { id: 'wenceslas', title: 'Good King Wenceslas', by: 'Piae Cantiones (1582), words John Mason Neale (1853)', bpm: 110,
     notes: 'G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 G4:1 G4:1 G4:1 A4:1 G4:1 G4:1 D4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 D5:1 C5:1 B4:1 A4:1 B4:1 A4:1 G4:2 E4:1 D4:1 E4:1 F#4:1 G4:2 G4:2 D4:1 D4:1 E4:1 F#4:1 G4:1 G4:1 A4:2 D5:1 C5:1 B4:1 A4:1 G4:2 C5:2 G4:4',
     words: 'Good King Wen-ces-las looked out / On the feast of Ste-phen, / When the snow lay round a-bout, / Deep and crisp and e-ven. / Bright-ly shone the moon that night, / Though the frost was cru-el, / When a poor man came in sight, / Gath-\'ring win-ter fu-_ el.' },
+  { id: 'tannenbaum', title: 'O Christmas Tree (O Tannenbaum)', by: 'Silesian folk tune, words Ernst Anschütz (1824)', bpm: 90,
+    notes: 'D4:0.5 G4:0.75 G4:0.25 G4:1 A4:1 B4:0.75 B4:0.25 B4:1.5 B4:0.5 A4:0.5 B4:0.5 C5:1 F#4:1 A4:1 G4:1 r:0.5 D5:0.5 D5:0.5 B4:0.5 E5:1.5 D5:0.5 D5:0.5 C5:0.5 C5:1.5 C5:0.5 C5:0.5 A4:0.5 D5:1.5 C5:0.5 C5:0.5 B4:0.5 B4:1 r:0.5 D4:0.5 G4:0.75 G4:0.25 G4:1 A4:1 B4:0.75 B4:0.25 B4:1.5 B4:0.5 A4:0.5 B4:0.5 C5:1 F#4:1 A4:1 G4:2',
+    words: 'O Tan-nen-baum, o Tan-nen-baum, / wie treu sind dei-ne Blät-ter! / Du grünst nicht nur zur Som-mer-zeit, / nein, auch im Win-ter, wenn es schneit. / O Tan-nen-baum, o Tan-nen-baum, / wie treu sind dei-ne Blät-ter!' },
+  { id: 'joy-world', title: 'Joy to the World', by: 'Lowell Mason (1839) after Handel, words Isaac Watts (1719)', bpm: 102,
+    notes: 'D5:1 C#5:0.75 B4:0.25 A4:1.5 G4:0.5 F#4:1 E4:1 D4:1.5 A4:0.5 B4:1.5 B4:0.5 C#5:1.5 C#5:0.5 D5:3.5 D5:0.5 D5:0.5 C#5:0.5 B4:0.5 A4:0.5 A4:0.75 G4:0.25 F#4:0.5 D5:0.5 D5:0.5 C#5:0.5 B4:0.5 A4:0.5 A4:0.75 G4:0.25 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.25 G4:0.25 A4:1.5 G4:0.25 F#4:0.25 E4:0.5 E4:0.5 E4:0.5 E4:0.25 F#4:0.25 G4:1.5 F#4:0.25 E4:0.25 F#4:0.5 D5:1 B4:0.5 A4:0.75 G4:0.25 F#4:0.5 G4:0.5 F#4:1 E4:1 D4:2',
+    words: 'Joy to the world, the Lord is come! / Let earth re-ceive her King; / Let ev-ery heart pre-pare Him room, / And heav\'n _ and _ na-ture sing, / And heav\'n and na-ture _ sing, / And _ heav\'n and na-ture _ sing, / And _ heav\'n, _ and heav\'n _ and _ na-ture sing!' },
 ];
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -261,12 +267,12 @@ export const KARAOKE = KARAOKE_SRC.map((s) => {
     word.split('-').map((syl, i, all) => syl + (i < all.length - 1 ? '-' : ''))));
   const syl = lines.flatMap((l, line) => l.map((w) => ({ w, line })));
   let b = 0;
-  const notes = s.notes.split(/\s+/).map((tok, i) => {
+  const notes = [];
+  for (const tok of s.notes.split(/\s+/)) {
     const [n, d] = tok.split(':');
-    const note = { m: noteMidi(n), b, d: +d, ...syl[i] };
+    if (n !== 'r') notes.push({ m: noteMidi(n), b, d: +d, ...syl[notes.length] });
     b += +d;
-    return note;
-  });
+  }
   return { ...s, notes, lines, beats: b, lo: Math.min(...notes.map((n) => n.m)), hi: Math.max(...notes.map((n) => n.m)) };
 });
 
