@@ -8,7 +8,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, error: '', micMode: 'raw', clarity: 0, offset: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set();

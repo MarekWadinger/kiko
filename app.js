@@ -343,12 +343,14 @@ const record = (sec) => new Promise((r) => {
 async function speakerTest() {
   await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
   const saved = eng.offset, misses = [];
+  let peak = -Infinity;
   eng.offset = 0;
   for (const [i, m] of [57, 45, 69].entries()) {
     act({ title: 'Mic check', step: '1/3', stage: true, text: `Speaker test ${i + 1}/3: stay quiet while the phone plays ${midiName(m)}…` });
     tone(m, now() + 0.05, 1.8, 0.7);
     await wait(500);
     const r = await record(1.1);
+    peak = Math.max(peak, r.peakDb);
     if (r.pitch !== null && r.heard > 0.3) misses.push((r.pitch - m) * 100);
   }
   const med = misses.length ? [...misses].sort((a, b) => a - b)[misses.length >> 1] : null;
@@ -360,6 +362,7 @@ async function speakerTest() {
       report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢` };
   }
   eng.offset = saved;
+  if (peak < -60) return { text: 'Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone\'s own speaker. No correction needed.', report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
   return { text: "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.", report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
 }
 
@@ -781,7 +784,8 @@ $('#startBtn').onclick = async () => {
   wakeLock();
 };
 
-eng.micMode = settings.micMode ?? 'raw';
+// Safari can hand over a near-silent stream without call processing (-72 dB on a Mac), so start with it on.
+eng.micMode = settings.micMode ?? 'voice';
 eng.offset = settings.centsOffset ?? 0;
 eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
 eng.tol = settings.tol;
