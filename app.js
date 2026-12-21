@@ -1,6 +1,6 @@
 import { midiName } from './pitch.js';
 import './mascot.js';
-import { eng, startAudio, revive, setMicMode, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
 
@@ -278,6 +278,8 @@ const hiss = (thr) => new Promise((r) => {
 // Learns where this singer's hiss stops on this device: room level first, then a hiss that fades
 // to nothing, with a tap when it ends. The cutoff sits halfway (in dB) between the faintest hiss and the room.
 async function hissCalibrate(g, label = '') {
+  act({ title: 'Calibrate hiss', step: label, text: 'Getting the microphone ready…' });
+  await g(micReady());
   act({ title: 'Calibrate hiss', step: label, text: 'Stay quiet for a moment…' });
   const room = await g(level(1.5));
   act({ title: 'Calibrate hiss', step: label, text: 'Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.' });
@@ -308,6 +310,7 @@ const STEPS = {
   },
   async breath(g, label, first) {
     if (!eng.mic) { act({ title: 'Breath', step: label, text: 'The breath timer needs the microphone. Run the mic check in Practice.' }); return; }
+    await g(micReady());
     if (!settings.hissThr) await hissCalibrate(g, label);
     act({ title: 'Breath', step: label, text: 'Stay quiet for a moment…' });
     const quiet = await g(level(1.5));
@@ -503,7 +506,9 @@ const record = (sec) => new Promise((r) => {
 // Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
 // steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
 async function speakerTest() {
+  act({ title: 'Mic check', step: '1/3', stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
   await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
+  await micReady();
   const saved = eng.offset, misses = [];
   let peak = -Infinity;
   eng.offset = 0;
@@ -535,9 +540,9 @@ function micCheck() {
     const cal = await g(speakerTest());
     const res = {};
     for (const [i, mode] of ['raw', 'voice'].entries()) {
-      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Getting the microphone ready…' });
+      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
       await g(setMicMode(mode));
-      await g(wait(1000));
+      await g(micReady());
       act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Sing now: "aaah"…' });
       res[mode] = await g(record(3));
     }

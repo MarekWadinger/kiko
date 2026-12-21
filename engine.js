@@ -101,9 +101,14 @@ export async function setMicMode(mode) {
 }
 export const micSettings = () => micStream?.getAudioTracks()[0]?.getSettings?.() ?? null;
 
-let micStream = null, micSource = null;
+let micStream = null, micSource = null, openedAt = -1e9;
+// Measured in Safari on a Mac: a newly opened mic gives about 4 s of near-silence, then about 3 s
+// in which every note reads 89 cents sharp, then accurate pitch. Pitch is ignored until then.
+const WARM_MS = 8000;
+export const micReady = async () => { while (performance.now() - openedAt < WARM_MS) await new Promise((r) => setTimeout(r, 100)); };
 function connectMic(stream) {
   micSource?.disconnect();
+  if (stream !== micStream) openedAt = performance.now();
   micStream = stream;
   analyser = eng.ctx.createAnalyser();
   analyser.fftSize = 4096;
@@ -187,6 +192,8 @@ function loop() {
     // A shorter window and no median, for the steadiness exercise: the main reading smooths vibrato away.
     const q = m === null ? null : detectPitch(buf.subarray(buf.length - 2048), eng.ctx.sampleRate, { minHz: 70 });
     eng.raw = q ? freqToMidi(q.freq) + eng.offset / 100 : null;
+    eng.warming = performance.now() - openedAt < WARM_MS;
+    if (eng.warming) { m = null; eng.raw = null; }
   }
   // Median of the last 5 frames drops single-frame octave jumps.
   recent.push(m);
@@ -242,6 +249,7 @@ function micStatus() {
   document.getElementById('micinfo').textContent =
     !eng.mic ? `Microphone off (${eng.error || 'not allowed'}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.`
     : eng.ctx.state !== 'running' ? `Audio is paused by the system (${eng.ctx.state}). Tap anywhere to wake it.`
+    : eng.warming ? 'Microphone warming up…'
     : silentSince && performance.now() - silentSince > 2000 ? 'The microphone sends pure silence. Close the app fully (swipe it away) and open it again.'
     : '';
 }
