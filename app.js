@@ -587,7 +587,8 @@ function renderSongs() {
   $('#songPicks').replaceChildren(...suggestSongs(settings.low, settings.high, stats.lessons).map(({ sg, fits }) =>
     songCard(sg, fits ? `Fits your ${span}-half-step range` : `Needs ${sg.hi - sg.lo - span} more half steps: a stretch goal`)));
   $('#songXmas').replaceChildren(...KARAOKE.filter((sg) => XMAS.has(sg.id)).map((sg) => songCard(sg)));
-  $('#songFolk').replaceChildren(...KARAOKE.filter((sg) => !XMAS.has(sg.id)).map((sg) => songCard(sg)));
+  $('#songFolk').replaceChildren(...KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat).map((sg) => songCard(sg)));
+  $('#songSk').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'sk-kids' || sg.cat === 'sk-folk').map((sg) => songCard(sg)));
 }
 
 // ---------- range check ----------

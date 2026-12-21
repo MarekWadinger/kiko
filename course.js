@@ -1,3 +1,4 @@
+import { SK_SONGS } from './songs-sk.js';
 // The course: units, lessons and the exercises they generate. Pure (no DOM, no audio) so test.mjs can check it.
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -300,12 +301,12 @@ export function parseSong(s) {
   }
   return { ...s, notes, lines, beats: b, lo: Math.min(...notes.map((n) => n.m)), hi: Math.max(...notes.map((n) => n.m)) };
 }
-export const KARAOKE = KARAOKE_SRC.map(parseSong);
+export const KARAOKE = [...KARAOKE_SRC, ...SK_SONGS].map(parseSong);
 
 // Half steps to move a song so its middle sits in the middle of the singer's range.
 export const songKey = (song, lo, hi) => Math.round((lo + hi) / 2 - (song.lo + song.hi) / 2);
 
-export const XMAS = new Set(['silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld']);
+export const XMAS = new Set([...SK_SONGS.filter((s) => s.cat === 'sk-xmas').map((s) => s.id), 'silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld']);
 
 // 1 easy, 2 medium, 3 hard: from the span, the shortest notes and the widest leap.
 export function songLevel(sg) {
