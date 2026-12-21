@@ -5,6 +5,8 @@
 <script>
   // Old home-screen installs point at the site root; send them straight to the app.
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('app.html');
+  // Slovak and Czech browsers get the Slovak page, unless the visitor picked English.
+  else if (!localStorage.getItem('lang') && navigator.languages.some((l) => /^(sk|cs)\b/i.test(l))) location.replace('sk/');
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sing — a free singing trainer that hears every note</title>
@@ -18,6 +20,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/sing/">
+<link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/sing/sk/">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -205,6 +209,7 @@
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
       <a href="#support" data-coffee hidden>Support</a>
+      <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">SK</a>
     </nav>
     <a class="btn btn-primary btn-sm" href="app.html">Open the app</a>
   </div>
@@ -265,7 +270,7 @@
         <div class="card"><div class="ico">☀️</div><h3>10 minutes a day</h3><p>Posture, breath, sirens, humming, a lesson and an ear quiz. One session keeps your streak alive.</p></div>
         <div class="card"><div class="ico">🏆</div><h3>Levels and tiers</h3><p>Earn XP and climb from Bronze to Diamond. 16 badges, streaks and charts of your progress.</p></div>
         <div class="card"><div class="ico">🎚️</div><h3>Your difficulty</h3><p>Easy, Normal, Hard or Pro. Tighter targets when you want a challenge, gentler ones when you start.</p></div>
-        <div class="card"><div class="ico">🎧</div><h3>Mic check</h3><p>A quick test makes sure your mic hears you correctly before you start.</p></div>
+        <div class="card"><div class="ico">🎧</div><h3>Tuned to your voice</h3><p>A one-minute setup per device checks the mic's pitch against its own speaker, picks the mic setting that hears you best and learns how softly you sing.</p></div>
         <div class="card"><div class="ico">✈️</div><h3>Works offline</h3><p>Once opened, Sing runs without a connection. Practise on the train, on a plane, at grandma's.</p></div>
       </div>
     </div>
