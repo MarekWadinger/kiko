@@ -54,34 +54,44 @@ export function bestStreak(s) {
 
 const lessons = (s) => Object.values(s.lessons);
 const maxBreath = (s) => Math.max(0, ...s.breath.map((b) => b[1]));
-// c: facts the app computes, { streak, allDone, span, level }
+// Each badge is a ladder: value(s, c) climbs through five steps, Bronze to Diamond (the TIERS below).
+// c: facts the app computes, { streak, span, level }
+const starred = (s, f) => Object.entries(s.lessons).filter(([id, l]) => f(id) && l.stars > 0).length;
 export const BADGES = [
-  { id: 'first-lesson', icon: '🎵', name: 'First lesson', desc: 'Finish any lesson', test: (s) => lessons(s).length > 0 },
-  { id: 'first-session', icon: '☀️', name: 'Warmed up', desc: 'Finish a Today session', test: (s) => s.sessions > 0 },
-  { id: 'streak-3', icon: '🔥', name: 'On fire', desc: 'A 3-day streak', test: (s, c) => c.streak >= 3 },
-  { id: 'streak-7', icon: '🏅', name: 'One week', desc: 'A 7-day streak', test: (s, c) => c.streak >= 7 },
-  { id: 'streak-14', icon: '🎄', name: 'Holiday hero', desc: 'A 14-day streak', test: (s, c) => c.streak >= 14 },
-  { id: 'stars-3', icon: '⭐', name: 'Three stars', desc: 'Three stars on a lesson', test: (s) => lessons(s).some((l) => l.stars === 3) },
-  { id: 'perfect', icon: '💯', name: 'Flawless', desc: '100% on a lesson', test: (s) => lessons(s).some((l) => l.best >= 0.995) },
-  { id: 'combo-10', icon: '⚡', name: 'Combo ×10', desc: '10 in-tune notes in a row', test: (s) => s.bestCombo >= 10 },
-  { id: 'combo-25', icon: '🌩️', name: 'Combo ×25', desc: '25 in-tune notes in a row', test: (s) => s.bestCombo >= 25 },
-  { id: 'breath-20', icon: '🌬️', name: 'Long breath', desc: 'Hiss for 20 seconds', test: (s) => maxBreath(s) >= 20 },
-  { id: 'breath-30', icon: '🫁', name: 'Iron lungs', desc: 'Hiss for 30 seconds', test: (s) => maxBreath(s) >= 30 },
-  { id: 'ear-25', icon: '👂', name: 'Good ear', desc: '25 ear questions right', test: (s) => s.ear[0] >= 25 },
-  { id: 'range-18', icon: '📏', name: 'Octave and a half', desc: 'A range of 18 half steps', test: (s, c) => c.span >= 18 },
-  { id: 'range-24', icon: '🎢', name: 'Two octaves', desc: 'A range of 24 half steps', test: (s, c) => c.span >= 24 },
-  { id: 'level-5', icon: '🎤', name: 'Chorister', desc: 'Reach level 5', test: (s, c) => c.level >= 5 },
-  { id: 'graduate', icon: '👑', name: 'Graduate', desc: 'A star on every lesson', test: (s, c) => c.allDone },
+  { id: 'lessons', icon: '🎵', name: 'Student', desc: 'Finish {n} lessons', steps: [1, 5, 10, 20, 28], value: (s) => starred(s, (id) => !id.startsWith('song:')) },
+  { id: 'songs', icon: '🎤', name: 'Songbird', desc: 'Sing {n} songs along', steps: [1, 5, 15, 30, 46], value: (s) => starred(s, (id) => /^song:[^:]+$/.test(id)) },
+  { id: 'sessions', icon: '☀️', name: 'Warmed up', desc: 'Finish {n} Today sessions', steps: [1, 5, 14, 30, 60], value: (s) => s.sessions },
+  { id: 'streak', icon: '🔥', name: 'On fire', desc: 'A {n}-day streak', steps: [3, 7, 14, 30, 60], value: (s, c) => Math.max(c.streak, bestStreak(s)) },
+  { id: 'stars', icon: '⭐', name: 'Three stars', desc: 'Three stars on {n} lessons or songs', steps: [1, 5, 15, 30, 60], value: (s) => lessons(s).filter((l) => l.stars === 3).length },
+  { id: 'perfect', icon: '💯', name: 'Flawless', desc: '100% {n} times', steps: [1, 3, 10, 20, 40], value: (s) => lessons(s).filter((l) => l.best >= 0.995).length },
+  { id: 'combo', icon: '⚡', name: 'Combo', desc: '{n} in-tune notes in a row', steps: [10, 25, 50, 100, 200], value: (s) => s.bestCombo },
+  { id: 'breath', icon: '🌬️', name: 'Long breath', desc: 'Hiss for {n} seconds', steps: [10, 20, 30, 40, 50], value: (s) => maxBreath(s) },
+  { id: 'ear', icon: '👂', name: 'Good ear', desc: '{n} ear questions right', steps: [10, 25, 100, 250, 500], value: (s) => s.ear[0] },
+  { id: 'range', icon: '📏', name: 'Wide range', desc: 'A range of {n} half steps', steps: [12, 18, 24, 30, 36], value: (s, c) => c.span },
+  { id: 'level', icon: '👑', name: 'Rising star', desc: 'Reach level {n}', steps: [3, 5, 10, 15, 20], value: (s, c) => c.level },
 ];
+// How far a badge has climbed: 0 none, 1 Bronze … 5 Diamond.
+export const badgeTier = (b, s, c) => b.steps.filter((n) => b.value(s, c) >= n).length;
 
-// Stamps and returns the badges earned since the last check.
+// Stamps and returns the tiers reached since the last check: [{ ...badge, tier }].
+// The first check after tiers arrived stamps quietly, so old progress doesn't fire a burst of toasts.
 export function newBadges(s, c, d = iso()) {
-  const won = BADGES.filter((b) => !s.badges[b.id] && b.test(s, c));
-  for (const b of won) s.badges[b.id] = d;
-  return won;
+  const quiet = !s.badgeTiers && Object.keys(s.badges).some((k) => !k.includes(':')); // only a save from before tiers
+  s.badgeTiers = 1;
+  const won = [];
+  for (const b of BADGES) {
+    let top = 0; // several tiers at once (a big jump) announce only the highest
+    for (let k = 1; k <= badgeTier(b, s, c); k++) {
+      const key = `${b.id}:${k}`;
+      if (s.badges[key]) continue;
+      s.badges[key] = d;
+      top = k;
+    }
+    if (top) won.push({ ...b, tier: top });
+  }
+  return quiet ? [] : won;
 }
 
-// Tiers group levels so progress shows from afar: Bronze at level 1, Diamond from level 20.
 export const TIERS = [
   { name: 'Bronze', from: 1, icon: '🥉', color: '#c98b5a' },
   { name: 'Silver', from: 5, icon: '🥈', color: '#c3cad6' },

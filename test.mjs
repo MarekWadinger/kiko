@@ -68,8 +68,14 @@ assert.equal(streak(s, new Date(2026, 11, 20)), 3);
 assert.equal(streak(s, new Date(2026, 11, 22)), 0);
 assert.equal(bestStreak(s), 3);
 s.lessons['1.1'] = { best: 1, stars: 3, plays: 1 };
-const ctx = { streak: 3, allDone: false, span: 20, level: 2 };
-assert.deepEqual(newBadges(s, ctx).map((b) => b.id), ['first-lesson', 'streak-3', 'stars-3', 'perfect', 'range-18']);
+const ctx = { streak: 3, span: 20, level: 2 };
+s.badges = { 'first-lesson': '2026-12-19' }; // a save from before badge tiers
+assert.deepEqual(newBadges(s, ctx), [], 'the first check stamps old progress quietly');
+assert.deepEqual(newBadges(fresh({ sessions: 1 }), { streak: 0, span: 0, level: 1 }).map((b) => b.id), ['sessions'], 'a new user hears about the first badge');
+assert.equal(s.badges['range:2'], s.badges['range:1'], 'a range of 20 reaches Silver');
+assert.equal(s.badges['range:3'], undefined);
+s.bestCombo = 60;
+assert.deepEqual(newBadges(s, ctx).map((b) => `${b.id}:${b.tier}`), ['combo:3'], 'a jump announces only the highest tier');
 assert.deepEqual(newBadges(s, ctx), [], 'badges are awarded once');
 console.log('course and game ok');
 
@@ -204,4 +210,13 @@ console.log('harmony ok');
   }
   assert.deepEqual(chart('C:2 G7:2', { meter: 4, shift: 2 }).chords.map((c) => c.name), ['D', 'A7']);
   console.log('chord charts ok');
+}
+
+// Every song has a mood besides being Slovak, so no song vanishes from every mood filter.
+{
+  const { KARAOKE, songMoods, fitsVoice, VOICE_TYPES } = await import('./course.js');
+  for (const sg of KARAOKE) assert.ok(songMoods(sg).some((m) => m === 'calm' || m === 'upbeat'), `${sg.id}: calm or upbeat`);
+  const bass = VOICE_TYPES.find((v) => v.name === 'Bass');
+  assert.ok(fitsVoice(KARAOKE.find((s) => s.id === 'twinkle'), bass));
+  console.log('song moods ok');
 }

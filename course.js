@@ -392,3 +392,20 @@ export function analyzeHold(samples) {
   const kind = extent < 15 ? 'straight' : regular && rate >= 4.5 && rate <= 7.5 && extent <= 100 ? 'vibrato' : rate > 7.5 && regular ? 'tremble' : 'wobbly';
   return { center: (cm + drift * (t[n - 1] - tm) / 2) / 100, drift, wobble, rate, extent, kind, seconds: t[n - 1] - t[0] };
 }
+
+// Moods for the Songs filters, by hand: tempo marks can't tell them apart (Silent Night is written at 140 eighths).
+const CALM = new Set(['twinkle', 'silent', 'manger', 'royal', 'auld', 'holly', 'tannenbaum', 'sk-buvaj', 'sk-rosicka', 'sk-spievanky',
+  'sk-isla-sova', 'cl-aura-lea', 'cl-danny-boy', 'cl-amazing-grace', 'cl-wiegenlied', 'cl-scarborough-fair', 'cl-santa-lucia']);
+const UPBEAT = new Set(['jingle', 'merry', 'deck', 'hark', 'joy-world', 'dingdong', 'angels', 'kings', 'wenceslas', 'mary', 'row', 'jacques', 'joy',
+  'sk-pec-nam-spadla', 'sk-kohutik', 'sk-bude-zima', 'sk-kukulienka', 'sk-levoca', 'sk-trenciansky-most', 'sk-nesiem', 'sk-dobra-novina',
+  'sk-do-hory', 'sk-narodil-sa', 'cl-funiculi', 'cl-oh-susanna', 'cl-saints', 'cl-my-bonnie', 'cl-muss-i-denn', 'cl-torna-a-surriento']);
+const KIDS = new Set(['twinkle', 'mary', 'jacques', 'row']);
+export const MOODS = ['christmas', 'calm', 'upbeat', 'kids', 'slovak'];
+export const songMoods = (sg) => [
+  XMAS.has(sg.id) && 'christmas', CALM.has(sg.id) && 'calm', UPBEAT.has(sg.id) && 'upbeat',
+  (KIDS.has(sg.id) || sg.cat === 'sk-kids') && 'kids', sg.id.startsWith('sk-') && 'slovak',
+].filter(Boolean);
+// A song suits a voice type when it sits in that voice's comfortable middle (3 half steps in from each end) in or
+// near its written key: at most 2 half steps away, and men may take it an octave down. Any key would fit almost anything.
+export const fitsVoice = (sg, v) => (v.who === 'male' ? [-12, 0] : [0]).some((o) => [0, 1, -1, 2, -2].some((k) =>
+  sg.lo + o + k >= v.lo + 3 && sg.hi + o + k <= v.hi - 3));

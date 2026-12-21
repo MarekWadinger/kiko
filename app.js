@@ -2,8 +2,8 @@ import { midiName } from './pitch.js';
 import './mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
-import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
-import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
+import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
@@ -57,12 +57,12 @@ function confetti() {
     setTimeout(() => c.remove(), 3000);
   }
 }
+const badgeName = (b, tier) => `${t(b.name)} · ${t(TIERS[tier - 1].name)}`;
 function checkBadges() {
   const won = newBadges(stats, {
     streak: streak(stats), span: settings.high - settings.low, level: levelOf(stats.xp).level,
-    allDone: LESSONS.every((l) => stats.lessons[l.id]?.stars),
   });
-  won.forEach((b, i) => setTimeout(() => toast(t('{icon} Badge: {name}', { icon: b.icon, name: t(b.name) })), i * 900));
+  won.forEach((b, i) => setTimeout(() => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })), i * 900));
   return won;
 }
 const diff = () => DIFFICULTY[settings.diff] ? settings.diff : 'normal';
@@ -169,7 +169,7 @@ function showResult(res) {
     h('div', { className: 'huge' }, pct(res.score)),
     h('p', {}, [res.cents !== null ? t('On average {n}¢ off pitch.', { n: Math.round(res.cents) }) : '', res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
-    ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: b.icon, name: t(b.name) }))),
+    ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
   if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
   pipSays($('#actPip'), res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!"));
@@ -816,14 +816,43 @@ function songCard(sg, note = '') {
       h('small', { className: 'tiernext' }, rungs, t('Next: {title}', { title: t(TIER_NAME[next]) }))),
     h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? t('best {pct}', { pct: pct(st.best) }) : '')));
 }
+const MOOD_NAME = { christmas: '🎄 Christmas', calm: '🌙 Calm', upbeat: '🎉 Upbeat', kids: '🧸 Kids', slovak: '🇸🇰 Slovak' };
+const LEVELS = [[0, 'Any level'], [1, 'Easy'], [2, 'level|Medium'], [3, 'Hard']];
+// Filters live in settings so the Songs tab opens the way you left it.
+function songFilter() { return settings.songFilter ??= { mood: '', voice: '', level: 0, closed: [] }; }
+function chip(label, on, onclick) { return h('button', { className: on ? 'on' : '', onclick }, label); }
 function renderSongs() {
+  const f = songFilter(), mine = voiceOf(settings.low, settings.high);
+  $('#moodChips').replaceChildren(chip(t('All'), !f.mood, () => { f.mood = ''; renderSongs(); }),
+    ...MOODS.map((m) => chip(t(MOOD_NAME[m]), f.mood === m, () => { f.mood = f.mood === m ? '' : m; renderSongs(); })));
+  $('#levelChips').replaceChildren(...LEVELS.map(([lv, name]) => chip(t(name), f.level === lv, () => { f.level = lv; renderSongs(); })));
+  const vp = $('#voicePick');
+  vp.replaceChildren(h('option', { value: '' }, t('Any voice')),
+    ...VOICE_TYPES.map((v) => h('option', { value: v.name, selected: f.voice === v.name }, `${t(v.name)}${v.name === mine ? ` · ${t('you')}` : ''}`)));
+  vp.onchange = () => { f.voice = vp.value; renderSongs(); };
+  const voice = VOICE_TYPES.find((v) => v.name === f.voice);
+  const ok = (sg) => (!f.mood || songMoods(sg).includes(f.mood)) && (!f.level || songLevel(sg) === f.level) && (!voice || fitsVoice(sg, voice));
   const span = settings.high - settings.low;
-  $('#songPicks').replaceChildren(...suggestSongs(settings.low, settings.high, stats.lessons).map(({ sg, fits }) =>
-    songCard(sg, fits ? tn(span, 'Fits your {n}-half-step range', 'Fits your {n}-half-step range') : tn(sg.hi - sg.lo - span, 'Needs {n} more half step: a stretch goal', 'Needs {n} more half steps: a stretch goal'))));
-  $('#songXmas').replaceChildren(...KARAOKE.filter((sg) => XMAS.has(sg.id)).map((sg) => songCard(sg)));
-  $('#songFolk').replaceChildren(...KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat).map((sg) => songCard(sg)));
-  $('#songClassic').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'classic').map((sg) => songCard(sg)));
-  $('#songSk').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'sk-kids' || sg.cat === 'sk-folk').map((sg) => songCard(sg)));
+  const lists = {
+    picks: ['#songPicks', suggestSongs(settings.low, settings.high, stats.lessons).filter(({ sg }) => ok(sg)).map(({ sg, fits }) =>
+      songCard(sg, fits ? tn(span, 'Fits your {n}-half-step range', 'Fits your {n}-half-step range') : tn(sg.hi - sg.lo - span, 'Needs {n} more half step: a stretch goal', 'Needs {n} more half steps: a stretch goal')))],
+    xmas: ['#songXmas', KARAOKE.filter((sg) => XMAS.has(sg.id) && ok(sg)).map((sg) => songCard(sg))],
+    folk: ['#songFolk', KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat && ok(sg)).map((sg) => songCard(sg))],
+    classic: ['#songClassic', KARAOKE.filter((sg) => sg.cat === 'classic' && ok(sg)).map((sg) => songCard(sg))],
+    sk: ['#songSk', KARAOKE.filter((sg) => (sg.cat === 'sk-kids' || sg.cat === 'sk-folk') && ok(sg)).map((sg) => songCard(sg))],
+  };
+  let total = 0;
+  for (const [sec, [sel, cards]] of Object.entries(lists)) {
+    const d = document.querySelector(`.songsec[data-sec="${sec}"]`);
+    $(sel).replaceChildren(...cards);
+    d.hidden = !cards.length;
+    d.querySelector('.n').textContent = cards.length;
+    d.open = !f.closed.includes(sec);
+    d.ontoggle = () => { f.closed = f.closed.filter((x) => x !== sec).concat(d.open ? [] : [sec]); persist(); };
+    if (sec !== 'picks') total += cards.length;
+  }
+  $('#songNone').hidden = total > 0;
+  persist();
 }
 
 // ---------- range check ----------
@@ -1196,8 +1225,16 @@ function renderProgress() {
     if (r) { const a = r[0] / r[1]; cell.style.background = `color-mix(in oklab, #1f2240, #c4c3ff ${Math.round(a * 100)}%)`; cell.style.color = a > 0.55 ? '#0b1220' : '#e8eaf0'; }
     return cell;
   }));
-  $('#badges').replaceChildren(...BADGES.map((b) => h('div', { className: `badge${stats.badges[b.id] ? '' : ' locked'}` },
-    h('i', {}, b.icon), h('b', {}, t(b.name)), stats.badges[b.id] ? t('Earned {date}', { date: date(stats.badges[b.id]) }) : t(b.desc))));
+  const facts = { streak: streak(stats), span: settings.high - settings.low, level: levelOf(stats.xp).level };
+  $('#badges').replaceChildren(...BADGES.map((b) => {
+    const k = badgeTier(b, stats, facts), v = b.value(stats, facts), next = b.steps[k], tier = TIERS[k - 1];
+    const from = k ? b.steps[k - 1] : 0, prog = next === undefined ? 1 : Math.max(0, Math.min(1, (v - from) / (next - from)));
+    return h('div', { className: `badge${k ? '' : ' locked'}`, style: tier ? `--tier:${tier.color}` : '' },
+      h('i', {}, b.icon), h('b', {}, k ? badgeName(b, k) : t(b.name)),
+      h('span', { className: 'pips' }, ...TIERS.map((x, j) => h('span', { className: j < k ? 'on' : '', style: `--c:${x.color}` }))),
+      next === undefined ? t('Diamond: the top tier.') : t('{tier}: {goal}', { tier: t(TIERS[k].name), goal: t(b.desc, { n: num(next) }) }),
+      h('span', { className: 'bar' }, h('span', { style: `width:${prog * 100}%` })));
+  }));
   $('#rangeNow').textContent = t('Now: {lo} to {hi} ({voice}).', { lo: midiName(settings.low), hi: midiName(settings.high), voice: t(voiceOf(settings.low, settings.high)) });
 // Microphone calibration belongs to the device, so a restore keeps this device's values.
 const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone'];

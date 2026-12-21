@@ -62,6 +62,17 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
   .keyinfo { color: var(--dim); font-size: 15px; }
   .keyinfo.off { color: #f5b14c; }
+  .songfilter { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 7px 12px; border-radius: 999px; font-size: 14px; }
+  .chips button.on { background: var(--accent, #7c7cff); border-color: transparent; color: #fff; }
+  .songsec { margin: 14px 0 0; }
+  .songsec > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding: 8px 0; }
+  .songsec > summary::-webkit-details-marker { display: none; }
+  .songsec > summary::before { content: '▸'; transition: transform .15s; }
+  .songsec[open] > summary::before { transform: rotate(90deg); }
+  .songsec .n { font-weight: 500; letter-spacing: 0; text-transform: none; }
   #actQuiz .keyrow button { padding: 8px 14px; min-width: 44px; }
   .keyrow { grid-column: 1 / -1; }
   .keyrow .keyinfo { flex-basis: 100%; }
@@ -214,7 +225,14 @@
   .badge { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; font-size: 13px; color: var(--dim); }
   .badge b { display: block; color: var(--fg); font-size: 14px; margin-top: 4px; }
   .badge i { font-style: normal; font-size: 28px; }
-  .badge.locked { opacity: .4; filter: grayscale(1); }
+  .badge.locked { opacity: .55; }
+  .badge.locked i { filter: grayscale(1); }
+  .badge:not(.locked) { border-color: var(--tier); box-shadow: 0 0 0 1px var(--tier) inset, 0 6px 22px -12px var(--tier); }
+  .badge .pips { display: flex; gap: 4px; margin: 6px 0; }
+  .badge .pips span { width: 14px; height: 6px; border-radius: 3px; background: #ffffff1a; }
+  .badge .pips span.on { background: var(--c); }
+  .badge .bar { display: block; height: 4px; border-radius: 2px; background: #ffffff14; margin-top: 8px; overflow: hidden; }
+  .badge .bar span { display: block; height: 100%; background: var(--tier, #7c7cff); }
 
   /* voice */
   .lohi { display: flex; align-items: center; justify-content: center; gap: 18px; text-align: center; }
@@ -355,16 +373,16 @@
     <div class="eyebrow">Sing along</div>
     <h1>Songs</h1>
     <p class="hint">Every song moves into your range by itself. Sing the words on the bars; every note is scored.</p>
-    <div class="eyebrow">Picked for your voice</div>
-    <div id="songPicks" class="songs"></div>
-    <div class="eyebrow">🎄 Christmas carols</div>
-    <div id="songXmas" class="songs"></div>
-    <div class="eyebrow">Folk and nursery songs</div>
-    <div id="songFolk" class="songs"></div>
-    <div class="eyebrow">Classics, and the old tunes behind Elvis hits</div>
-    <div id="songClassic" class="songs"></div>
-    <div class="eyebrow">Slovak folk and children's songs</div>
-    <div id="songSk" class="songs"></div>
+    <div class="songfilter">
+      <div class="chips" id="moodChips"></div>
+      <div class="row"><label>Voice <select id="voicePick"></select></label><span class="chips" id="levelChips"></span></div>
+    </div>
+    <p class="hint" id="songNone" hidden>No song matches these filters.</p>
+    <details class="songsec" data-sec="picks" open><summary>Picked for your voice <span class="n"></span></summary><div id="songPicks" class="songs"></div></details>
+    <details class="songsec" data-sec="xmas" open><summary>🎄 Christmas carols <span class="n"></span></summary><div id="songXmas" class="songs"></div></details>
+    <details class="songsec" data-sec="folk" open><summary>Folk and nursery songs <span class="n"></span></summary><div id="songFolk" class="songs"></div></details>
+    <details class="songsec" data-sec="classic" open><summary>Classics, and the old tunes behind Elvis hits <span class="n"></span></summary><div id="songClassic" class="songs"></div></details>
+    <details class="songsec" data-sec="sk" open><summary>Slovak folk and children's songs <span class="n"></span></summary><div id="songSk" class="songs"></div></details>
   </section>
 
   <section data-tab="voice" hidden>
