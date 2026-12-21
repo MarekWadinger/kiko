@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip the robin: mascot demo</title>
+<style>
+  :root { --bg: #0b0d12; --surface: #141821; --line: #252b38; --fg: #eef0f5; --dim: #8b92a5; --accent: #7c7cff; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: var(--dim); margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 40px 12px 14px; display: grid; justify-items: center; gap: 10px; }
+  .card code { color: var(--dim); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 20px 0; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 650; cursor: pointer; }
+  .sizes { display: flex; gap: 24px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 50px 20px 16px; }
+</style>
+</head>
+<body>
+  <h1>Pip the robin</h1>
+  <p>Every mood of <code>&lt;sing-bird&gt;</code>. The level slider drives the singing beak.</p>
+
+  <div class="controls">
+    <label>level <input id="level" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label><input id="festive" type="checkbox"> festive</label>
+    <button id="say">say()</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <h1 style="margin-top:28px">Sizes</h1>
+  <div class="sizes" id="sizes">
+    <sing-bird size="48"></sing-bird>
+    <sing-bird size="80" mood="sing"></sing-bird>
+    <sing-bird size="160" mood="happy"></sing-bird>
+    <sing-bird size="160" mood="wave" bubble="left"></sing-bird>
+  </div>
+
+<script type="module">
+  import './mascot.js';
+  const grid = document.getElementById('grid');
+  for (const mood of ['idle', 'sing', 'happy', 'sad', 'think', 'wave']) {
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><sing-bird mood="${mood}" size="140"></sing-bird><code>mood="${mood}"</code></div>`);
+  }
+  const birds = () => document.querySelectorAll('sing-bird');
+  const level = document.getElementById('level');
+  // The element treats a level older than 400 ms as "no mic", so a held slider is re-sent every frame.
+  let dragging = false;
+  level.addEventListener('pointerdown', () => { dragging = true; });
+  addEventListener('pointerup', () => { dragging = false; });
+  const pump = () => {
+    if (dragging || Number(level.value) > 0) birds().forEach(b => { b.level = Number(level.value); });
+    requestAnimationFrame(pump);
+  };
+  pump();
+  document.getElementById('festive').addEventListener('change', e => birds().forEach(b => b.toggleAttribute('festive', e.target.checked)));
+  document.getElementById('say').addEventListener('click', () => {
+    document.querySelector('sing-bird[mood="wave"]').say('Hi! I’m Pip. Ready to sing?');
+    document.querySelector('sing-bird[mood="happy"]').say('+20 XP!', 2000);
+  });
+  if (new URLSearchParams(location.search).has('festive')) document.getElementById('festive').click();
+</script>
+</body>
+</html>
