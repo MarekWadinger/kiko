@@ -1,11 +1,15 @@
 // Pitch detection and note maths, shared by the app and test.mjs.
 
+import { lang } from './i18n.js';
+
 export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+// Slovak (like German and Czech) writes B as H; A♯ keeps its name because the app spells with sharps.
+const SHOWN = lang === 'sk' ? NAMES.map((n) => (n === 'B' ? 'H' : n)) : NAMES;
 export const freqToMidi = (f) => 69 + 12 * Math.log2(f / 440);
 export const midiToFreq = (m) => 440 * 2 ** ((m - 69) / 12);
 export const midiName = (m) => {
   const r = Math.round(m);
-  return NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+  return SHOWN[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
 };
 
 // McLeod pitch method: normalised autocorrelation (NSDF), then the first peak within 90% of the

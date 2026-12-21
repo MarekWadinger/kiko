@@ -1,5 +1,6 @@
 // Audio in and out, the live pitch graph, and sung phrases with scoring.
 import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
+import { t, num } from './i18n.js';
 
 const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
 const BLACK = new Set([1, 3, 6, 8, 10]);
@@ -239,6 +240,7 @@ function loop() {
 }
 
 export const verdict = (score) => (score >= 0.9 ? 'Perfect' : score >= 0.7 ? 'Great' : score >= 0.4 ? 'Good' : 'Miss');
+const verdictText = (score) => t(verdict(score));
 const devColor = (cents) => (cents <= eng.tol ? '#3ddc84' : cents <= eng.tol * 2 ? '#ffc53d' : '#ff5c5c');
 const scoreColor = (s) => (s >= 0.7 ? '#3ddc84cc' : s >= 0.4 ? '#ffc53dcc' : '#ff5c5ccc');
 
@@ -249,10 +251,10 @@ function micStatus() {
   document.getElementById('micbar').style.width = `${Math.max(0, Math.min(100, ((db + 70) / 60) * 100))}%`;
   silentSince = eng.rms === 0 ? silentSince ?? performance.now() : null;
   document.getElementById('micinfo').textContent =
-    !eng.mic ? `Microphone off (${eng.error || 'not allowed'}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.`
-    : eng.ctx.state !== 'running' ? `Audio is paused by the system (${eng.ctx.state}). Tap anywhere to wake it.`
-    : eng.warming ? 'Microphone warming up…'
-    : silentSince && performance.now() - silentSince > 2000 ? 'The microphone sends pure silence. Close the app fully (swipe it away) and open it again.'
+    !eng.mic ? t('Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.', { error: eng.error || t('not allowed') })
+    : eng.ctx.state !== 'running' ? t('Audio is paused by the system ({state}). Tap anywhere to wake it.', { state: eng.ctx.state })
+    : eng.warming ? t('Microphone warming up…')
+    : silentSince && performance.now() - silentSince > 2000 ? t('The microphone sends pure silence. Close the app fully (swipe it away) and open it again.')
     : '';
 }
 
@@ -260,7 +262,7 @@ function readout() {
   micStatus();
   const dot = document.getElementById('dot'), c0 = eng.current;
   if (c0 === null) {
-    document.getElementById('note').textContent = eng.mic ? '–' : 'No mic';
+    document.getElementById('note').textContent = eng.mic ? '–' : t('No mic');
     document.getElementById('cents').textContent = '';
     document.getElementById('hz').textContent = '';
     dot.hidden = true;
@@ -269,7 +271,7 @@ function readout() {
   const r = Math.round(c0), c = Math.round((c0 - r) * 100);
   document.getElementById('note').textContent = midiName(r);
   document.getElementById('cents').textContent = `${c > 0 ? '+' : ''}${c}¢`;
-  document.getElementById('hz').textContent = `${midiToFreq(c0).toFixed(1)} Hz`;
+  document.getElementById('hz').textContent = `${num(midiToFreq(c0), 1)} Hz`;
   dot.hidden = false;
   dot.style.left = `${50 + c}%`;
   dot.style.background = devColor(Math.abs(c));
@@ -308,7 +310,7 @@ function draw(t) {
     if (s.score !== undefined && !s.w) { // songs show the verdict by colour only: their notes are too short for labels
       g.fillStyle = '#fff';
       g.font = 'bold 13px system-ui';
-      g.fillText(verdict(s.score), x0, y(s.midi) - rowH * 0.45 - 9);
+      g.fillText(verdictText(s.score), x0, y(s.midi) - rowH * 0.45 - 9);
       g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
     }
   }

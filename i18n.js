@@ -1,0 +1,664 @@
+// Translations: English is the source text and the key, so the code stays readable and a string
+// missing from a dictionary shows in English. Only Slovak so far.
+// Usage: t('{n} XP to level {level}', { n, level }) and tn(n, '{n} day', '{n} days').
+// A key can carry a context before "|" when one English word needs two translations:
+// t('speed|Normal') shows "Normal" in English and "Normálne" in Slovak.
+
+const LANGS = ['sk', 'en'];
+
+// ?lang= in the URL wins and is remembered; then the saved choice (the landing page saves it too);
+// then the browser's languages, where Czech readers get Slovak; else English.
+function detect() {
+  if (typeof window === 'undefined') return 'en'; // Node: test.mjs checks the English texts
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (LANGS.includes(asked)) {
+    try { localStorage.setItem('lang', asked); } catch { /* private mode: the choice lasts this visit */ }
+    return asked;
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('lang'); } catch { /* storage blocked */ }
+  if (LANGS.includes(saved)) return saved;
+  return (navigator.languages ?? [navigator.language]).some((l) => /^(sk|cs)\b/i.test(l)) ? 'sk' : 'en';
+}
+
+export const lang = detect();
+export const locale = lang === 'sk' ? 'sk-SK' : 'en';
+if (typeof document !== 'undefined') document.documentElement.lang = lang;
+
+// Saves the choice and reloads without ?lang=, so the URL can't override it again.
+export function setLang(l) {
+  localStorage.setItem('lang', l);
+  const u = new URL(location.href);
+  u.searchParams.delete('lang');
+  location.replace(u);
+}
+
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+const english = (key) => key.slice(key.indexOf('|') + 1);
+
+export function t(key, vars = {}) {
+  const sk = lang === 'sk' ? SK[key] : undefined;
+  return fill(typeof sk === 'string' ? sk : english(key), vars);
+}
+
+// Slovak plural forms: 1 deň, 2–4 dni, 0 and 5+ dní. Decimals take the 2–4 form (1,5 minúty).
+const skForm = (n) => (n === 1 ? 0 : !Number.isInteger(n) || (n >= 2 && n <= 4) ? 1 : 2);
+
+// n picks the form; {n} in the text is the number, formatted for the language.
+export function tn(n, one, many, vars = {}) {
+  const sk = lang === 'sk' ? SK[one] : undefined;
+  const v = { n: num(n), ...vars };
+  if (Array.isArray(sk)) return fill(sk[skForm(Math.abs(n))], v);
+  return fill(Math.abs(n) === 1 ? english(one) : english(many), v);
+}
+
+// 2.1 -> "2.1" in English, "2,1" in Slovak; 1234 -> "1,234" or "1 234".
+export const num = (x, digits = 0) => x.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// 0.83 -> "83%" or "83 %" (Slovak puts a non-breaking space before %)
+export const pct = (x) => (lang === 'sk' ? `${Math.round(x * 100)}\u00a0%` : `${Math.round(x * 100)}%`);
+// "2026-12-21" -> "21 Dec 2026" or "21. 12. 2026"
+export const date = (isoDay, opts) => new Date(`${isoDay}T12:00`).toLocaleDateString(locale, opts);
+
+// Translates the static texts of the page (text nodes, aria-label and title) once at startup.
+export function translatePage(root = document.body) {
+  if (lang === 'en') return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const key = n.nodeValue.trim();
+    if (typeof SK[key] === 'string') n.nodeValue = n.nodeValue.replace(key, SK[key]);
+  }
+  for (const attr of ['aria-label', 'title'])
+    for (const el of root.querySelectorAll(`[${attr}]`)) {
+      const sk = SK[el.getAttribute(attr)];
+      if (typeof sk === 'string') el.setAttribute(attr, sk);
+    }
+}
+
+// Polite "vy" form, as on the Slovak landing page. Pip speaks in the first person but avoids
+// past tenses that would give it a gender ("nepočul/a som"): it says "nebolo počuť" instead.
+// Plural entries list the forms for 1, 2–4 and 5+.
+const SK = {
+  // ---------- static page (app.html) ----------
+  'Difficulty': 'Náročnosť',
+  'Set up your voice first': 'Najprv si nastavte hlas',
+  'One minute per device: I tune the microphone to your voice, so every note you sing is heard and scored right.':
+    'Minúta pre každé zariadenie: nastavím mikrofón na váš hlas, aby bol každý zaspievaný tón počuť a správne ohodnotený.',
+  'Set up my voice': 'Nastaviť hlas',
+  'Find your voice type first': 'Najprv zistite svoj hlasový typ',
+  "A one-minute range check, so every exercise fits your voice, whether you're a bass or a soprano.":
+    'Minútová kontrola rozsahu, aby vám každé cvičenie sedelo, či ste bas, alebo soprán.',
+  'Check my range': 'Zmerať môj rozsah',
+  'STREAK': 'SÉRIA',
+  'TODAY': 'DNES',
+  "Start today's session": 'Začať dnešné cvičenie',
+  'Daily quests': 'Denné úlohy',
+  "Today's session · about 12 minutes": 'Dnešné cvičenie · asi 12 minút',
+  'Sing along': 'Spievajte s nami',
+  'Songs': 'Piesne',
+  'Every song moves into your range by itself. Sing the words on the bars; every note is scored.':
+    'Každá pieseň sa sama posunie do vášho rozsahu. Spievajte text na pruhoch, každý tón sa hodnotí.',
+  'Picked for your voice': 'Vybrané pre váš hlas',
+  '🎄 Christmas carols': '🎄 Vianočné koledy',
+  'Folk and nursery songs': 'Ľudové a detské piesne zo sveta',
+  'Classics, and the old tunes behind Elvis hits': 'Klasiky a staré melódie, z ktorých vznikli hity Elvisa',
+  "Slovak folk and children's songs": 'Slovenské ľudové a detské piesne',
+  '28 lessons · 7 units · 7 carol checkpoints': '28 lekcií · 7 častí · 7 kolied ako míľniky',
+  'Your path': 'Vaša cesta',
+  'Each lesson earns up to three stars, and one star opens the next. Every unit ends with a carol.':
+    'Za každú lekciu získate až tri hviezdy a jedna hviezda otvorí ďalšiu. Každá časť končí koledou.',
+  'Free practice': 'Voľný tréning',
+  'Practice': 'Tréning',
+  'Microphone level': 'Hlasitosť mikrofónu',
+  'Lower octave': 'O oktávu nižšie',
+  'Higher octave': 'O oktávu vyššie',
+  'Sing anything: the line is your pitch, green means in tune. Tap a key to hear it.':
+    'Spievajte čokoľvek: čiara ukazuje výšku vášho hlasu, zelená znamená čisto. Ťuknite na klávesu a zaznie.',
+  'One minute per device: speaker test for pitch accuracy, the best microphone setting, your softest singing and your hiss. Rerun it if the app stops hearing you.':
+    'Minúta pre každé zariadenie: test reproduktora na presnosť výšky tónu, najlepšie nastavenie mikrofónu, váš najtichší spev a syčanie. Zopakujte ho, ak vás aplikácia prestane počuť.',
+  'Exercises': 'Cvičenia',
+  'Repeat any of them as often as you like.': 'Opakujte ktorékoľvek, koľkokrát chcete.',
+  '🌬️ Breath hiss': '🌬️ Syčanie na dych',
+  '🎚️ Calibrate hiss': '🎚️ Kalibrovať syčanie',
+  '🎢 Sirens': '🎢 Sirény',
+  '🐝 Hum': '🐝 Bzučanie',
+  '📏 Steady tone': '📏 Stabilný tón',
+  '🪜 Relative steps': '🪜 Relatívne kroky',
+  'Weak-note drill': 'Precvičenie slabých tónov',
+  '10 notes, picked from the ones you miss most.': '10 tónov vybraných z tých, ktoré vám najčastejšie nevychádzajú.',
+  'Start': 'Začať',
+  'Warm-up': 'Rozospievanie',
+  'Exercise': 'Cvičenie',
+  'Tempo': 'Tempo',
+  'Slow': 'Pomaly',
+  'Medium': 'Stredne',
+  'Fast': 'Rýchlo',
+  'Play it first': 'Najprv prehrať',
+  'Range check': 'Kontrola rozsahu',
+  'Your progress': 'Váš pokrok',
+  'Progress': 'Pokrok',
+  'Tiers': 'Ligy',
+  'Getting better': 'Ako sa zlepšujete',
+  'Your notes': 'Vaše tóny',
+  'How often each note was in tune. Brighter is better; dim notes need work.':
+    'Ako často bol každý tón čistý. Svetlejšie je lepšie, tmavé tóny potrebujú prácu.',
+  'Badges': 'Odznaky',
+  'Today': 'Dnes',
+  'Path': 'Kurz',
+  'Voice': 'Hlas',
+  'Close': 'Zavrieť',
+  'Voice trainer': 'Tréner spevu',
+  'Find your voice type, train your pitch,': 'Zistite svoj hlasový typ, trénujte čistý spev',
+  'and watch yourself get better every day.': 'a sledujte, ako sa každý deň zlepšujete.',
+  "Let's sing": 'Začať spievať',
+  'Uses your microphone; nothing leaves this device.': 'Používa mikrofón, nič neopustí toto zariadenie.',
+  'Headphones help. On iPhone, turn off silent mode to hear the notes.': 'Slúchadlá pomáhajú. Na iPhone vypnite tichý režim, aby ste počuli tóny.',
+
+  // ---------- buttons ----------
+  'OK': 'OK',
+  'Done': 'Hotovo',
+  'Next': 'Ďalej',
+  'Finish': 'Dokončiť',
+  'Continue': 'Pokračovať',
+  'Retry': 'Znova',
+  'Again': 'Ešte raz',
+  'Try again': 'Skúsiť znova',
+  '↻ Try again': '↻ Skúsiť znova',
+  '↻ Play again': '↻ Prehrať znova',
+  '↻ Hear it again': '↻ Vypočuť znova',
+  'Ready': 'Ideme na to',
+  'I stopped': 'Koniec',
+  'Got it': 'Mám to',
+  'Next: {title}': 'Ďalej: {title}',
+  'See my voice type': 'Zobraziť môj hlasový typ',
+  'Sing it again': 'Zaspievať znova',
+  'Copy report': 'Kopírovať hlásenie',
+
+  // ---------- feedback, results, toasts ----------
+  'Combo ×{n}': 'Kombo ×{n}',
+  '{icon} Badge: {name}': '{icon} Odznak: {name}',
+  '{icon} New tier: {name}!': '{icon} Nová liga: {name}!',
+  '🎉 Level {level}: {title}': '🎉 Úroveň {level}: {title}',
+  'On average {n}¢ off pitch.': 'Priemerná odchýlka od tónu: {n} ¢.',
+  '60% earns a star. Try again!': 'Za 60 % je hviezda. Skúste to znova!',
+  'new best!': 'nový rekord!',
+  '{icon} New badge: {name}': '{icon} Nový odznak: {name}',
+  'Wow, perfect!': 'Paráda, bez chyby!',
+  'Nice singing!': 'Pekne zaspievané!',
+  "Let's try again!": 'Skúsme to znova!',
+  'Report copied: paste it to me': 'Hlásenie je skopírované: vložte mi ho do správy',
+  'Copy failed: select the text instead': 'Kopírovanie zlyhalo: označte text ručne',
+  'best {pct}': 'najlepšie {pct}',
+
+  // ---------- lessons and ear quizzes ----------
+  'Your saved range is too narrow for this lesson. Redo the range check in Practice, then come back.':
+    'Váš uložený rozsah je na túto lekciu príliš úzky. Zopakujte kontrolu rozsahu v časti Tréning a potom sa vráťte.',
+  'Hold {note} steady until its bar ends.': 'Držte tón {note} vyrovnane, kým neskončí jeho pruh.',
+  'Listen, then sing it back: {notes}': 'Počúvajte a potom zaspievajte: {notes}',
+  'You hear the first note. Sing the rest from the bars.': 'Zaznie len prvý tón. Zvyšok spievajte podľa pruhov.',
+  'Is the second note higher or lower?': 'Je druhý tón vyšší, alebo nižší?',
+  'Which interval is it?': 'Aký je to interval?',
+  '✓ Right.': '✓ Správne.',
+  '✗ Not quite.': '✗ Nie celkom.',
+  'In tune means within {n} cents ({diff}).': 'Čisto znamená do {n} centov ({diff}).',
+  'Grey bars play first; blue bars are your turn.': 'Sivé pruhy zaznejú najprv, modré spievate vy.',
+  'Lower': 'Nižší',
+  'Higher': 'Vyšší',
+  'It went up {n} half step.': ['Druhý tón bol o {n} poltón vyššie.', 'Druhý tón bol o {n} poltóny vyššie.', 'Druhý tón bol o {n} poltónov vyššie.'],
+  'It went down {n} half step.': ['Druhý tón bol o {n} poltón nižšie.', 'Druhý tón bol o {n} poltóny nižšie.', 'Druhý tón bol o {n} poltónov nižšie.'],
+  '{name}: think "{song}".': '{name}: ako začiatok piesne „{song}“.',
+  'Falling {name}: think "{song}", sung upward.': '{name} nadol: ako začiatok piesne „{song}“, len obrátene.',
+  'Minor 2nd': 'Malá sekunda',
+  'Major 2nd': 'Veľká sekunda',
+  'Minor 3rd': 'Malá tercia',
+  'Major 3rd': 'Veľká tercia',
+  'Perfect 4th': 'Čistá kvarta',
+  'Tritone': 'Tritón',
+  'Perfect 5th': 'Čistá kvinta',
+  'Minor 6th': 'Malá sexta',
+  'Major 6th': 'Veľká sexta',
+  'Minor 7th': 'Malá septima',
+  'Major 7th': 'Veľká septima',
+  'Octave': 'Oktáva',
+
+  // ---------- today's session ----------
+  'Step {i}/{n}': 'Krok {i}/{n}',
+  'Session complete 🎉': 'Cvičenie dokončené 🎉',
+  'Great work. 🔥 {n}-day streak.': ['Výborná práca. 🔥 {n} deň v rade.', 'Výborná práca. 🔥 {n} dni v rade.', 'Výborná práca. 🔥 {n} dní v rade.'],
+  'Posture': 'Postoj',
+  'Breath': 'Dych',
+  'Sirens': 'Sirény',
+  'Hum': 'Bzučanie',
+  'Cool-down': 'Uvoľnenie',
+  'Calibrate hiss': 'Kalibrácia syčania',
+  'Getting the microphone ready…': 'Pripravujem mikrofón…',
+  'Stay quiet for a moment…': 'Chvíľu buďte ticho…',
+  'Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.':
+    'Syčte „sssss“ silno a potom čoraz tichšie. Keď stíchnete, hneď ťuknite na „Koniec“.',
+  "I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default.":
+    'Vaše najtichšie syčanie sa nedalo rozlíšiť od zvuku miestnosti. Skúste to znova bližšie pri mikrofóne, dovtedy použijem predvolenú hodnotu.',
+  'Saved for this device: your hiss counts down to {thr} dB (room {room} dB, faintest hiss {faint} dB).':
+    'Uložené pre toto zariadenie: syčanie sa počíta až do {thr} dB (miestnosť {room} dB, najtichšie syčanie {faint} dB).',
+  'Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.':
+    'Postavte sa vzpriamene, chodidlá na šírku bokov, kolená mierne povolené. Plecia dole, brada rovno, sánka uvoľnená. Pokrúžte plecami a vytraste ruky.',
+  'The breath timer needs the microphone. Run the mic check in Practice.': 'Meranie dychu potrebuje mikrofón. Spustite nastavenie hlasu v časti Tréning.',
+  'Breathe in low, into your belly and lower back. Keep your shoulders still.': 'Nadýchnite sa nízko, do brucha a spodnej časti chrbta. Plecia nechajte v pokoji.',
+  'Now hiss "sssss": slow, even, and as long as you can.': 'Teraz syčte „sssss“: pomaly, rovnomerne a čo najdlhšie.',
+  "I couldn't hear the hiss. Next time, hiss a little closer to the microphone.": 'Syčanie nebolo počuť. Nabudúce syčte trochu bližšie pri mikrofóne.',
+  'New personal best!': 'Nový osobný rekord!',
+  'Trained singers manage 30 seconds or more, and it grows with daily practice.': 'Školení speváci vydržia 30 sekúnd aj viac a s každodenným cvičením to rastie.',
+  'Stopped before you did? Recalibrate with "Calibrate hiss" in Practice, or buzz "zzz" instead.':
+    'Meranie skončilo skôr ako vy? Znova kalibrujte cez „Kalibrovať syčanie“ v časti Tréning, alebo namiesto syčania bzučte „zzz“.',
+  'Lip trill ("brrr") or hum on "ng", sliding from your lowest note to your highest and back, like a siren. Keep it light, no pushing.':
+    'Trilkujte perami („brrr“) alebo bzučte na „ng“ a kĺžte od najnižšieho tónu po najvyšší a späť ako siréna. Zľahka, bez tlačenia.',
+  "I didn't catch a clear slide. Go slower at the top and bottom, where you turn around.":
+    'Jasné kĺzanie sa nepodarilo zachytiť. Hore a dole, kde sa otáčate, choďte pomalšie.',
+  'You covered {n} half step.': ['Prešli ste {n} poltón.', 'Prešli ste {n} poltóny.', 'Prešli ste {n} poltónov.'],
+  'Your widest yet!': 'Váš doteraz najširší rozsah!',
+  'Hum "mmm" on {note}: lips closed, teeth apart. Feel the buzz on your lips and hold it steady.':
+    'Bzučte „mmm“ na tóne {note}: pery zatvorené, zuby od seba. Cíťte vibrovanie na perách a držte tón vyrovnane.',
+  '{pct} of the time on {note}.': '{pct} času na tóne {note}.',
+  'On average {n}¢ off.': 'Priemerná odchýlka {n} ¢.',
+  "I didn't hear the hum: check the level bar in Practice.": 'Bzučanie nebolo počuť: skontrolujte ukazovateľ hlasitosti v časti Tréning.',
+  'Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.':
+    'Päťkrát jemne vzdychnite na „ah“ a skĺznite zhora nadol. Potom niekoľkokrát potichu zabzučte a napite sa vody.',
+
+  // ---------- steady tone ----------
+  'Steady tone': 'Stabilný tón',
+  'Straight tone, steady within ±{n}¢.': 'Rovný tón, stabilný v rozpätí ±{n} ¢.',
+  "A solid base. Vibrato comes by itself once breath and throat are relaxed; don't force it.":
+    'Pevný základ. Vibrato príde samo, keď sa uvoľní dych aj hrdlo, nenúťte ho.',
+  'Natural vibrato: {rate} waves a second, ±{n}¢.': 'Prirodzené vibrato: {rate}-krát za sekundu, ±{n} ¢.',
+  'A healthy vibrato. For control, try holding the first two seconds straight, then let it in.':
+    'Zdravé vibrato. Pre lepšiu kontrolu skúste prvé dve sekundy držať tón rovno a až potom vibrato pustiť.',
+  'Fast tremble: {rate} waves a second.': 'Rýchle chvenie: {rate}-krát za sekundu.',
+  'Usually tension in the throat or jaw. Drop the jaw, breathe low into the belly and sing a little softer.':
+    'Väčšinou ide o napätie v hrdle alebo v sánke. Uvoľnite sánku, dýchajte nízko do brucha a spievajte o niečo tichšie.',
+  'Uneven wobble, about ±{n}¢.': 'Nepravidelné kolísanie, asi ±{n} ¢.',
+  'The breath is not steady yet. Do the breath hiss, then hold a lower, softer note.':
+    'Dych ešte nie je stabilný. Urobte cvičenie so syčaním a potom držte nižší, tichší tón.',
+  'Pick any comfortable note and sing "ah". Hold it as level as a ruler for 6 seconds. Breathe low first.':
+    'Vyberte si ľubovoľný pohodlný tón a spievajte „ah“. Držte ho 6 sekúnd rovno ako podľa pravítka. Najprv sa nízko nadýchnite.',
+  'Sing now and hold it…': 'Spievajte a držte tón…',
+  "I couldn't hear a held note. Sing a little louder, closer to the microphone.": 'Držaný tón nebolo počuť. Spievajte trochu hlasnejšie a bližšie pri mikrofóne.',
+  'The pitch sagged {n}¢ over the hold: keep the breath support to the very end.': 'Počas držania tón klesol o {n} ¢: udržte dychovú oporu až do konca.',
+  'The pitch rose {n}¢ over the hold: keep the breath support to the very end.': 'Počas držania tón stúpol o {n} ¢: udržte dychovú oporu až do konca.',
+
+  // ---------- relative steps ----------
+  'Relative steps': 'Relatívne kroky',
+  'Do re mi re do': 'Do re mi re do',
+  'Up to sol and back': 'Hore po sol a späť',
+  'Arpeggio': 'Arpeggio',
+  'Down and back': 'Dole a späť',
+  'No reference notes. You pick a starting note, sing a pattern from it, then move the whole pattern up a whole step by ear, like singing a song in a new key.':
+    'Bez referenčných tónov. Vyberiete si počiatočný tón, zaspievate z neho vzorec a potom celý vzorec podľa sluchu posuniete o celý tón vyššie, ako keď spievate pieseň v novej tónine.',
+  'Pattern': 'Vzorec',
+  'Sing any comfortable note on "la" and hold it…': 'Zaspievajte ľubovoľný pohodlný tón na „la“ a držte ho…',
+  "I couldn't hear a steady note. Try again a little louder.": 'Stabilný tón nebolo počuť. Skúste to znova trochu hlasnejšie.',
+  'Now the same, starting a whole step higher than last time. Find it by ear.': 'Teraz to isté, ale o celý tón vyššie ako minule. Nájdite ho podľa sluchu.',
+  'Your note is {note}. Sing {name} from it, following the bars.': 'Váš tón je {note}. Zaspievajte z neho „{name}“ podľa pruhov.',
+
+  // ---------- set up my voice ----------
+  'Getting the microphone ready (it needs a few seconds to warm up)…': 'Pripravujem mikrofón (potrebuje pár sekúnd na zahriatie)…',
+  'Speaker test {i}/3: stay quiet while the phone plays {note}…': 'Test reproduktora {i}/3: buďte ticho, kým telefón hrá tón {note}…',
+  'Speaker test: this phone hears sharp by {n} cents, now corrected.': 'Test reproduktora: tento telefón počuje tóny o {n} ¢ vyššie, teraz je to opravené.',
+  'Speaker test: this phone hears flat by {n} cents, now corrected.': 'Test reproduktora: tento telefón počuje tóny o {n} ¢ nižšie, teraz je to opravené.',
+  'Speaker test: pitch accurate to {n} cents.': 'Test reproduktora: výška tónu sedí (odchýlka {n} ¢).',
+  "Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone's own speaker. No correction needed.":
+    'Test reproduktora preskočený: tento prehliadač dáva funkčný mikrofón len so spracovaním ako pri hovore, ktoré odfiltruje vlastný reproduktor telefónu. Oprava nie je potrebná.',
+  "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.":
+    'Test reproduktora: mikrofón nepočul testovacie tóny (máte zapojené slúchadlá alebo stlmený zvuk?), preto sa nič neopravilo.',
+  'Sing now: a steady "aaah" at normal volume…': 'Teraz spievajte: vyrovnané „aaah“ normálnou hlasitosťou…',
+  "I heard your note ({note}) {pct} of the time with the raw microphone, and I'll keep using it.":
+    'Váš tón ({note}) bolo počuť {pct} času s nespracovaným mikrofónom, ten odteraz budem používať.',
+  "I heard your note ({note}) {pct} of the time with the call-style microphone, and I'll keep using it.":
+    'Váš tón ({note}) bolo počuť {pct} času s mikrofónom v režime hovoru, ten odteraz budem používať.',
+  'The microphone delivers almost no sound (loudest {db} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.':
+    'Mikrofón takmer nič nezachytáva (najhlasnejšie {db} dB). Skontrolujte, či ho nič nezakrýva, zatvorte iné aplikácie, ktoré používajú mikrofón, alebo skúste káblové slúchadlá s mikrofónom.',
+  'I hear sound (loudest {db} dB) but no clear note. Please copy the report at the end and send it to me.':
+    'Zvuk počujem (najhlasnejšie {db} dB), ale jasný tón nie. Prosím, skopírujte hlásenie na konci a pošlite mi ho.',
+  'Soft singing': 'Tichý spev',
+  'Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.':
+    'Spievajte „aaah“ na pohodlnom tóne a potom čoraz tichšie, až kým neprestanete. Keď stíchnete, ťuknite na „Koniec“.',
+  "I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone.":
+    'Tón nebolo počuť, preto ostáva predvolená hranica. Spustite nastavenie znova a spievajte trochu bližšie pri mikrofóne.',
+  'Saved: I hear your singing down to {db} dB (softest note {faint} dB, room {room} dB).':
+    'Uložené: váš spev počujem až do {db} dB (najtichší tón {faint} dB, miestnosť {room} dB).',
+  "About a minute, once per device. Quiet room, headphones off, phone or laptop at arm's length. First the speaker plays three test notes: stay quiet. Then sing \"aaah\" twice when asked.":
+    'Asi minúta, raz pre každé zariadenie. Tichá miestnosť, bez slúchadiel, telefón alebo notebook na dĺžku paže. Najprv reproduktor zahrá tri testovacie tóny: buďte ticho. Potom na výzvu dvakrát zaspievajte „aaah“.',
+  'All set: this device is calibrated to your voice. Rerun it any time from Practice.':
+    'Hotovo: toto zariadenie je nastavené na váš hlas. Kedykoľvek to môžete zopakovať v časti Tréning.',
+
+  // ---------- sing along ----------
+  '{by}. Moved nowhere: it already fits to sit in your range. Four clicks count you in.':
+    '{by}. Pieseň už sedí vo vašom rozsahu, netreba ju posúvať. Štyri kliknutia odpočítajú nástup.',
+  '{by}. Moved {n} half step up to sit in your range. Four clicks count you in.': [
+    '{by}. Posunutá o {n} poltón vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
+    '{by}. Posunutá o {n} poltóny vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
+    '{by}. Posunutá o {n} poltónov vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.'],
+  '{by}. Moved {n} half step down to sit in your range. Four clicks count you in.': [
+    '{by}. Posunutá o {n} poltón nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
+    '{by}. Posunutá o {n} poltóny nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
+    '{by}. Posunutá o {n} poltónov nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.'],
+  'Guide melody (use headphones for an honest score)': 'Vodiaca melódia (so slúchadlami bude hodnotenie presné)',
+  'Speed': 'Rýchlosť',
+  'speed|Normal': 'Normálne',
+  'level|Medium': 'Stredná',
+  'Fits your {n}-half-step range': ['Sedí do vášho rozsahu {n} poltónu', 'Sedí do vášho rozsahu {n} poltónov', 'Sedí do vášho rozsahu {n} poltónov'],
+  'Needs {n} more half step: a stretch goal': ['Treba o {n} poltón viac: cieľ do budúcna', 'Treba o {n} poltóny viac: cieľ do budúcna', 'Treba o {n} poltónov viac: cieľ do budúcna'],
+
+  // ---------- range check ----------
+  'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.':
+    'Spievajte smerom nadol k najnižšiemu tónu, ktorý je vám ešte príjemný, a sekundu ho podržte. Skúste to niekoľkokrát, zakaždým o kúsok nižšie.',
+  'Now your highest comfortable note: no straining, no shouting. Hold it for a second.':
+    'Teraz najvyšší príjemný tón: bez namáhania a bez kriku. Podržte ho sekundu.',
+  'Your range: {lo} to {hi}. That sounds like a {voice}. Exercises now fit it.':
+    'Váš rozsah: {lo} až {hi}. Znie to ako {voice}. Cvičenia sa mu odteraz prispôsobia.',
+  "I couldn't hear both ends clearly (they need to be at least a fifth apart). Try again, or pick your voice type:":
+    'Oba krajné tóny nebolo jasne počuť (musia byť od seba aspoň kvintu). Skúste to znova alebo si vyberte hlasový typ:',
+  'Saved: {name}, {lo} to {hi}.': 'Uložené: {name}, {lo} až {hi}.',
+
+  // ---------- free practice ----------
+  'Your range is too small for this one: pick a shorter pattern.': 'Na toto cvičenie je váš rozsah príliš malý: vyberte kratší vzorec.',
+  'Listen, then sing: {notes}': 'Počúvajte a potom spievajte: {notes}',
+  '{pct} in tune.': '{pct} tónov čisto.',
+  'Three notes 1-2-3-2-1': 'Tri tóny 1-2-3-2-1',
+  'Five-note scale': 'Päťtónová stupnica',
+  'Arpeggio 1-3-5-8-5-3-1': 'Arpeggio 1-3-5-8-5-3-1',
+  'Thirds 1-3-2-4-3-5-4-2-1': 'Tercie 1-3-2-4-3-5-4-2-1',
+  'Minor five': 'Päť tónov v mole',
+  'Octave and down': 'Oktáva a nadol',
+
+  // ---------- home, HUD and course map ----------
+  'Ear {id}: {title}': 'Sluch {id}: {title}',
+  'Lesson {id}: {title}': 'Lekcia {id}: {title}',
+  'Lv {n}': 'Úr. {n}',
+  'Lv {n}+ · {xp} XP': 'Úr. {n}+ · {xp} XP',
+  'Goal done! Sing a carol just for fun?': 'Cieľ splnený! Zaspievate si koledu len tak pre radosť?',
+  "{n}-day streak! Let's keep it going.": ['{n} deň v rade! Pokračujme.', '{n} dni v rade! Pokračujme.', '{n} dní v rade! Pokračujme.'],
+  "Hi, I'm Pip! Let's sing some carols.": 'Vitajte, som Pip! Poďme spievať koledy.',
+  "Hi, I'm Pip! Ready to sing?": 'Vitajte, som Pip! Môžeme spievať?',
+  'Level {level} · {icon} {tier}': 'Úroveň {level} · {icon} {tier}',
+  '{n} XP to level {level}': 'Ešte {n} XP do úrovne {level}',
+  '🔥 {n} day': ['🔥 {n} deň', '🔥 {n} dni', '🔥 {n} dní'],
+  '🎉 Chest opened. New quests tomorrow!': '🎉 Truhlica otvorená. Nové úlohy budú zajtra!',
+  '🎁 +{n} XP from the chest!': '🎁 +{n} XP z truhlice!',
+  '🎁 Open your chest': '🎁 Otvorte truhlicu',
+  '🎁 Finish all three for a chest worth +{n} XP': '🎁 Splňte všetky tri a získate truhlicu s +{n} XP',
+  'Daily goal reached. See you tomorrow!': 'Denný cieľ splnený. Dovidenia zajtra!',
+  'One session reaches the daily goal and keeps your streak alive.': 'Jedno cvičenie splní denný cieľ a udrží vašu sériu.',
+  'Course: {id} {title} →': 'Kurz: {id} {title} →',
+  'Unit {n}': 'Časť {n}',
+  'START': 'ŠTART',
+  'Sing along: {title}': 'Spievajte: {title}',
+  'Checkpoint: {title}': 'Míľnik: {title}',
+
+  // ---------- charts ----------
+  'One more session to draw a trend.': 'Ešte jedno cvičenie a ukáže sa trend.',
+  'No data yet.': 'Zatiaľ žiadne údaje.',
+  'Numbers': 'Čísla',
+  'In tune': 'Čisto zaspievané',
+  "Share of each day's notes sung in tune. Higher is better.": 'Podiel tónov zaspievaných v daný deň čisto. Viac je lepšie.',
+  'Pitch error': 'Odchýlka od tónu',
+  'Average distance from the target note. Lower is better.': 'Priemerná vzdialenosť od cieľového tónu. Menej je lepšie.',
+  'Length of the "sss" hiss in each session.': 'Dĺžka syčania „sss“ pri každom cvičení.',
+  'Siren range': 'Rozsah sirén',
+  'Half steps covered by your sirens.': 'Koľko poltónov (pt) prejdete pri sirénach.',
+  '{n} st': '{n} pt',
+
+  // ---------- voice page ----------
+  'Your range': 'Váš rozsah',
+  'Typical {low} range': 'Bežný rozsah: {low}',
+  'Original key': 'Pôvodná tónina',
+  'Up {n}': 'O {n} vyššie',
+  'Down {n}': 'O {n} nižšie',
+  'half step': ['poltón', 'poltóny', 'poltónov'],
+  'octave up': 'o oktávu vyššie',
+  'octave down': 'o oktávu nižšie',
+  'half step more': ['poltón navyše', 'poltóny navyše', 'poltónov navyše'],
+  'None of the songs I have data for fits yet. Widen your range with the Sirens and the course.':
+    'Zatiaľ nesedí žiadna z piesní, o ktorých mám údaje. Rozšírte si rozsah sirénami a kurzom.',
+  'Stretch goals': 'Ciele do budúcna',
+  'C4 · middle C': 'C4 · stredné C',
+  'You': 'Vy',
+  'Typical man': 'Bežný muž',
+  'Typical woman': 'Bežná žena',
+  'Singer ranges are full reported ranges, falsetto and whistle notes included, from ':
+    'Rozsahy spevákov sú celé uvádzané rozsahy vrátane falzetu a píšťalkového registra, podľa ',
+  '. Their songs use far less.': '. Ich piesne využívajú oveľa menej.',
+  'Your voice type': 'Váš hlasový typ',
+  'You are a {name}': 'Ste {low}',
+  'Lowest': 'Najnižší',
+  'Highest': 'Najvyšší',
+  '{n} octaves': '{n} oktávy',
+  'Your range on the piano': 'Váš rozsah na klavíri',
+  'Closest to your range': 'Najbližšie k vášmu rozsahu',
+  'Singers whose range is most like yours.': 'Speváci, ktorých rozsah sa najviac podobá vášmu.',
+  'Your range fits inside': 'Váš rozsah sa zmestí do ich rozsahu',
+  'Every note you can sing is within their range.': 'Každý tón, ktorý zaspievate, je aj v ich rozsahu.',
+  'Songs that fit your range': 'Piesne pre váš rozsah',
+  'Each fits between your lowest and highest note, in the key shown.': 'Každá sa zmestí medzi váš najnižší a najvyšší tón v uvedenej tónine.',
+  'Song ranges are the lowest and highest sung notes of the recording, from sheet music via ':
+    'Rozsahy piesní sú najnižší a najvyšší spievaný tón nahrávky podľa nôt z ',
+  'Redo the range check': 'Zopakovať kontrolu rozsahu',
+  'Find your voice': 'Nájdite svoj hlas',
+  'Sing your lowest and highest comfortable notes. In a minute you will know your voice type, which singers share your range, and which songs fit you.':
+    'Zaspievajte svoj najnižší a najvyšší príjemný tón. O minútu budete poznať svoj hlasový typ, spevákov s podobným rozsahom aj piesne, ktoré vám sedia.',
+  'The seven voice types': 'Sedem hlasových typov',
+  'Standard comfortable ranges. Trained singers often reach a few half steps beyond them.':
+    'Bežné pohodlné rozsahy. Školení speváci často siahnu o pár poltónov ďalej.',
+  ' · you': ' · vy',
+  'male': 'muži',
+  'female': 'ženy',
+  'Famous: {famous}': 'Známi speváci: {famous}',
+  'Johnny Cash (bass-baritone), Barry White, Leonard Cohen': 'Johnny Cash (basbarytón), Barry White, Leonard Cohen',
+
+  // ---------- progress page ----------
+  'XP in total': 'XP celkom',
+  'day streak · best {best}': ['deň v rade · rekord {best}', 'dni v rade · rekord {best}', 'dní v rade · rekord {best}'],
+  'of {n} stars': 'z {n} hviezd',
+  'minute sung': ['minúta spevu', 'minúty spevu', 'minút spevu'],
+  'longest hiss': 'najdlhšie syčanie',
+  'Earned {date}': 'Získaný {date}',
+  'Now: {lo} to {hi} ({voice}).': 'Teraz: {lo} až {hi} ({voice}).',
+
+  // ---------- engine.js: mic status and verdicts ----------
+  'Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.':
+    'Mikrofón je vypnutý ({error}). Na iPhone: Nastavenia › Aplikácie › Safari › Mikrofón › Povoliť, potom aplikáciu znova otvorte.',
+  'not allowed': 'nepovolený',
+  'Audio is paused by the system ({state}). Tap anywhere to wake it.': 'Systém pozastavil zvuk ({state}). Ťuknite kamkoľvek a zvuk sa obnoví.',
+  'Microphone warming up…': 'Mikrofón sa zahrieva…',
+  'The microphone sends pure silence. Close the app fully (swipe it away) and open it again.':
+    'Mikrofón posiela úplné ticho. Aplikáciu úplne zatvorte (potiahnutím nahor) a znova ju otvorte.',
+  'No mic': 'Bez mik.',
+  'Perfect': 'Perfektne',
+  'Great': 'Skvele',
+  'Good': 'Dobre',
+  'Miss': 'Vedľa',
+
+  // ---------- course.js: units, lessons, voice types ----------
+  'First notes': 'Prvé tóny',
+  'One note': 'Jeden tón',
+  'Hear a note, then sing it back. The notes stay close together.': 'Vypočujte si tón a zaspievajte ho späť. Tóny sú blízko seba.',
+  'Nearby notes': 'Blízke tóny',
+  'A little more distance between the notes.': 'Tóny sú od seba o niečo ďalej.',
+  'Hold it': 'Držanie tónu',
+  'Hear the note, then hold it steady for three seconds.': 'Vypočujte si tón a potom ho tri sekundy vyrovnane držte.',
+  'Across your range': 'Celým rozsahom',
+  'Notes from your whole comfortable range.': 'Tóny z celého vášho pohodlného rozsahu.',
+  'Steps': 'Kroky',
+  'Neighbours': 'Susedné tóny',
+  'Two notes a step apart: 1-2-1.': 'Dva tóny vzdialené o stupeň: 1-2-1.',
+  'Three notes': 'Tri tóny',
+  '1-2-3-2-1, moving up each round.': '1-2-3-2-1, v každom kole o kúsok vyššie.',
+  'The classic warm-up: up five notes and back.': 'Klasické rozospievanie: päť tónov hore a späť.',
+  'Minor mood': 'Mollová nálada',
+  'The same shapes in minor: the third is a half step lower.': 'Tie isté postupy v mole: tercia je o poltón nižšie.',
+  'Leaps': 'Skoky',
+  'Thirds': 'Tercie',
+  'Jump a third and back, major then minor.': 'Skok o terciu a späť, najprv veľkú, potom malú.',
+  'Major chord': 'Durový akord',
+  'Sing the notes of a chord: 1-3-5-3-1.': 'Zaspievajte tóny akordu: 1-3-5-3-1.',
+  'Fifths and octaves': 'Kvinty a oktávy',
+  'Bigger jumps. Aim for the top note before you sing it.': 'Väčšie skoky. Horný tón si predstavte skôr, ako ho zaspievate.',
+  'Thirds pattern': 'Terciový vzorec',
+  '1-3-2-4-3-5-4-2-1: a workout for your ear.': '1-3-2-4-3-5-4-2-1: tréning pre váš sluch.',
+  'Control': 'Kontrola hlasu',
+  'Long notes': 'Dlhé tóny',
+  'Five seconds per note. Keep the line flat.': 'Päť sekúnd na tón. Čiara má zostať rovná.',
+  'Quick scale': 'Rýchla stupnica',
+  'The five-note scale, faster.': 'Päťtónová stupnica, rýchlejšie.',
+  'Quick arpeggio': 'Rýchle arpeggio',
+  '1-3-5-8-5-3-1, light and quick.': '1-3-5-8-5-3-1, zľahka a svižne.',
+  'Edges of your range': 'Okraje rozsahu',
+  'Hold notes near your lowest and highest. Stay relaxed.': 'Držte tóny blízko svojho najnižšieho a najvyššieho tónu. Zostaňte uvoľnení.',
+  'Memory': 'Pamäť',
+  'Echo 3': 'Ozvena 3',
+  'Hear a short tune, sing it back.': 'Vypočujte si krátku melódiu a zaspievajte ju späť.',
+  'Echo 4': 'Ozvena 4',
+  'Four-note tunes with small jumps.': 'Štvortónové melódie s malými skokmi.',
+  'Echo 5': 'Ozvena 5',
+  'Five-note tunes with bigger jumps.': 'Päťtónové melódie s väčšími skokmi.',
+  'Sing from the bars': 'Spev podľa pruhov',
+  'You hear only the first note. Read the rest from the bars.': 'Zaznie len prvý tón. Zvyšok čítajte z pruhov.',
+  'Ear': 'Sluch',
+  'Higher or lower?': 'Vyššie, alebo nižšie?',
+  'Is the second note higher or lower than the first?': 'Je druhý tón vyšší, alebo nižší ako prvý?',
+  'Big intervals': 'Veľké intervaly',
+  'Major 3rd, 5th and octave.': 'Veľká tercia, kvinta a oktáva.',
+  'More intervals': 'Ďalšie intervaly',
+  'Six intervals, all rising.': 'Šesť intervalov, všetky stúpajúce.',
+  'All intervals': 'Všetky intervaly',
+  'All twelve, rising or falling.': 'Všetkých dvanásť, stúpajúce aj klesajúce.',
+  'Mastery': 'Majstrovstvo',
+  'Pro scale': 'Pro stupnica',
+  'Five-note scales at ±15 cents.': 'Päťtónové stupnice s presnosťou ±15 centov.',
+  'Pro arpeggio': 'Pro arpeggio',
+  'Arpeggios at ±15 cents.': 'Arpeggiá s presnosťou ±15 centov.',
+  'Pro long notes': 'Pro dlhé tóny',
+  'Five steady seconds at ±15 cents.': 'Päť vyrovnaných sekúnd s presnosťou ±15 centov.',
+  'Pro echo': 'Pro ozvena',
+  'Five-note tunes with big jumps at ±15 cents.': 'Päťtónové melódie s veľkými skokmi s presnosťou ±15 centov.',
+
+  'Bass': 'Bas',
+  'Baritone': 'Barytón',
+  'Tenor': 'Tenor',
+  'Countertenor': 'Kontratenor',
+  'Contralto': 'Alt',
+  'Mezzo-soprano': 'Mezzosoprán',
+  'Soprano': 'Soprán',
+  'The lowest voice and the floor of every choir. A true bass is rare: most low male voices are bass-baritones.':
+    'Najnižší hlas a základ každého zboru. Skutočný bas je vzácny: väčšina nízkych mužských hlasov sú basbarytóny.',
+  'The most common male voice: warm in the middle with a solid low end. Most songs written for men sit right in it.':
+    'Najčastejší mužský hlas: teplý v strede, s pevnou hĺbkou. Väčšina piesní pre mužov leží práve v ňom.',
+  'The high male voice, bright and ringing at the top. Opera gives it most of the leading roles.':
+    'Vysoký mužský hlas, jasný a zvučný vo výškach. V opere mu patrí väčšina hlavných úloh.',
+  'A man singing in the alto range, mostly with a trained falsetto. Heard above all in Baroque music.':
+    'Muž spievajúci v altovom rozsahu, väčšinou vyškoleným falzetom. Počuť ho najmä v barokovej hudbe.',
+  'The lowest female voice: dark, rich and rare. It overlaps a lot with a tenor.':
+    'Najnižší ženský hlas: tmavý, plný a vzácny. Veľmi sa prekrýva s tenorom.',
+  'The middle female voice and the most common one: full in the middle, flexible up high.':
+    'Stredný a najčastejší ženský hlas: plný v strede, ohybný vo výškach.',
+  'The highest voice: light and bright, with the top notes that carry over an orchestra.':
+    'Najvyšší hlas: ľahký a jasný, s výškami, ktoré sa nesú ponad orchester.',
+
+  // ---------- game.js: levels, tiers, badges, difficulty, quests ----------
+  'Shower singer': 'Koncert v sprche',
+  'Hummer': 'Pobrukovanie',
+  'Campfire singer': 'Spev pri táboráku',
+  'Choir newbie': 'Nová posila zboru',
+  'Chorister': 'Stály hlas zboru',
+  'Section lead': 'Opora zboru',
+  'Soloist': 'Sólový spev',
+  'Lead vocalist': 'Hlavný vokál',
+  'Virtuoso': 'Virtuózny hlas',
+  'Maestro': 'Maestro',
+  'Bronze': 'Bronz',
+  'Silver': 'Striebro',
+  'Gold': 'Zlato',
+  'Platinum': 'Platina',
+  'Diamond': 'Diamant',
+  'Easy': 'Ľahká',
+  'Normal': 'Normálna',
+  'Hard': 'Ťažká',
+  'Pro': 'Pro',
+  'Wider target: within about half a half step counts.': 'Širší cieľ: počíta sa odchýlka približne do polovice poltónu.',
+  'The standard targets of each lesson.': 'Štandardné ciele každej lekcie.',
+  'Tighter targets, 25% more XP.': 'Prísnejšie ciele, o 25 % viac XP.',
+  'Half the target width, 50% more XP.': 'Polovičná šírka cieľa, o 50 % viac XP.',
+  'First lesson': 'Prvá lekcia',
+  'Finish any lesson': 'Dokončite ľubovoľnú lekciu',
+  'Warmed up': 'Hlas rozohriaty',
+  'Finish a Today session': 'Dokončite dnešné cvičenie',
+  'On fire': 'V plameňoch',
+  'A 3-day streak': '3 dni v rade',
+  'One week': 'Celý týždeň',
+  'A 7-day streak': '7 dní v rade',
+  'Holiday hero': 'Sviatky so spevom',
+  'A 14-day streak': '14 dní v rade',
+  'Three stars': 'Tri hviezdy',
+  'Three stars on a lesson': 'Tri hviezdy za lekciu',
+  'Flawless': 'Bez chyby',
+  '100% on a lesson': '100 % v lekcii',
+  'Combo ×10': 'Kombo ×10',
+  '10 in-tune notes in a row': '10 čistých tónov za sebou',
+  'Combo ×25': 'Kombo ×25',
+  '25 in-tune notes in a row': '25 čistých tónov za sebou',
+  'Long breath': 'Dlhý dych',
+  'Hiss for 20 seconds': 'Syčte 20 sekúnd',
+  'Iron lungs': 'Železné pľúca',
+  'Hiss for 30 seconds': 'Syčte 30 sekúnd',
+  'Good ear': 'Dobrý sluch',
+  '25 ear questions right': '25 správnych odpovedí v cvičeniach sluchu',
+  'Octave and a half': 'Oktáva a pol',
+  'A range of 18 half steps': 'Rozsah 18 poltónov',
+  'Two octaves': 'Dve oktávy',
+  'A range of 24 half steps': 'Rozsah 24 poltónov',
+  'Reach level 5': 'Dosiahnite úroveň 5',
+  'Graduate': 'Kurz zvládnutý',
+  'A star on every lesson': 'Hviezda za každú lekciu',
+  'Earn 60 XP': 'Získajte 60 XP',
+  'Sing a song': 'Zaspievajte pieseň',
+  'Hit 15 Perfect notes': 'Zaspievajte 15 tónov na „Perfektne“',
+  'Finish 2 lessons': 'Dokončite 2 lekcie',
+  'Hold a steady tone': 'Udržte stabilný tón',
+  'Reach a 12-note combo': 'Dosiahnite kombo 12 tónov',
+  'Sing for 5 minutes': 'Spievajte 5 minút',
+
+  // ---------- song credits and notes (titles and lyrics stay in their own language) ----------
+  'Tune "New Britain" (1829), words John Newton (1779)': 'Melódia „New Britain“ (1829), text John Newton (1779)',
+  'Traditional, words Sarah Josepha Hale (1830)': 'Ľudová, text Sarah Josepha Hale (1830)',
+  'Traditional, words Jane Taylor (1806)': 'Ľudová, text Jane Taylor (1806)',
+  'Traditional Welsh, words Thomas Oliphant (1862)': 'Waleská ľudová, text Thomas Oliphant (1862)',
+  'Traditional French round': 'Francúzsky ľudový kánon',
+  'Traditional English carol': 'Anglická ľudová koleda',
+  'Traditional (1852)': 'Ľudová (1852)',
+  'Teodoro Cottrau, Italian words Enrico Cossovich (1849)': 'Teodoro Cottrau, taliansky text Enrico Cossovich (1849)',
+  'Swabian folk song, set by Friedrich Silcher (1827)': 'Švábska ľudová pieseň v úprave Friedricha Silchera (1827)',
+  'Silesian folk tune, words Ernst Anschütz (1824)': 'Sliezska ľudová melódia, text Ernst Anschütz (1824)',
+  'Scottish traditional (1881)': 'Škótska ľudová (1881)',
+  'Piae Cantiones (1582), words John Mason Neale (1853)': 'Piae Cantiones (1582), text John Mason Neale (1853)',
+  'Luigi Denza, words Peppino Turco (1880)': 'Luigi Denza, text Peppino Turco (1880)',
+  'Lowell Mason (1839) after Handel, words Isaac Watts (1719)': 'Lowell Mason (1839) podľa Händla, text Isaac Watts (1719)',
+  'Londonderry Air (Irish traditional), words Frederic Weatherly (1913)': 'Londonderry Air (írska ľudová), text Frederic Weatherly (1913)',
+  'Johannes Brahms (1868), words Des Knaben Wunderhorn': 'Johannes Brahms (1868), text zo zbierky Des Knaben Wunderhorn',
+  'George R. Poulton, words W. W. Fosdick (1861)': 'George R. Poulton, text W. W. Fosdick (1861)',
+  'Franz Xaver Gruber (1818), words Joseph Mohr, English John Freeman Young': 'Franz Xaver Gruber (1818), text Joseph Mohr, anglický text John Freeman Young',
+  'Ernesto De Curtis, words Giambattista De Curtis (1902)': 'Ernesto De Curtis, text Giambattista De Curtis (1902)',
+  'English traditional (Kidson, 1891)': 'Anglická ľudová (Kidson, 1891)',
+  'Beethoven, words Friedrich Schiller': 'Beethoven, text Friedrich Schiller',
+  'African-American spiritual': 'Afroamerický spirituál',
+  'Traditional Scottish, words Robert Burns (1788)': 'Škótska ľudová, text Robert Burns (1788)',
+  'Traditional French carol': 'Francúzska ľudová koleda',
+  'Thoinot Arbeau (1588), words George Woodward': 'Thoinot Arbeau (1588), text George Woodward',
+  'James R. Murray (1887), words anonymous': 'James R. Murray (1887), autor textu neznámy',
+  'Henry John Gauntlett (1849), words Cecil Frances Alexander': 'Henry John Gauntlett (1849), text Cecil Frances Alexander',
+  'Felix Mendelssohn (1840), words Charles Wesley': 'Felix Mendelssohn (1840), text Charles Wesley',
+  'Tune of Elvis Presley\'s "Love Me Tender"': 'Melódia piesne „Love Me Tender“ Elvisa Presleyho',
+  'Tune of Elvis Presley\'s "Wooden Heart"': 'Melódia piesne „Wooden Heart“ Elvisa Presleyho',
+  'Tune of Elvis Presley\'s "Surrender"': 'Melódia piesne „Surrender“ Elvisa Presleyho',
+  'Elvis Presley sang it in "Viva Las Vegas"': 'Elvis Presley ju spieval vo filme „Viva Las Vegas“',
+  'Recorded by Elvis Presley (1976)': 'Nahral ju Elvis Presley (1976)',
+  'Recorded by Elvis Presley (1971)': 'Nahral ju Elvis Presley (1971)',
+};

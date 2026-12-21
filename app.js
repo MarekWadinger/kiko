@@ -3,12 +3,15 @@ import './mascot.js';
 import { eng, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
+import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
+
+translatePage();
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const pct = (x) => `${Math.round(x * 100)}%`;
+const lessonTitle = (l) => `${l.id} ${t(l.title)}`;
 
 const settings = load('settings', null) ?? { low: 48, high: 67, tol: 25, fresh: true };
 const stats = fresh(load('stats', {}));
@@ -32,7 +35,7 @@ function bump(good) {
   stats.bestCombo = Math.max(stats.bestCombo, combo);
   const d = day(stats);
   d.combo = Math.max(d.combo ?? 0, combo);
-  $('#combo').textContent = combo >= 3 ? `Combo ×${combo}` : '';
+  $('#combo').textContent = combo >= 3 ? t('Combo ×{n}', { n: combo }) : '';
 }
 eng.onNote = (s) => { bump(s.score >= 0.7); if (s.score >= 0.9) tally('perfect'); };
 
@@ -40,9 +43,9 @@ eng.onNote = (s) => { bump(s.score >= 0.7); if (s.score >= 0.9) tally('perfect')
 const fanfare = (notes = [72, 76, 79, 84]) => notes.forEach((m, i) => tone(m, now() + 0.05 + i * 0.11, 0.22, 0.22));
 
 function toast(text) {
-  const t = h('div', { className: 'toast' }, text);
-  document.body.append(t);
-  setTimeout(() => t.remove(), 2600);
+  const el = h('div', { className: 'toast' }, text);
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2600);
 }
 function confetti() {
   for (let i = 0; i < 40; i++) {
@@ -57,7 +60,7 @@ function checkBadges() {
     streak: streak(stats), span: settings.high - settings.low, level: levelOf(stats.xp).level,
     allDone: LESSONS.every((l) => stats.lessons[l.id]?.stars),
   });
-  won.forEach((b, i) => setTimeout(() => toast(`${b.icon} Badge: ${b.name}`), i * 900));
+  won.forEach((b, i) => setTimeout(() => toast(t('{icon} Badge: {name}', { icon: b.icon, name: t(b.name) })), i * 900));
   return won;
 }
 const diff = () => DIFFICULTY[settings.diff] ? settings.diff : 'normal';
@@ -69,8 +72,8 @@ function gain(n) {
   addXP(stats, n);
   const after = levelOf(stats.xp);
   if (after.level > before) {
-    const t = tierOf(after.level);
-    toast(t.from === after.level ? `${t.icon} New tier: ${t.name}!` : `🎉 Level ${after.level}: ${after.title}`);
+    const tier = tierOf(after.level);
+    toast(tier.from === after.level ? t('{icon} New tier: {name}!', { icon: tier.icon, name: t(tier.name) }) : t('🎉 Level {level}: {title}', { level: after.level, title: t(after.title) }));
     confetti();
   }
   return n;
@@ -155,33 +158,32 @@ function finish(lesson, score, cents) {
 }
 
 function showResult(res) {
-  act({ title: `${res.lesson.id} ${res.lesson.title}`, progress: 1 });
-  const next = res.stars ? '' : ' 60% earns a star. Try again!';
+  act({ title: lessonTitle(res.lesson), progress: 1 });
   $('#actResult').append(
     h('div', { className: 'stars' }, ...[1, 2, 3].map((i) => h('span', { className: i <= res.stars ? 'on' : '', style: `animation-delay:${i * 0.25}s` }, '★'))),
     h('div', { className: 'huge' }, pct(res.score)),
-    h('p', {}, (res.cents !== null ? `On average ${Math.round(res.cents)}¢ off pitch.` : '') + next),
-    h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ' · new best!' : ''}`),
-    ...res.badges.map((b) => h('p', {}, `${b.icon} New badge: ${b.name}`)),
+    h('p', {}, [res.cents !== null ? t('On average {n}¢ off pitch.', { n: Math.round(res.cents) }) : '', res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
+    h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
+    ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: b.icon, name: t(b.name) }))),
   );
   if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
-  pipSays($('#actPip'), res.stars ? 'happy' : 'sad', res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!");
+  pipSays($('#actPip'), res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!"));
   if (res.stars) $('#actPip').play(res.stars === 3 ? 'cheer' : 'hop');
 }
 
 async function singLesson(g, lesson) {
   const rs = rounds(lesson, settings.low, settings.high);
   if (!rs.length) {
-    act({ title: lesson.title, text: 'Your saved range is too narrow for this lesson. Redo the range check in Practice, then come back.' });
-    await g(buttons('OK'));
+    act({ title: t(lesson.title), text: t('Your saved range is too narrow for this lesson. Redo the range check in Practice, then come back.') });
+    await g(buttons(t('OK')));
     return null;
   }
   eng.tol = tolFor(lesson.tol);
   const out = [];
   for (const [i, r] of rs.entries()) {
-    const text = lesson.kind === 'sustain' ? `Hold ${midiName(r.notes[0])} steady until its bar ends.`
-      : r.listen ? `Listen, then sing it back: ${r.notes.map(midiName).join(' ')}` : 'You hear the first note. Sing the rest from the bars.';
-    act({ title: `${lesson.id} ${lesson.title}`, step: `${i + 1}/${rs.length}`, text, stage: true, progress: i / rs.length });
+    const text = lesson.kind === 'sustain' ? t('Hold {note} steady until its bar ends.', { note: midiName(r.notes[0]) })
+      : r.listen ? t('Listen, then sing it back: {notes}', { notes: r.notes.map(midiName).join(' ') }) : t('You hear the first note. Sing the rest from the bars.');
+    act({ title: lessonTitle(lesson), step: `${i + 1}/${rs.length}`, text, stage: true, progress: i / rs.length });
     const res = await g(phrase(r.notes, r.beat, { listen: r.listen }));
     res.forEach((x, k) => { out.push(x); recordNote(stats, r.notes[k], x.score, x.cents); });
   }
@@ -198,13 +200,13 @@ async function quizLesson(g, lesson, count) {
   let ok = 0;
   for (let i = 0; i < count; i++) {
     const q = quizQuestion(lesson);
-    act({ title: `${lesson.id} ${lesson.title}`, step: `${i + 1}/${count}`, text: lesson.quiz === 'hl' ? 'Is the second note higher or lower?' : 'Which interval is it?', progress: i / count });
+    act({ title: lessonTitle(lesson), step: `${i + 1}/${count}`, text: t(lesson.quiz === 'hl' ? 'Is the second note higher or lower?' : 'Which interval is it?'), progress: i / count });
     $('#actPip').setAttribute('mood', 'think');
     playQ(q);
     const box = $('#actQuiz');
     const pick = await g(new Promise((r) => {
       box.append(...q.options.map((o, k) => h('button', { onclick: () => r(k) }, o)));
-      $('#actBtns').append(h('button', { onclick: () => playQ(q) }, '↻ Play again'));
+      $('#actBtns').append(h('button', { onclick: () => playQ(q) }, t('↻ Play again')));
     }));
     const right = pick === q.answer;
     $('#actPip').setAttribute('mood', right ? 'happy' : 'sad');
@@ -215,9 +217,9 @@ async function quizLesson(g, lesson, count) {
     bump(right);
     box.children[q.answer].classList.add('right');
     if (!right) box.children[pick].classList.add('wrong');
-    $('#actText').textContent = `${right ? '✓ Right.' : '✗ Not quite.'} ${q.explain}`;
+    $('#actText').textContent = `${t(right ? '✓ Right.' : '✗ Not quite.')} ${q.explain}`;
     if (right) await g(sleep(1.3));
-    else if (await g(buttons(i + 1 < count ? 'Next' : 'Finish', '↻ Hear it again'))) { playQ(q); await g(buttons('Next')); }
+    else if (await g(buttons(t(i + 1 < count ? 'Next' : 'Finish'), t('↻ Hear it again')))) { playQ(q); await g(buttons(t('Next'))); }
   }
   return finish(lesson, ok / count, null);
 }
@@ -228,15 +230,15 @@ const playLesson = (g, lesson, count) => (lesson.kind === 'quiz' ? quizLesson(g,
 function openLesson(lesson) {
   run(async (g) => {
     for (;;) {
-      const tolNote = lesson.tol ? ` In tune means within ${tolFor(lesson.tol)} cents (${DIFFICULTY[diff()].name}).` : '';
-      act({ title: `${lesson.id} ${lesson.title}`, text: lesson.desc + tolNote + (lesson.kind === 'quiz' ? '' : ' Grey bars play first; blue bars are your turn.') });
-      await g(buttons('Start'));
+      const tolNote = lesson.tol ? t('In tune means within {n} cents ({diff}).', { n: tolFor(lesson.tol), diff: t(DIFFICULTY[diff()].name) }) : '';
+      act({ title: lessonTitle(lesson), text: [t(lesson.desc), tolNote, lesson.kind === 'quiz' ? '' : t('Grey bars play first; blue bars are your turn.')].filter(Boolean).join(' ') });
+      await g(buttons(t('Start')));
       const res = await playLesson(g, lesson);
       if (!res) return;
       showResult(res);
       const nxt = LESSONS[LESSONS.indexOf(lesson) + 1];
       const canNext = nxt && unitOf(nxt) === unitOf(lesson) && unlocked(nxt.id, stats.lessons);
-      const b = await g(buttons(...(canNext ? [`Next: ${nxt.title}`] : []), 'Retry', 'Done'));
+      const b = await g(buttons(...(canNext ? [t('Next: {title}', { title: t(nxt.title) })] : []), t('Retry'), t('Done')));
       const choice = canNext ? b : b + 1; // 0 next, 1 retry, 2 done
       if (choice === 2) return;
       if (choice === 0) lesson = nxt;
@@ -270,7 +272,7 @@ const hiss = (thr) => new Promise((r) => {
       else if (t > giveUp) { stop(); r(0); }
       return;
     }
-    $('#actBig').textContent = `${(t - start).toFixed(1)} s`;
+    $('#actBig').textContent = `${num(t - start, 1)} s`;
     if (on) quietSince = null;
     else if (quietSince === null) quietSince = t;
     else if (t - quietSince > 0.8) { stop(); r(quietSince - start); }
@@ -280,58 +282,61 @@ const hiss = (thr) => new Promise((r) => {
 // Learns where this singer's hiss stops on this device: room level first, then a hiss that fades
 // to nothing, with a tap when it ends. The cutoff sits halfway (in dB) between the faintest hiss and the room.
 async function hissCalibrate(g, label = '') {
-  act({ title: 'Calibrate hiss', step: label, text: 'Getting the microphone ready…' });
+  const title = t('Calibrate hiss');
+  act({ title, step: label, text: t('Getting the microphone ready…') });
   await g(micReady());
-  act({ title: 'Calibrate hiss', step: label, text: 'Stay quiet for a moment…' });
+  act({ title, step: label, text: t('Stay quiet for a moment…') });
   const room = await g(level(1.5));
-  act({ title: 'Calibrate hiss', step: label, text: 'Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.' });
+  act({ title, step: label, text: t('Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.') });
   const trace = [], show = meter();
   const stop = watch((t) => { trace.push([t, eng.rms]); show(eng.rms, room * 1.5); });
-  await g(buttons('I stopped'));
+  await g(buttons(t('I stopped')));
   stop();
   const end = now(), tail = trace.filter(([t]) => t > end - 1 && t < end - 0.3).map(([, v]) => v).sort((a, b) => a - b);
   const faint = tail[tail.length >> 1] ?? 0;
   if (faint < room * 1.4) {
-    act({ title: 'Calibrate hiss', step: label, text: "I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default." });
-    await g(buttons('OK'));
+    act({ title, step: label, text: t("I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default.") });
+    await g(buttons(t('OK')));
     return;
   }
   settings.hissThr = Math.sqrt(faint * room);
   persist();
   const db = (x) => Math.round(20 * Math.log10(x));
-  act({ title: 'Calibrate hiss', step: label, text: `Saved for this device: your hiss counts down to ${db(settings.hissThr)} dB (room ${db(room)} dB, faintest hiss ${db(faint)} dB).` });
-  await g(buttons('Continue'));
+  act({ title, step: label, text: t('Saved for this device: your hiss counts down to {thr} dB (room {room} dB, faintest hiss {faint} dB).', { thr: db(settings.hissThr), room: db(room), faint: db(faint) }) });
+  await g(buttons(t('Continue')));
 }
 $('#ex-hisscal').onclick = () => run((g) => hissCalibrate(g));
 
 const STEPS = {
   async posture(g, label, first) {
-    act({ title: 'Posture', step: label, text: 'Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.' });
-    await g(countdown(20, 'Ready'));
+    act({ title: t('Posture'), step: label, text: t('Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.') });
+    await g(countdown(20, t('Ready')));
     if (first) gain(10);
   },
   async breath(g, label, first) {
-    if (!eng.mic) { act({ title: 'Breath', step: label, text: 'The breath timer needs the microphone. Run the mic check in Practice.' }); return; }
+    const title = t('Breath');
+    if (!eng.mic) { act({ title, step: label, text: t('The breath timer needs the microphone. Run the mic check in Practice.') }); return; }
     await g(micReady());
     if (!settings.hissThr) await hissCalibrate(g, label);
-    act({ title: 'Breath', step: label, text: 'Stay quiet for a moment…' });
+    act({ title, step: label, text: t('Stay quiet for a moment…') });
     const quiet = await g(level(1.5));
     // The calibrated cutoff, raised if the room got noisier since.
     const thr = Math.max(settings.hissThr ?? quiet * 2.5, quiet * 1.5, 0.002);
-    act({ title: 'Breath', step: label, text: 'Breathe in low, into your belly and lower back. Keep your shoulders still.' });
+    act({ title, step: label, text: t('Breathe in low, into your belly and lower back. Keep your shoulders still.') });
     for (let k = 4; k > 0; k--) { $('#actBig').textContent = k; await g(sleep(1)); }
-    act({ title: 'Breath', step: label, text: 'Now hiss "sssss": slow, even, and as long as you can.' });
+    act({ title, step: label, text: t('Now hiss "sssss": slow, even, and as long as you can.') });
     const secs = await g(hiss(thr));
     const best = Math.max(0, ...stats.breath.map((b) => b[1]));
     if (secs >= 1) stats.breath.push([iso(), Math.round(secs * 10) / 10]);
     if (first || secs > best) gain(secs > best ? 20 : 10);
-    act({ title: 'Breath', step: label, text: secs < 1 ? "I couldn't hear the hiss. Next time, hiss a little closer to the microphone."
-      : `${secs > best && best ? 'New personal best! ' : ''}Trained singers manage 30 seconds or more, and it grows with daily practice.`
-        + (secs < 8 ? ' Stopped before you did? Recalibrate with "Calibrate hiss" in Practice, or buzz "zzz" instead.' : '') });
-    $('#actBig').textContent = `${secs.toFixed(1)} s`;
+    act({ title, step: label, text: secs < 1 ? t("I couldn't hear the hiss. Next time, hiss a little closer to the microphone.")
+      : [secs > best && best ? t('New personal best!') : '', t('Trained singers manage 30 seconds or more, and it grows with daily practice.'),
+        secs < 8 ? t('Stopped before you did? Recalibrate with "Calibrate hiss" in Practice, or buzz "zzz" instead.') : ''].filter(Boolean).join(' ') });
+    $('#actBig').textContent = `${num(secs, 1)} s`;
   },
   async siren(g, label, first) {
-    act({ title: 'Sirens', step: label, stage: true, text: 'Lip trill ("brrr") or hum on "ng", sliding from your lowest note to your highest and back, like a siren. Keep it light, no pushing.' });
+    const title = t('Sirens');
+    act({ title, step: label, stage: true, text: t('Lip trill ("brrr") or hum on "ng", sliding from your lowest note to your highest and back, like a siren. Keep it light, no pushing.') });
     let lo = null, hi = null;
     const last6 = [];
     const stop = watch(() => {
@@ -345,29 +350,29 @@ const STEPS = {
         $('#actBig').textContent = `${midiName(lo)} – ${midiName(hi)}`;
       }
     });
-    await g(countdown(20, 'Done'));
+    await g(countdown(20, t('Done')));
     stop();
     if (first) gain(10);
-    if (lo === null || hi - lo < 5) act({ title: 'Sirens', step: label, text: "I didn't catch a clear slide. Go slower at the top and bottom, where you turn around." });
+    if (lo === null || hi - lo < 5) act({ title, step: label, text: t("I didn't catch a clear slide. Go slower at the top and bottom, where you turn around.") });
     else {
       const wider = stats.ranges.length && hi - lo > Math.max(...stats.ranges.map((r) => r[2] - r[1]));
       stats.ranges.push([iso(), lo, hi]);
-      act({ title: 'Sirens', step: label, text: `You covered ${hi - lo} half steps.${wider ? ' Your widest yet!' : ''}` });
+      act({ title, step: label, text: tn(hi - lo, 'You covered {n} half step.', 'You covered {n} half steps.') + (wider ? ` ${t('Your widest yet!')}` : '') });
       $('#actBig').textContent = `${midiName(lo)} – ${midiName(hi)}`;
     }
   },
   async hum(g, label, first) {
     const m = center(settings.low, settings.high);
-    act({ title: 'Hum', step: label, stage: true, text: `Hum "mmm" on ${midiName(m)}: lips closed, teeth apart. Feel the buzz on your lips and hold it steady.` });
+    act({ title: t('Hum'), step: label, stage: true, text: t('Hum "mmm" on {note}: lips closed, teeth apart. Feel the buzz on your lips and hold it steady.', { note: midiName(m) }) });
     eng.tol = tolFor(40);
     const [r] = await g(phrase([m], 5, { listen: false }));
     recordNote(stats, m, r.score, r.cents);
     if (first) gain(10);
-    act({ title: 'Hum', step: label, text: `${pct(r.score)} of the time on ${midiName(m)}.${r.cents !== null ? ` On average ${Math.round(r.cents)}¢ off.` : " I didn't hear the hum: check the level bar in Practice."}` });
+    act({ title: t('Hum'), step: label, text: `${t('{pct} of the time on {note}.', { pct: pct(r.score), note: midiName(m) })} ${r.cents !== null ? t('On average {n}¢ off.', { n: Math.round(r.cents) }) : t("I didn't hear the hum: check the level bar in Practice.")}` });
   },
   async cooldown(g, label, first) {
-    act({ title: 'Cool-down', step: label, text: 'Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.' });
-    await g(countdown(30, 'Finish'));
+    act({ title: t('Cool-down'), step: label, text: t('Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.') });
+    await g(countdown(30, t('Finish')));
     if (first) gain(10);
   },
 };
@@ -376,45 +381,46 @@ const REPEATABLE = new Set(['breath', 'siren', 'hum']);
 async function doStep(g, kind, label) {
   for (let attempt = 0; ; attempt++) {
     await STEPS[kind](g, label, attempt === 0);
-    if (!REPEATABLE.has(kind) || !(await g(buttons('Next', '↻ Try again')))) return;
+    if (!REPEATABLE.has(kind) || !(await g(buttons(t('Next'), t('↻ Try again'))))) return;
   }
 }
 const NAMES = { breath: 'Breath', siren: 'Sirens', hum: 'Hum' };
-for (const kind of REPEATABLE) $(`#ex-${kind}`).onclick = () => run((g) => doStep(g, kind, NAMES[kind]));
+for (const kind of REPEATABLE) $(`#ex-${kind}`).onclick = () => run((g) => doStep(g, kind, t(NAMES[kind])));
 $('#ex-steady').onclick = () => run(steadyTone);
 $('#ex-relative').onclick = () => run(relativeSteps);
 
 // ---------- steady tone ----------
 const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 const HOLD_SAYS = {
-  straight: (a) => [`Straight tone, steady within ±${Math.round(a.extent)}¢.`, "A solid base. Vibrato comes by itself once breath and throat are relaxed; don't force it."],
-  vibrato: (a) => [`Natural vibrato: ${a.rate.toFixed(1)} waves a second, ±${Math.round(a.extent)}¢.`, 'A healthy vibrato. For control, try holding the first two seconds straight, then let it in.'],
-  tremble: (a) => [`Fast tremble: ${a.rate.toFixed(1)} waves a second.`, 'Usually tension in the throat or jaw. Drop the jaw, breathe low into the belly and sing a little softer.'],
-  wobbly: (a) => [`Uneven wobble, about ±${Math.round(a.extent)}¢.`, 'The breath is not steady yet. Do the breath hiss, then hold a lower, softer note.'],
+  straight: (a) => [t('Straight tone, steady within ±{n}¢.', { n: Math.round(a.extent) }), t("A solid base. Vibrato comes by itself once breath and throat are relaxed; don't force it.")],
+  vibrato: (a) => [t('Natural vibrato: {rate} waves a second, ±{n}¢.', { rate: num(a.rate, 1), n: Math.round(a.extent) }), t('A healthy vibrato. For control, try holding the first two seconds straight, then let it in.')],
+  tremble: (a) => [t('Fast tremble: {rate} waves a second.', { rate: num(a.rate, 1) }), t('Usually tension in the throat or jaw. Drop the jaw, breathe low into the belly and sing a little softer.')],
+  wobbly: (a) => [t('Uneven wobble, about ±{n}¢.', { n: Math.round(a.extent) }), t('The breath is not steady yet. Do the breath hiss, then hold a lower, softer note.')],
 };
 async function steadyTone(g) {
-  act({ title: 'Steady tone', stage: true, text: 'Pick any comfortable note and sing "ah". Hold it as level as a ruler for 6 seconds. Breathe low first.' });
-  await g(buttons('Start'));
-  act({ title: 'Steady tone', stage: true, text: 'Sing now and hold it…' });
+  const title = t('Steady tone');
+  act({ title, stage: true, text: t('Pick any comfortable note and sing "ah". Hold it as level as a ruler for 6 seconds. Breathe low first.') });
+  await g(buttons(t('Start')));
+  act({ title, stage: true, text: t('Sing now and hold it…') });
   const samples = [];
   let t0 = null;
   const stop = watch(() => {
     if (eng.raw === null || eng.raw === undefined) return;
     t0 ??= now();
     samples.push({ t: now() - t0, m: eng.raw });
-    $('#actBig').textContent = `${Math.max(0, 6 - (now() - t0)).toFixed(1)} s`;
+    $('#actBig').textContent = `${num(Math.max(0, 6 - (now() - t0)), 1)} s`;
   });
   const start = Date.now();
   while ((t0 === null || now() - t0 < 6) && Date.now() - start < 15000) await g(sleep(0.1));
   stop();
   const mid = samples.length ? median(samples.map((s) => s.m)) : 0;
   const a = analyzeHold(samples.filter((s) => Math.abs(s.m - mid) < 1.5)); // drops octave slips
-  act({ title: 'Steady tone', progress: 1, text: '' });
+  act({ title, progress: 1, text: '' });
   if (!a) {
-    $('#actText').textContent = "I couldn't hear a held note. Sing a little louder, closer to the microphone.";
+    $('#actText').textContent = t("I couldn't hear a held note. Sing a little louder, closer to the microphone.");
   } else {
     const [head, tip] = HOLD_SAYS[a.kind](a);
-    const sag = Math.abs(a.drift) > 8 ? ` The pitch ${a.drift < 0 ? 'sagged' : 'rose'} ${Math.round(Math.abs(a.drift) * a.seconds)}¢ over the hold: keep the breath support to the very end.` : '';
+    const sag = Math.abs(a.drift) > 8 ? ` ${t(a.drift < 0 ? 'The pitch sagged {n}¢ over the hold: keep the breath support to the very end.' : 'The pitch rose {n}¢ over the hold: keep the breath support to the very end.', { n: Math.round(Math.abs(a.drift) * a.seconds) })}` : '';
     $('#actBig').textContent = midiName(Math.round(a.center));
     $('#actText').textContent = `${head}${sag} ${tip}`;
     const good = a.kind === 'straight' || a.kind === 'vibrato';
@@ -423,7 +429,7 @@ async function steadyTone(g) {
     $('#actResult').append(h('p', { className: 'xp' }, `+${gain(good ? 20 : 10)} XP`));
     persist();
   }
-  if ((await g(buttons('Try again', 'Done'))) === 0) return steadyTone(g);
+  if ((await g(buttons(t('Try again'), t('Done')))) === 0) return steadyTone(g);
   closeAct();
 }
 
@@ -431,13 +437,14 @@ async function steadyTone(g) {
 // Offsets in half steps from your own note: you sing every round without a reference tone.
 const REL = [['Do re mi re do', [0, 2, 4, 2, 0]], ['Up to sol and back', [0, 2, 4, 5, 7, 5, 4, 2, 0]], ['Arpeggio', [0, 4, 7, 4, 0]], ['Down and back', [0, -1, -3, -1, 0]]];
 async function relativeSteps(g) {
-  act({ title: 'Relative steps', text: 'No reference notes. You pick a starting note, sing a pattern from it, then move the whole pattern up a whole step by ear, like singing a song in a new key.' });
-  const pick = h('select', { id: 'relPick' }, ...REL.map(([name], i) => h('option', { value: i, selected: (settings.rel ?? 0) === i }, name)));
-  $('#actQuiz').append(h('div', { className: 'karaoke-opts' }, h('label', {}, 'Pattern ', pick)));
-  await g(buttons('Start'));
+  const title = t('Relative steps');
+  act({ title, text: t('No reference notes. You pick a starting note, sing a pattern from it, then move the whole pattern up a whole step by ear, like singing a song in a new key.') });
+  const pick = h('select', { id: 'relPick' }, ...REL.map(([name], i) => h('option', { value: i, selected: (settings.rel ?? 0) === i }, t(name))));
+  $('#actQuiz').append(h('div', { className: 'karaoke-opts' }, h('label', {}, `${t('Pattern')} `, pick)));
+  await g(buttons(t('Start')));
   settings.rel = +pick.value;
   const [name, pat] = REL[settings.rel];
-  act({ title: 'Relative steps', stage: true, text: 'Sing any comfortable note on "la" and hold it…' });
+  act({ title, stage: true, text: t('Sing any comfortable note on "la" and hold it…') });
   const held = [];
   const stop = watch(() => {
     if (eng.current === null) { held.length = 0; return; }
@@ -448,21 +455,21 @@ async function relativeSteps(g) {
   // 50 frames (under a second) within a third of a half step: that's your note
   while (!(held.length === 50 && Math.max(...held) - Math.min(...held) < 0.35) && Date.now() - start < 20000) await g(sleep(0.1));
   stop();
-  if (held.length < 50) { act({ title: 'Relative steps', text: "I couldn't hear a steady note. Try again a little louder." }); await g(buttons('OK')); return; }
+  if (held.length < 50) { act({ title, text: t("I couldn't hear a steady note. Try again a little louder.") }); await g(buttons(t('OK'))); return; }
   const home = median(held);
   eng.tol = tolFor(35);
   eng.view = { lo: Math.floor(home) - 4, hi: Math.ceil(home) + 13 };
   const out = [];
   for (let r = 0; r < 3; r++) {
     const base = home + 2 * r;
-    act({ title: 'Relative steps', step: `${r + 1}/3`, stage: true, progress: r / 3,
-      text: r ? `Now the same, starting a whole step higher than last time. Find it by ear.` : `Your note is ${midiName(Math.round(home))}. Sing ${name} from it, following the bars.` });
+    act({ title, step: `${r + 1}/3`, stage: true, progress: r / 3,
+      text: r ? t('Now the same, starting a whole step higher than last time. Find it by ear.') : t('Your note is {note}. Sing {name} from it, following the bars.', { note: midiName(Math.round(home)), name: t(name) }) });
     const res = await g(phrase(pat.map((o) => base + o), 0.9, { listen: false, cue: false }));
     res.forEach((x) => out.push(x));
   }
   const r = finish({ id: 'ex:relative', title: 'Relative steps' }, mean(out.map((x) => x.score)), mean(out.map((x) => x.cents).filter((c) => c !== null)));
   showResult({ ...r, lesson: { id: '🪜', title: 'Relative steps' } });
-  if ((await g(buttons('Again', 'Done'))) === 0) return relativeSteps(g);
+  if ((await g(buttons(t('Again'), t('Done')))) === 0) return relativeSteps(g);
   closeAct();
 }
 
@@ -470,23 +477,24 @@ function todaySession() {
   run(async (g) => {
     const plan = dailyPlan(stats.lessons), xp0 = stats.xp;
     for (const [i, step] of plan.entries()) {
-      const label = `Step ${i + 1}/${plan.length}`;
+      const label = t('Step {i}/{n}', { i: i + 1, n: plan.length });
       if (step.kind !== 'lesson') { await doStep(g, step.kind, label); continue; }
       const lesson = lessonById(step.id);
-      act({ title: `${lesson.id} ${lesson.title}`, step: label, text: lesson.desc });
-      await g(buttons('Start'));
+      act({ title: lessonTitle(lesson), step: label, text: t(lesson.desc) });
+      await g(buttons(t('Start')));
       const res = await playLesson(g, lesson, step.count);
-      if (res) { showResult(res); $('#actStep').textContent = label; await g(buttons('Continue')); }
+      if (res) { showResult(res); $('#actStep').textContent = label; await g(buttons(t('Continue'))); }
     }
     stats.sessions++;
     gain(50);
     persist();
     const won = checkBadges();
-    act({ title: 'Session complete 🎉', progress: 1, text: `Great work. 🔥 ${streak(stats)}-day streak.` });
+    const st = streak(stats);
+    act({ title: t('Session complete 🎉'), progress: 1, text: tn(st, 'Great work. 🔥 {n}-day streak.', 'Great work. 🔥 {n}-day streak.') });
     $('#actBig').textContent = `+${stats.xp - xp0} XP`;
-    $('#actResult').append(...won.map((b) => h('p', {}, `${b.icon} New badge: ${b.name}`)));
+    $('#actResult').append(...won.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: b.icon, name: t(b.name) }))));
     confetti();
-    await g(buttons('Done'));
+    await g(buttons(t('Done')));
   });
 }
 
@@ -508,14 +516,14 @@ const record = (sec) => new Promise((r) => {
 // Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
 // steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
 async function speakerTest() {
-  act({ title: 'Set up my voice', step: '1/5', stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
+  act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
   await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
   await micReady();
   const saved = eng.offset, misses = [];
   let peak = -Infinity;
   eng.offset = 0;
   for (const [i, m] of [57, 45, 69].entries()) {
-    act({ title: 'Set up my voice', step: '1/5', stage: true, text: `Speaker test ${i + 1}/3: stay quiet while the phone plays ${midiName(m)}…` });
+    act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Speaker test {i}/3: stay quiet while the phone plays {note}…', { i: i + 1, note: midiName(m) }) });
     tone(m, now() + 0.05, 1.8, 0.7);
     await wait(500);
     const r = await record(1.1);
@@ -527,12 +535,13 @@ async function speakerTest() {
     eng.offset = Math.abs(med) >= 15 ? -Math.round(med) : 0;
     settings.centsOffset = eng.offset;
     persist();
-    return { text: eng.offset ? `Speaker test: this phone hears ${Math.round(med) > 0 ? 'sharp' : 'flat'} by ${Math.abs(Math.round(med))} cents, now corrected.` : `Speaker test: pitch accurate to ${Math.abs(Math.round(med))} cents.`,
+    const n = Math.abs(Math.round(med));
+    return { text: t(!eng.offset ? 'Speaker test: pitch accurate to {n} cents.' : med > 0 ? 'Speaker test: this phone hears sharp by {n} cents, now corrected.' : 'Speaker test: this phone hears flat by {n} cents, now corrected.', { n }),
       report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢` };
   }
   eng.offset = saved;
-  if (peak < -60) return { text: 'Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone\'s own speaker. No correction needed.', report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
-  return { text: "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.", report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
+  if (peak < -60) return { text: t("Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone's own speaker. No correction needed."), report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
+  return { text: t("Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made."), report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
 }
 
 // Which mic mode hears this singer, and whether the speaker test finds a pitch error to correct.
@@ -540,10 +549,10 @@ async function micTest(g) {
   const cal = await g(speakerTest());
   const res = {};
   for (const [i, mode] of ['raw', 'voice'].entries()) {
-    act({ title: 'Set up my voice', step: `${i + 2}/5`, stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
+    act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
     await g(setMicMode(mode));
     await g(micReady());
-    act({ title: 'Set up my voice', step: `${i + 2}/5`, stage: true, text: 'Sing now: a steady "aaah" at normal volume…' });
+    act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Sing now: a steady "aaah" at normal volume…') });
     res[mode] = await g(record(3));
   }
   const best = res.voice.heard > res.raw.heard + 0.1 ? 'voice' : 'raw';
@@ -552,9 +561,9 @@ async function micTest(g) {
   await g(setMicMode(best));
   await g(micReady());
   const b = res[best], ok = b.heard >= 0.4;
-  const verdict = ok ? `I heard your note (${b.note}) ${pct(b.heard)} of the time with the ${best === 'raw' ? 'raw' : 'call-style'} microphone, and I'll keep using it.`
-    : b.peakDb < -60 ? `The microphone delivers almost no sound (loudest ${b.peakDb} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.`
-    : `I hear sound (loudest ${b.peakDb} dB) but no clear note. Please copy the report at the end and send it to me.`;
+  const verdict = ok ? t(best === 'raw' ? "I heard your note ({note}) {pct} of the time with the raw microphone, and I'll keep using it." : "I heard your note ({note}) {pct} of the time with the call-style microphone, and I'll keep using it.", { note: b.note, pct: pct(b.heard) })
+    : b.peakDb < -60 ? t('The microphone delivers almost no sound (loudest {db} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.', { db: b.peakDb })
+    : t('I hear sound (loudest {db} dB) but no clear note. Please copy the report at the end and send it to me.', { db: b.peakDb });
   const report = [`sing mic report ${new Date().toISOString()}`, navigator.userAgent,
     `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
     `track ${JSON.stringify(micSettings())}`,
@@ -566,49 +575,51 @@ async function micTest(g) {
 // The quietest singing this device still hears: sing, fade to silence, tap. Notes softer than
 // the cutoff are ignored, so room noise with a faint pitch can't score.
 async function singCutoff(g, label) {
-  act({ title: 'Soft singing', step: label, stage: true, text: 'Stay quiet for a moment…' });
+  const title = t('Soft singing');
+  act({ title, step: label, stage: true, text: t('Stay quiet for a moment…') });
   await g(micReady());
   const room = await g(level(1.2));
   const saved = eng.minRms;
   eng.minRms = Math.max(room * 1.2, 1e-5); // listen below the old cutoff, to find where the pitch is really lost
-  act({ title: 'Soft singing', step: label, stage: true, text: 'Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.' });
+  act({ title, step: label, stage: true, text: t('Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.') });
   const heard = [];
   const stop = watch(() => { if (eng.current !== null) heard.push(eng.rms); });
-  await g(buttons('I stopped'));
+  await g(buttons(t('I stopped')));
   stop();
   eng.minRms = saved;
   const db = (x) => Math.round(20 * Math.log10(x));
   if (heard.length < 20) {
-    act({ title: 'Soft singing', step: label, text: "I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone." });
-    return g(buttons('Continue'));
+    act({ title, step: label, text: t("I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone.") });
+    return g(buttons(t('Continue')));
   }
   heard.sort((x, y) => x - y);
   const faint = heard[Math.floor(heard.length * 0.05)]; // the softest 5%: what the mic still turns into a pitch
   // Only ever more sensitive than the -60 dB default: a fade that stopped early must not make the app deaf.
   eng.minRms = settings.singThr = Math.max(room * 1.5, Math.min(faint * 0.5, 0.001));
   persist();
-  act({ title: 'Soft singing', step: label, text: `Saved: I hear your singing down to ${db(eng.minRms)} dB (softest note ${db(faint)} dB, room ${db(room)} dB).` });
-  await g(buttons('Continue'));
+  act({ title, step: label, text: t('Saved: I hear your singing down to {db} dB (softest note {faint} dB, room {room} dB).', { db: db(eng.minRms), faint: db(faint), room: db(room) }) });
+  await g(buttons(t('Continue')));
 }
 
 // One guided calibration per device: pitch accuracy, mic mode, soft singing and the hiss.
 async function setupVoice(g) {
-  act({ title: 'Set up my voice', stage: true, text: 'About a minute, once per device. Quiet room, headphones off, phone or laptop at arm\'s length. First the speaker plays three test notes: stay quiet. Then sing "aaah" twice when asked.' });
-  await g(buttons('Start'));
+  const title = t('Set up my voice');
+  act({ title, stage: true, text: t('About a minute, once per device. Quiet room, headphones off, phone or laptop at arm\'s length. First the speaker plays three test notes: stay quiet. Then sing "aaah" twice when asked.') });
+  await g(buttons(t('Start')));
   const mic = await micTest(g);
-  act({ title: 'Set up my voice', step: '3/5', text: mic.text });
-  await g(buttons('Continue'));
+  act({ title, step: '3/5', text: mic.text });
+  await g(buttons(t('Continue')));
   await singCutoff(g, '4/5');
   await hissCalibrate(g, '5/5');
   settings.setupDone = iso();
   persist();
   const db = (x) => (x ? `${Math.round(20 * Math.log10(x))} dB` : 'default');
   const report = [...mic.report, `singing cutoff ${db(settings.singThr)}, hiss cutoff ${db(settings.hissThr)}`].join('\n');
-  act({ title: 'Set up my voice', progress: 1, text: mic.ok ? 'All set: this device is calibrated to your voice. Rerun it any time from Practice.' : mic.text });
+  act({ title, progress: 1, text: mic.ok ? t('All set: this device is calibrated to your voice. Rerun it any time from Practice.') : mic.text });
   $('#actPip').play('cheer');
   $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
-  while (await g(buttons('Done', 'Copy report'))) {
-    await navigator.clipboard?.writeText(report).then(() => toast('Report copied: paste it to me'), () => toast('Copy failed: select the text instead'));
+  while (await g(buttons(t('Done'), t('Copy report')))) {
+    await navigator.clipboard?.writeText(report).then(() => toast(t('Report copied: paste it to me')), () => toast(t('Copy failed: select the text instead')));
   }
   render();
 }
@@ -623,13 +634,15 @@ const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) =
 
 async function singAlong(g, sg) {
   const key = songKey(sg, settings.low, settings.high), id = `song:${sg.id}`;
-  act({ title: sg.title, text: `${sg.by}. Moved ${key === 0 ? 'nowhere: it already fits' : `${Math.abs(key)} half steps ${key > 0 ? 'up' : 'down'}`} to sit in your range. Four clicks count you in.` });
+  act({ title: sg.title, text: key === 0 ? t('{by}. Moved nowhere: it already fits to sit in your range. Four clicks count you in.', { by: t(sg.by) })
+    : key > 0 ? tn(key, '{by}. Moved {n} half step up to sit in your range. Four clicks count you in.', '{by}. Moved {n} half steps up to sit in your range. Four clicks count you in.', { by: t(sg.by) })
+    : tn(-key, '{by}. Moved {n} half step down to sit in your range. Four clicks count you in.', '{by}. Moved {n} half steps down to sit in your range. Four clicks count you in.', { by: t(sg.by) }) });
   const opts = h('div', { className: 'karaoke-opts' },
-    h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ' Guide melody (use headphones for an honest score)'),
-    h('label', {}, 'Speed ', h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'Normal'], ['1.25', 'Fast']].map(([v, t]) =>
-      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t)))));
+    h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
+    h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
+      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name))))));
   $('#actQuiz').append(opts);
-  await g(buttons('Start'));
+  await g(buttons(t('Start')));
   settings.kGuide = $('#kGuide').checked;
   settings.kSpeed = +$('#kSpeed').value;
   persist();
@@ -660,21 +673,21 @@ async function singAlong(g, sg) {
     const r = finish({ id, title: sg.title }, sum((n, k) => n.d * res[k].score) / sum((n) => n.d), mean(res.map((x) => x.cents).filter((c) => c !== null)));
     showResult({ ...r, lesson: { id: '🎤', title: sg.title } });
   } finally { stop(); }
-  if ((await g(buttons('Sing it again', 'Done'))) === 0) return singAlong(g, sg);
+  if ((await g(buttons(t('Sing it again'), t('Done')))) === 0) return singAlong(g, sg);
   closeAct();
 }
 
-const LEVEL_NAME = ['', 'Easy', 'Medium', 'Hard'];
+const LEVEL_NAME = ['', 'Easy', 'level|Medium', 'Hard'];
 function songCard(sg, note = '') {
   const st = stats.lessons[`song:${sg.id}`], lv = songLevel(sg);
   return h('button', { className: 'match song split pick', onclick: () => run((g) => singAlong(g, sg)) },
-    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, LEVEL_NAME[lv])), h('small', {}, note || sg.note || sg.by)),
-    h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? `best ${pct(st.best)}` : '')));
+    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, t(LEVEL_NAME[lv]))), h('small', {}, note || t(sg.note || sg.by))),
+    h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? t('best {pct}', { pct: pct(st.best) }) : '')));
 }
 function renderSongs() {
   const span = settings.high - settings.low;
   $('#songPicks').replaceChildren(...suggestSongs(settings.low, settings.high, stats.lessons).map(({ sg, fits }) =>
-    songCard(sg, fits ? `Fits your ${span}-half-step range` : `Needs ${sg.hi - sg.lo - span} more half steps: a stretch goal`)));
+    songCard(sg, fits ? tn(span, 'Fits your {n}-half-step range', 'Fits your {n}-half-step range') : tn(sg.hi - sg.lo - span, 'Needs {n} more half step: a stretch goal', 'Needs {n} more half steps: a stretch goal'))));
   $('#songXmas').replaceChildren(...KARAOKE.filter((sg) => XMAS.has(sg.id)).map((sg) => songCard(sg)));
   $('#songFolk').replaceChildren(...KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat).map((sg) => songCard(sg)));
   $('#songClassic').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'classic').map((sg) => songCard(sg)));
@@ -696,7 +709,7 @@ function rangeCheck() {
     const found = {};
     for (const [key, text] of [['lo', 'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.'],
       ['hi', 'Now your highest comfortable note: no straining, no shouting. Hold it for a second.']]) {
-      act({ title: 'Range check', step: key === 'lo' ? '1/2' : '2/2', stage: true, text });
+      act({ title: t('Range check'), step: key === 'lo' ? '1/2' : '2/2', stage: true, text: t(text) });
       let hold = null;
       const stop = watch((t) => {
         const c = eng.current;
@@ -708,16 +721,16 @@ function rangeCheck() {
           $('#actBig').textContent = midiName(found[key]);
         }
       });
-      await g(buttons('Got it'));
+      await g(buttons(t('Got it')));
       stop();
     }
     const ok = found.lo != null && found.hi != null && found.hi - found.lo >= 7;
     if (ok) setRange(found.lo, found.hi);
-    act({ title: 'Range check', progress: 1, text: ok ? `Your range: ${midiName(found.lo)} to ${midiName(found.hi)}. That sounds like a ${voiceOf(found.lo, found.hi).toLowerCase()}. Exercises now fit it.`
-      : "I couldn't hear both ends clearly (they need to be at least a fifth apart). Try again, or pick your voice type:" });
-    $('#actQuiz').append(...VOICES.map(([name, lo, hi]) => h('button', { onclick: () => { setRange(lo, hi); $('#actText').textContent = `Saved: ${name}, ${midiName(lo)} to ${midiName(hi)}.`; } }, `${name} ${midiName(lo)}–${midiName(hi)}`)));
+    act({ title: t('Range check'), progress: 1, text: ok ? t('Your range: {lo} to {hi}. That sounds like a {voice}. Exercises now fit it.', { lo: midiName(found.lo), hi: midiName(found.hi), voice: t(voiceOf(found.lo, found.hi)).toLowerCase() })
+      : t("I couldn't hear both ends clearly (they need to be at least a fifth apart). Try again, or pick your voice type:") });
+    $('#actQuiz').append(...VOICES.map(([name, lo, hi]) => h('button', { onclick: () => { setRange(lo, hi); $('#actText').textContent = t('Saved: {name}, {lo} to {hi}.', { name: t(name), lo: midiName(lo), hi: midiName(hi) }); } }, `${t(name)} ${midiName(lo)}–${midiName(hi)}`)));
     gain(10);
-    if (await g(buttons('See my voice type', 'Done')) === 0) { closeAct(); goTab('voice'); }
+    if (await g(buttons(t('See my voice type'), t('Done'))) === 0) { closeAct(); goTab('voice'); }
   });
 }
 
@@ -737,18 +750,17 @@ function freePractice(title, makeRounds) {
   run(async (g) => {
     eng.tol = tolFor(25);
     const rs = makeRounds(), scores = [];
-    if (!rs.length) { act({ title, text: 'Your range is too small for this one: pick a shorter pattern.' }); await g(buttons('OK')); return; }
+    if (!rs.length) { act({ title, text: t('Your range is too small for this one: pick a shorter pattern.') }); await g(buttons(t('OK'))); return; }
     for (const [i, r] of rs.entries()) {
-      act({ title, step: `${i + 1}/${rs.length}`, stage: true, progress: i / rs.length, text: `Listen, then sing: ${r.notes.map(midiName).join(' ')}` });
+      act({ title, step: `${i + 1}/${rs.length}`, stage: true, progress: i / rs.length, text: t('Listen, then sing: {notes}', { notes: r.notes.map(midiName).join(' ') }) });
       const res = await g(phrase(r.notes, r.beat, { listen: r.listen }));
       res.forEach((x, k) => { scores.push(x.score); recordNote(stats, r.notes[k], x.score, x.cents); });
     }
-    const avg = mean(scores), xp = Math.round(avg * 50);
-    xp = gain(xp);
-    act({ title, progress: 1, text: `${pct(avg)} in tune.` });
+    const avg = mean(scores), xp = gain(Math.round(avg * 50));
+    act({ title, progress: 1, text: t('{pct} in tune.', { pct: pct(avg) }) });
     $('#actBig').textContent = `+${xp} XP`;
     checkBadges();
-    await g(buttons('Done'));
+    await g(buttons(t('Done')));
   });
 }
 
@@ -760,11 +772,11 @@ const PATTERNS = [
   ['Minor five', [0, 2, 3, 5, 7, 5, 3, 2, 0]],
   ['Octave and down', [0, 12, 11, 9, 7, 5, 4, 2, 0]],
 ];
-PATTERNS.forEach(([name], i) => $('#pattern').add(new Option(name, i)));
-$('#weakGo').onclick = () => freePractice('Weak-note drill', () => Array.from({ length: 10 }, () => ({ notes: [pickNote()], beat: 1.8, listen: true })));
+PATTERNS.forEach(([name], i) => $('#pattern').add(new Option(t(name), i)));
+$('#weakGo').onclick = () => freePractice(t('Weak-note drill'), () => Array.from({ length: 10 }, () => ({ notes: [pickNote()], beat: 1.8, listen: true })));
 $('#warmGo').onclick = () => {
   const pat = PATTERNS[$('#pattern').value][1], top = Math.max(...pat), beat = +$('#tempo').value, listen = $('#listenFirst').checked;
-  freePractice('Warm-up', () => {
+  freePractice(t('Warm-up'), () => {
     const rs = [];
     for (let root = settings.low; root + top <= settings.high; root++) rs.push({ notes: pat.map((p) => root + p), beat, listen });
     return rs;
@@ -790,21 +802,21 @@ $('#kbUp').onclick = () => { kbStart = Math.min(84, kbStart + 12); renderKeys();
 
 // ---------- screens ----------
 const stepName = (s) => {
-  if (s.name) return s.name;
+  if (s.name) return t(s.name);
   const l = lessonById(s.id);
-  return `${l.kind === 'quiz' ? 'Ear' : 'Lesson'} ${l.id}: ${l.title}`;
+  return t(l.kind === 'quiz' ? 'Ear {id}: {title}' : 'Lesson {id}: {title}', { id: l.id, title: t(l.title) });
 };
 
 function renderHud() {
-  const lv = levelOf(stats.xp), t = tierOf(lv.level);
-  $('#hudTier').textContent = t.icon;
-  $('#hudLvl').textContent = `Lv ${lv.level}`;
+  const lv = levelOf(stats.xp), tier = tierOf(lv.level);
+  $('#hudTier').textContent = tier.icon;
+  $('#hudLvl').textContent = t('Lv {n}', { n: lv.level });
   $('#hudBar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
-  $('#hudBar').style.background = t.color;
-  $('#hudXp').textContent = `${stats.xp.toLocaleString()} XP`;
-  $('#hudDiff').textContent = DIFFICULTY[diff()].name;
+  $('#hudBar').style.background = tier.color;
+  $('#hudXp').textContent = `${num(stats.xp)} XP`;
+  $('#hudDiff').textContent = t(DIFFICULTY[diff()].name);
   document.querySelectorAll('#diffPick button').forEach((b) => b.classList.toggle('on', b.dataset.diff === diff()));
-  $('#diffAbout').textContent = DIFFICULTY[diff()].about;
+  $('#diffAbout').textContent = t(DIFFICULTY[diff()].about);
 }
 function setDiff(d) {
   settings.diff = d;
@@ -813,7 +825,7 @@ function setDiff(d) {
 }
 $('#hudDiff').onclick = () => { goTab('home'); $('#diffPick').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
 $('#diffPick').replaceChildren(...Object.entries(DIFFICULTY).map(([k, d]) => {
-  const b = h('button', { onclick: () => setDiff(k) }, d.name);
+  const b = h('button', { onclick: () => setDiff(k) }, t(d.name));
   b.dataset.diff = k;
   return b;
 }));
@@ -822,37 +834,38 @@ let greeted = false;
 function greet(today, st) {
   if (greeted) return;
   greeted = true;
-  const msg = today >= GOAL ? 'Goal done! Sing a carol just for fun?' : st ? `${st}-day streak! Let's keep it going.` : FESTIVE ? "Hi, I'm Pip! Let's sing some carols." : "Hi, I'm Pip! Ready to sing?";
+  const msg = today >= GOAL ? t('Goal done! Sing a carol just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
+    : t(FESTIVE ? "Hi, I'm Pip! Let's sing some carols." : "Hi, I'm Pip! Ready to sing?");
   setTimeout(() => { $('#homePip').say(msg, 4000); setTimeout(() => $('#homePip').setAttribute('mood', 'idle'), 4000); }, 700);
 }
 function renderHome() {
-  const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats), t = tierOf(lv.level);
-  $('#lvl').textContent = `Level ${lv.level} · ${t.icon} ${t.name}`;
+  const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats), tier = tierOf(lv.level);
+  $('#lvl').textContent = t('Level {level} · {icon} {tier}', { level: lv.level, icon: tier.icon, tier: t(tier.name) });
   if (!$('#start') || $('#start').hidden) greet(today, st);
-  $('#chip').textContent = `${stats.xp} XP`;
-  $('#title').textContent = lv.title;
+  $('#chip').textContent = `${num(stats.xp)} XP`;
+  $('#title').textContent = t(lv.title);
   $('#xpbar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
-  $('#xptext').textContent = `${lv.to - stats.xp} XP to level ${lv.level + 1}`;
-  $('#flame').textContent = `🔥 ${st} day${st === 1 ? '' : 's'}`;
+  $('#xptext').textContent = t('{n} XP to level {level}', { n: num(lv.to - stats.xp), level: lv.level + 1 });
+  $('#flame').textContent = tn(st, '🔥 {n} day', '🔥 {n} days');
   $('#goalnum').textContent = `${Math.min(today, GOAL)} / ${GOAL}`;
   $('#goalbar').style.width = `${Math.min(1, today / GOAL) * 100}%`;
   const qs = dailyQuests(iso()), d = day(stats);
   $('#quests').replaceChildren(...qs.map((q) => {
     const v = Math.min(q.of(d), q.goal), ok = v >= q.goal;
     return h('div', { className: `quest${ok ? ' ok' : ''}` }, h('span', {}, ok ? '✅' : '🎯'),
-      h('div', {}, h('b', {}, q.text), h('div', { className: 'bar' }, h('div', { style: `width:${(v / q.goal) * 100}%` }))),
+      h('div', {}, h('b', {}, t(q.text)), h('div', { className: 'bar' }, h('div', { style: `width:${(v / q.goal) * 100}%` }))),
       h('small', {}, q.show ? q.show(v) : `${v} / ${q.goal}`));
   }));
   const allDone = questsDone(qs, d);
-  $('#chest').replaceChildren(d.chest ? h('p', { className: 'hint' }, '🎉 Chest opened. New quests tomorrow!')
-    : allDone ? h('button', { className: 'go', onclick: () => { d.chest = true; const n = gain(CHEST_XP); toast(`🎁 +${n} XP from the chest!`); confetti(); fanfare(); persist(); render(); } }, '🎁 Open your chest')
-    : h('p', { className: 'hint' }, `🎁 Finish all three for a chest worth +${CHEST_XP} XP`));
-  $('#goaltext').textContent = today >= GOAL ? 'Daily goal reached. See you tomorrow!' : 'One session reaches the daily goal and keeps your streak alive.';
+  $('#chest').replaceChildren(d.chest ? h('p', { className: 'hint' }, t('🎉 Chest opened. New quests tomorrow!'))
+    : allDone ? h('button', { className: 'go', onclick: () => { d.chest = true; const n = gain(CHEST_XP); toast(t('🎁 +{n} XP from the chest!', { n })); confetti(); fanfare(); persist(); render(); } }, t('🎁 Open your chest'))
+    : h('p', { className: 'hint' }, t('🎁 Finish all three for a chest worth +{n} XP', { n: CHEST_XP })));
+  $('#goaltext').textContent = t(today >= GOAL ? 'Daily goal reached. See you tomorrow!' : 'One session reaches the daily goal and keeps your streak alive.');
   $('#rangeNudge').hidden = !settings.fresh;
   $('#setupNudge').hidden = !!settings.setupDone;
   $('#planList').replaceChildren(...dailyPlan(stats.lessons).map((s) => h('li', {}, stepName(s))));
   const next = nextLesson(stats.lessons, (l) => l.kind !== 'quiz');
-  $('#continueBtn').textContent = `Course: ${next.id} ${next.title} →`;
+  $('#continueBtn').textContent = t('Course: {id} {title} →', { id: next.id, title: t(next.title) });
   $('#continueBtn').onclick = () => openLesson(next);
 }
 
@@ -875,17 +888,17 @@ function renderCourse() {
     };
     const cp = cps[ui], cpDone = stats.lessons[`song:${cp.id}`]?.stars;
     return h('div', { className: 'unit' },
-      h('div', { className: 'unit-banner', style: `--uc:${color}` }, h('small', {}, `Unit ${ui + 1}`), h('b', {}, `${u.icon} ${u.title}`), h('span', {}, `★ ${got} / ${u.lessons.length * 3}`)),
+      h('div', { className: 'unit-banner', style: `--uc:${color}` }, h('small', {}, t('Unit {n}', { n: ui + 1 })), h('b', {}, `${u.icon} ${t(u.title)}`), h('span', {}, `★ ${got} / ${u.lessons.length * 3}`)),
       h('div', { className: 'path' }, ...u.lessons.map((l) => {
         const open = unlocked(l.id, stats.lessons), s = stats.lessons[l.id]?.stars ?? 0;
-        const n = node(`${l === next ? 'next' : ''}${s ? ' done' : ''}`, open ? (s ? '★' : KIND_ICON[l.kind] ?? '🎵') : '🔒', `${l.id} ${l.title}`, () => openLesson(l), !open);
-        n.append(h('em', {}, l.title));
+        const n = node(`${l === next ? 'next' : ''}${s ? ' done' : ''}`, open ? (s ? '★' : KIND_ICON[l.kind] ?? '🎵') : '🔒', lessonTitle(l), () => openLesson(l), !open);
+        n.append(h('em', {}, t(l.title)));
         if (s) n.append(h('i', {}, '★'.repeat(s)));
-        if (l === next) n.prepend(h('b', { className: 'start' }, 'START'), pip(60, 'idle'));
+        if (l === next) n.prepend(h('b', { className: 'start' }, t('START')), pip(60, 'idle'));
         return n;
       }), (() => {
-        const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : '🎄', `Sing along: ${cp.title}`, () => run((g) => singAlong(g, cp)));
-        n.append(h('em', {}, `Checkpoint: ${cp.title}`));
+        const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : '🎄', t('Sing along: {title}', { title: cp.title }), () => run((g) => singAlong(g, cp)));
+        n.append(h('em', {}, t('Checkpoint: {title}', { title: cp.title })));
         return n;
       })()));
   }));
@@ -895,7 +908,7 @@ function renderCourse() {
 function lineChart(title, pts, fmt, sub) {
   const box = h('div', { className: 'card chart' });
   box.append(h('div', { className: 'chart-head' }, h('span', {}, title), h('b', {}, pts.length ? fmt(pts.at(-1).v) : '–')), h('div', { className: 'hint' }, sub));
-  if (pts.length < 2) { box.append(h('p', { className: 'hint' }, pts.length ? 'One more session to draw a trend.' : 'No data yet.')); return box; }
+  if (pts.length < 2) { box.append(h('p', { className: 'hint' }, t(pts.length ? 'One more session to draw a trend.' : 'No data yet.'))); return box; }
   const W = 320, H = 120, L = 34, R = 10, T = 8, B = 18, vs = pts.map((p) => p.v);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
@@ -924,7 +937,7 @@ function lineChart(title, pts, fmt, sub) {
     tip.style.top = `${(y(pts[i].v) / H) * r.height + svg.offsetTop}px`;
   };
   svg.onpointerleave = () => { for (const el of [cross, hov]) el.setAttribute('visibility', 'hidden'); tip.hidden = true; };
-  box.append(h('details', {}, h('summary', {}, 'Numbers'), h('table', {}, ...pts.map((p) => h('tr', {}, h('td', {}, p.label), h('td', {}, fmt(p.v)))))));
+  box.append(h('details', {}, h('summary', {}, t('Numbers')), h('table', {}, ...pts.map((p) => h('tr', {}, h('td', {}, p.label), h('td', {}, fmt(p.v)))))));
   return box;
 }
 
@@ -944,7 +957,7 @@ function piano(lo, hi, vt) {
   });
   const axis = whites.map((m, i) => (m % 12 === 0 ? h('span', { style: `left:${(i + 0.5) * w}%` }, midiName(m)) : null)).filter(Boolean);
   return [h('div', { className: 'piano' }, ...keys), h('div', { className: 'piano-axis' }, ...axis),
-    h('div', { className: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent)' }), 'Your range'), h('span', {}, h('i', { style: 'background:#8f95a8' }), `Typical ${vt.name.toLowerCase()} range`))];
+    h('div', { className: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent)' }), t('Your range')), h('span', {}, h('i', { style: 'background:#8f95a8' }), t('Typical {low} range', { low: t(vt.name).toLowerCase() })))];
 }
 
 // One singer: their range in grey and yours in the accent colour, on a scale shared by the whole list.
@@ -961,24 +974,24 @@ function songList(lo, hi) {
     .sort((p, q) => Math.abs(p.fit.key) - Math.abs(q.fit.key) || Math.abs(p.fit.octave) - Math.abs(q.fit.octave));
   const stretch = SONGS.filter((sg) => !songFit(lo, hi, sg[2], sg[3])).map((sg) => ({ sg, need: sg[3] - sg[2] - (hi - lo) })).sort((p, q) => p.need - q.need).slice(0, 3);
   // "Original key" or "Up 2"; the details go on the small line under it.
-  const keyText = ({ key }) => (key === 0 ? 'Original key' : `${key > 0 ? 'Up' : 'Down'} ${Math.abs(key)}`);
-  const keyNote = ({ key, octave }, a, b) => [key ? `half step${Math.abs(key) > 1 ? 's' : ''}` : '', octave > 0 ? 'octave up' : octave < 0 ? 'octave down' : '', range(a, b)].filter(Boolean).join(' · ');
+  const keyText = ({ key }) => (key === 0 ? t('Original key') : t(key > 0 ? 'Up {n}' : 'Down {n}', { n: Math.abs(key) }));
+  const keyNote = ({ key, octave }, a, b) => [key ? tn(Math.abs(key), 'half step', 'half steps') : '', octave > 0 ? t('octave up') : octave < 0 ? t('octave down') : '', range(a, b)].filter(Boolean).join(' · ');
   return [
-    ...(fits.length ? fits.map(({ sg: [t, artist, a, b], fit }) => h('div', { className: 'match song split' },
-      h('div', {}, h('b', {}, t), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, keyText(fit), h('small', {}, keyNote(fit, a, b)))))
-      : [h('p', { className: 'hint' }, 'None of the songs I have data for fits yet. Widen your range with the Sirens and the course.')]),
-    ...(stretch.length ? [eyebrow('Stretch goals'), ...stretch.map(({ sg: [t, artist, a, b], need }) => h('div', { className: 'match song split' },
-      h('div', {}, h('b', {}, t), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, `+${need}`, h('small', {}, `half step${need > 1 ? 's' : ''} more · ${range(a, b)}`))))] : []),
+    ...(fits.length ? fits.map(({ sg: [title, artist, a, b], fit }) => h('div', { className: 'match song split' },
+      h('div', {}, h('b', {}, title), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, keyText(fit), h('small', {}, keyNote(fit, a, b)))))
+      : [h('p', { className: 'hint' }, t('None of the songs I have data for fits yet. Widen your range with the Sirens and the course.'))]),
+    ...(stretch.length ? [eyebrow(t('Stretch goals')), ...stretch.map(({ sg: [title, artist, a, b], need }) => h('div', { className: 'match song split' },
+      h('div', {}, h('b', {}, title), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, `+${need}`, h('small', {}, `${tn(need, 'half step more', 'half steps more')} · ${range(a, b)}`))))] : []),
   ];
 }
 
 // All seven voice types, the typical untrained ranges, and you, on one note axis.
 function typeChart(lo, hi, mine) {
-  const rows = [...[...VOICE_TYPES].reverse().map((v) => [v.name, v.lo, v.hi, v.name === mine ? 'mine' : '']),
-    ...TYPICAL.map(([n, a, b]) => [n, a, b, 'typical']), ...(mine ? [['You', lo, hi, 'you']] : [])];
+  const rows = [...[...VOICE_TYPES].reverse().map((v) => [t(v.name), v.lo, v.hi, v.name === mine ? 'mine' : '']),
+    ...TYPICAL.map(([n, a, b]) => [t(n), a, b, 'typical']), ...(mine ? [[t('You'), lo, hi, 'you']] : [])];
   const min = Math.min(40, lo) - 1, max = Math.max(84, hi) + 1, x = (m) => ((m - min) / (max - min)) * 100;
   const grid = [];
-  for (let c = Math.ceil(min / 12) * 12; c <= max; c += 12) grid.push(h('span', { style: `left:${x(c)}%` }, h('b', {}, c === 60 ? 'C4 · middle C' : midiName(c))));
+  for (let c = Math.ceil(min / 12) * 12; c <= max; c += 12) grid.push(h('span', { style: `left:${x(c)}%` }, h('b', {}, c === 60 ? t('C4 · middle C') : midiName(c))));
   return h('div', { className: 'types' }, h('div', { className: 'type-grid' }, ...grid),
     ...rows.map(([name, a, b, cls]) => h('div', { className: `type-row ${cls}` },
       h('label', { style: `left:min(${x(a)}%, 52%)` }, name, h('small', {}, range(a, b))),
@@ -988,40 +1001,40 @@ function typeChart(lo, hi, mine) {
 
 function renderVoice() {
   const lo = settings.low, hi = settings.high, vt = voiceType(lo, hi), span = hi - lo, known = !settings.fresh;
-  const singerSrc = h('p', { className: 'small' }, 'Singer ranges are full reported ranges, falsetto and whistle notes included, from ',
-    h('a', { href: 'https://vocalcheck.io/celebrity-vocal-ranges/', target: '_blank', rel: 'noopener' }, 'vocalcheck.io'), '. Their songs use far less.');
+  const singerSrc = h('p', { className: 'small' }, t('Singer ranges are full reported ranges, falsetto and whistle notes included, from '),
+    h('a', { href: 'https://vocalcheck.io/celebrity-vocal-ranges/', target: '_blank', rel: 'noopener' }, 'vocalcheck.io'), t('. Their songs use far less.'));
   const inside = containingSingers(lo, hi);
   $('#voice').replaceChildren(
-    eyebrow('Your voice type'),
+    eyebrow(t('Your voice type')),
     ...(known ? [
-      h('div', { className: 'hero' }, `You are a ${vt.name}`),
-      h('p', { className: 'lede' }, vt.about),
+      h('div', { className: 'hero' }, t('You are a {name}', { name: t(vt.name), low: t(vt.name).toLowerCase() })),
+      h('p', { className: 'lede' }, t(vt.about)),
       h('div', { className: 'card lohi' },
-        h('div', {}, h('small', {}, 'Lowest'), h('b', {}, midiName(lo))),
-        h('div', { className: 'mid' }, `${(span / 12).toFixed(1)} octaves`),
-        h('div', {}, h('small', {}, 'Highest'), h('b', {}, midiName(hi)))),
-      eyebrow('Your range on the piano'),
+        h('div', {}, h('small', {}, t('Lowest')), h('b', {}, midiName(lo))),
+        h('div', { className: 'mid' }, t('{n} octaves', { n: num(span / 12, 1) })),
+        h('div', {}, h('small', {}, t('Highest')), h('b', {}, midiName(hi)))),
+      eyebrow(t('Your range on the piano')),
       h('div', { className: 'card' }, ...piano(lo, hi, vt)),
       h('div', { className: 'card' },
-        eyebrow('Closest to your range'), h('p', { className: 'hint' }, 'Singers whose range is most like yours.'), ...matches(closestSingers(lo, hi), lo, hi),
-        ...(inside.length ? [eyebrow('Your range fits inside'), h('p', { className: 'hint' }, 'Every note you can sing is within their range.'), ...matches(inside, lo, hi)] : []),
+        eyebrow(t('Closest to your range')), h('p', { className: 'hint' }, t('Singers whose range is most like yours.')), ...matches(closestSingers(lo, hi), lo, hi),
+        ...(inside.length ? [eyebrow(t('Your range fits inside')), h('p', { className: 'hint' }, t('Every note you can sing is within their range.')), ...matches(inside, lo, hi)] : []),
         singerSrc),
       h('div', { className: 'card' },
-        eyebrow('Songs that fit your range'), h('p', { className: 'hint' }, 'Each fits between your lowest and highest note, in the key shown.'), ...songList(lo, hi),
-        h('p', { className: 'small' }, 'Song ranges are the lowest and highest sung notes of the recording, from sheet music via ',
+        eyebrow(t('Songs that fit your range')), h('p', { className: 'hint' }, t('Each fits between your lowest and highest note, in the key shown.')), ...songList(lo, hi),
+        h('p', { className: 'small' }, t('Song ranges are the lowest and highest sung notes of the recording, from sheet music via '),
           h('a', { href: 'https://findkaraoke.net/karaoke-song-list', target: '_blank', rel: 'noopener' }, 'findkaraoke.net'), '.')),
-      h('button', { className: 'big ghost', onclick: rangeCheck }, 'Redo the range check'),
+      h('button', { className: 'big ghost', onclick: rangeCheck }, t('Redo the range check')),
     ] : [
-      h('div', { className: 'hero' }, 'Find your voice'),
-      h('p', { className: 'lede' }, 'Sing your lowest and highest comfortable notes. In a minute you will know your voice type, which singers share your range, and which songs fit you.'),
-      h('button', { className: 'go big', onclick: rangeCheck }, 'Check my range'),
+      h('div', { className: 'hero' }, t('Find your voice')),
+      h('p', { className: 'lede' }, t('Sing your lowest and highest comfortable notes. In a minute you will know your voice type, which singers share your range, and which songs fit you.')),
+      h('button', { className: 'go big', onclick: rangeCheck }, t('Check my range')),
     ]),
-    eyebrow('The seven voice types'),
+    eyebrow(t('The seven voice types')),
     h('div', { className: 'card' }, typeChart(lo, hi, known ? vt.name : null),
-      h('p', { className: 'small' }, 'Standard comfortable ranges. Trained singers often reach a few half steps beyond them.')),
+      h('p', { className: 'small' }, t('Standard comfortable ranges. Trained singers often reach a few half steps beyond them.'))),
     h('div', { className: 'card' }, ...VOICE_TYPES.map((v) => h('div', { className: `vt${known && v.name === vt.name ? ' mine' : ''}` },
-      h('div', { className: 'split' }, h('b', {}, v.name + (known && v.name === vt.name ? ' · you' : '')), h('span', {}, `${range(v.lo, v.hi)} · ${v.who}`)),
-      h('p', { className: 'hint' }, v.about), h('p', { className: 'small' }, `Famous: ${v.famous}`)))),
+      h('div', { className: 'split' }, h('b', {}, t(v.name) + (known && v.name === vt.name ? t(' · you') : '')), h('span', {}, `${range(v.lo, v.hi)} · ${t(v.who)}`)),
+      h('p', { className: 'hint' }, t(v.about)), h('p', { className: 'small' }, t('Famous: {famous}', { famous: t(v.famous) }))))),
   );
 }
 
@@ -1031,19 +1044,20 @@ function renderProgress() {
   const breathBest = Math.max(0, ...stats.breath.map((b) => b[1]));
   const tile = (v, label) => h('div', { className: 'tile' }, h('b', {}, v), h('span', {}, label));
   const tierNow = tierOf(lv.level);
-  $('#tiers').replaceChildren(...TIERS.map((t) => h('div', { className: `tier${t === tierNow ? ' on' : ''}${lv.level < t.from ? ' locked' : ''}`, style: `--tc:${t.color}` },
-    h('span', {}, t.icon), h('b', {}, t.name), h('small', {}, `Lv ${t.from}+ · ${levelXP(t.from).toLocaleString()} XP`))));
+  $('#tiers').replaceChildren(...TIERS.map((tier) => h('div', { className: `tier${tier === tierNow ? ' on' : ''}${lv.level < tier.from ? ' locked' : ''}`, style: `--tc:${tier.color}` },
+    h('span', {}, tier.icon), h('b', {}, t(tier.name)), h('small', {}, t('Lv {n}+ · {xp} XP', { n: tier.from, xp: num(levelXP(tier.from)) })))));
+  const st = streak(stats);
   $('#tiles').replaceChildren(
-    tile(`Lv ${lv.level}`, lv.title), tile(stats.xp, 'XP in total'), tile(`🔥 ${streak(stats)}`, `day streak · best ${bestStreak(stats)}`),
-    tile(`★ ${totalStars}`, `of ${LESSONS.length * 3} stars`), tile(minutes, 'minutes sung'), tile(breathBest ? `${breathBest} s` : '–', 'longest hiss'),
+    tile(t('Lv {n}', { n: lv.level }), t(lv.title)), tile(num(stats.xp), t('XP in total')), tile(`🔥 ${st}`, tn(st, 'day streak · best {best}', 'day streak · best {best}', { best: bestStreak(stats) })),
+    tile(`★ ${totalStars}`, t('of {n} stars', { n: LESSONS.length * 3 })), tile(num(minutes), tn(minutes, 'minute sung', 'minutes sung')), tile(breathBest ? `${num(breathBest, 1)} s` : '–', t('longest hiss')),
   );
-  const short = (k) => new Date(`${k}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const short = (k) => date(k, { day: 'numeric', month: 'short' });
   const days = Object.entries(stats.days).sort(([a], [b]) => a.localeCompare(b));
   $('#charts').replaceChildren(
-    lineChart('In tune', days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, "Share of each day's notes sung in tune. Higher is better."),
-    lineChart('Pitch error', days.filter(([, d]) => d.cn).map(([k, d]) => ({ label: short(k), v: d.cents / d.cn })), (v) => `${Math.round(v)}¢`, 'Average distance from the target note. Lower is better.'),
-    lineChart('Breath', stats.breath.map(([k, v]) => ({ label: short(k), v })), (v) => `${v.toFixed(1)} s`, 'Length of the "sss" hiss in each session.'),
-    lineChart('Siren range', stats.ranges.map(([k, lo, hi]) => ({ label: short(k), v: hi - lo })), (v) => `${Math.round(v)} st`, 'Half steps covered by your sirens.'),
+    lineChart(t('In tune'), days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, t("Share of each day's notes sung in tune. Higher is better.")),
+    lineChart(t('Pitch error'), days.filter(([, d]) => d.cn).map(([k, d]) => ({ label: short(k), v: d.cents / d.cn })), (v) => `${Math.round(v)}¢`, t('Average distance from the target note. Lower is better.')),
+    lineChart(t('Breath'), stats.breath.map(([k, v]) => ({ label: short(k), v })), (v) => `${num(v, 1)} s`, t('Length of the "sss" hiss in each session.')),
+    lineChart(t('Siren range'), stats.ranges.map(([k, lo, hi]) => ({ label: short(k), v: hi - lo })), (v) => t('{n} st', { n: Math.round(v) }), t('Half steps covered by your sirens.')),
   );
   $('#notemap').replaceChildren(...Array.from({ length: settings.high - settings.low + 1 }, (_, i) => {
     const m = settings.low + i, r = stats.notes[m], cell = h('div', {}, midiName(m), h('br'), r ? pct(r[0] / r[1]) : '–');
@@ -1051,8 +1065,9 @@ function renderProgress() {
     return cell;
   }));
   $('#badges').replaceChildren(...BADGES.map((b) => h('div', { className: `badge${stats.badges[b.id] ? '' : ' locked'}` },
-    h('i', {}, b.icon), h('b', {}, b.name), stats.badges[b.id] ? `Earned ${stats.badges[b.id]}` : b.desc)));
-  $('#rangeNow').textContent = `Now: ${midiName(settings.low)} to ${midiName(settings.high)} (${voiceOf(settings.low, settings.high)}).`;
+    h('i', {}, b.icon), h('b', {}, t(b.name)), stats.badges[b.id] ? t('Earned {date}', { date: date(stats.badges[b.id]) }) : t(b.desc))));
+  $('#rangeNow').textContent = t('Now: {lo} to {hi} ({voice}).', { lo: midiName(settings.low), hi: midiName(settings.high), voice: t(voiceOf(settings.low, settings.high)) });
+  document.querySelectorAll('#langPick button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
 }
 
 function render() { renderHud(); renderHome(); renderVoice(); renderCourse(); renderProgress(); renderSongs(); }
@@ -1065,6 +1080,7 @@ function goTab(name) {
 }
 document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
 $('#todayBtn').onclick = todaySession;
+document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
 $('#startBtn').onclick = async () => {
   await startAudio();
   $('#start').hidden = true;

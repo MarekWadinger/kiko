@@ -34,6 +34,7 @@
   .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
   .seg button { border: 0; background: none; padding: 10px 4px; border-radius: 10px; font-weight: 650; color: var(--dim); margin: 0; }
   .seg button.on { background: var(--grad); color: #fff; }
+  .seg.two { grid-template-columns: 1fr 1fr; }
   .tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
   .tier { text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; }
   .tier span { font-size: 26px; display: block; }
@@ -271,6 +272,7 @@
   .overlay { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 0%, #2a2470 0%, var(--bg) 60%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center; z-index: 30; }
   .overlay .hero { font-size: 56px; }
   .overlay button { font-size: 20px; padding: 18px 44px; border-radius: 18px; }
+  .overlay .lang-links button { font-size: 13px; padding: 4px 6px; background: none; border: 0; color: var(--dim); text-decoration: underline; }
   [hidden] { display: none !important; }
   .meter { position: relative; height: 14px; border-radius: 7px; background: #1c2130; overflow: hidden; margin: 14px 0; }
   .meter i { position: absolute; inset: 0 auto 0 0; background: #3a4256; transition: width .05s; }
@@ -336,7 +338,7 @@
     <div id="songFolk" class="songs"></div>
     <div class="eyebrow">Classics, and the old tunes behind Elvis hits</div>
     <div id="songClassic" class="songs"></div>
-    <div class="eyebrow">Slovenské ľudové a detské piesne</div>
+    <div class="eyebrow">Slovak folk and children's songs</div>
     <div id="songSk" class="songs"></div>
   </section>
 
@@ -411,6 +413,8 @@
     <div class="notemap" id="notemap"></div>
     <div class="eyebrow">Badges</div>
     <div class="badges" id="badges"></div>
+    <div class="eyebrow">Jazyk · Language</div>
+    <div id="langPick" class="seg two"><button data-lang="sk" lang="sk">Slovenčina</button><button data-lang="en" lang="en">English</button></div>
   </section>
 </div>
 
@@ -444,6 +448,7 @@
   <p class="lede">Find your voice type, train your pitch,<br>and watch yourself get better every day.</p>
   <button id="startBtn" class="go">Let's sing</button>
   <p class="small">Uses your microphone; nothing leaves this device.<br>Headphones help. On iPhone, turn off silent mode to hear the notes.</p>
+  <p class="small lang-links"><button data-lang="sk" lang="sk">Slovenčina</button> · <button data-lang="en" lang="en">English</button></p>
 </div>
 
 <script type="module" src="app.js"></script>

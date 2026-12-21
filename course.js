@@ -1,5 +1,6 @@
 import { SK_SONGS } from './songs-sk.js';
 import { CLASSIC_SONGS } from './songs-classic.js';
+import { t, tn } from './i18n.js';
 // The course: units, lessons and the exercises they generate. Pure (no DOM, no audio) so test.mjs can check it.
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -166,14 +167,14 @@ export function quizQuestion(lesson, rnd = Math.random) {
   const pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   if (lesson.quiz === 'hl') {
     const d = pick(1, 5) * (rnd() < 0.5 ? -1 : 1), a = pick(52, 62);
-    return { notes: [a, a + d], together: false, options: ['Lower', 'Higher'], answer: d > 0 ? 1 : 0,
-      explain: `It went ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} half step${Math.abs(d) > 1 ? 's' : ''}.` };
+    return { notes: [a, a + d], together: false, options: [t('Lower'), t('Higher')], answer: d > 0 ? 1 : 0,
+      explain: d > 0 ? tn(d, 'It went up {n} half step.', 'It went up {n} half steps.') : tn(-d, 'It went down {n} half step.', 'It went down {n} half steps.') };
   }
   const iv = lesson.set[pick(0, lesson.set.length - 1)], a = pick(48, 59);
   const down = lesson.dir === 'down' || (lesson.dir === 'mixed' && rnd() < 0.5);
   const [, name, song] = INTERVALS[iv - 1];
-  return { notes: down ? [a + iv, a] : [a, a + iv], together: false, options: lesson.set.map((s) => INTERVALS[s - 1][1]),
-    answer: lesson.set.indexOf(iv), explain: `${down ? 'Falling ' : ''}${name}: think "${song}"${down ? ', sung upward' : ''}.` };
+  return { notes: down ? [a + iv, a] : [a, a + iv], together: false, options: lesson.set.map((s) => t(INTERVALS[s - 1][1])),
+    answer: lesson.set.indexOf(iv), explain: t(down ? 'Falling {name}: think "{song}", sung upward.' : '{name}: think "{song}".', { name: t(name), song }) };
 }
 
 // Full reported ranges, falsetto and whistle notes included: https://vocalcheck.io/celebrity-vocal-ranges/
