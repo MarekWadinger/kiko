@@ -1067,6 +1067,33 @@ function renderProgress() {
   $('#badges').replaceChildren(...BADGES.map((b) => h('div', { className: `badge${stats.badges[b.id] ? '' : ' locked'}` },
     h('i', {}, b.icon), h('b', {}, t(b.name)), stats.badges[b.id] ? t('Earned {date}', { date: date(stats.badges[b.id]) }) : t(b.desc))));
   $('#rangeNow').textContent = t('Now: {lo} to {hi} ({voice}).', { lo: midiName(settings.low), hi: midiName(settings.high), voice: t(voiceOf(settings.low, settings.high)) });
+// Microphone calibration belongs to the device, so a restore keeps this device's values.
+const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone'];
+$('#backupSave').onclick = async () => {
+  persist();
+  const data = JSON.stringify({ app: 'sing', v: 1, saved: new Date().toISOString(), stats, settings });
+  const name = `sing-backup-${iso(new Date())}.json`;
+  const file = new File([data], name, { type: 'application/json' });
+  // Phones get the share sheet (AirDrop, Save to Files); a Mac's share sheet can't save a file, so it downloads.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = h('a', { href: URL.createObjectURL(file), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#backupFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let b;
+  try { b = JSON.parse(await f.text()); } catch { b = null; }
+  if (b?.app !== 'sing' || typeof b.stats !== 'object' || typeof b.settings !== 'object') { $('#backupMsg').textContent = t('That file is not a Sing backup.'); return; }
+  const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in settings).map((k) => [k, settings[k]]));
+  for (const k of Object.keys(stats)) delete stats[k];
+  for (const k of Object.keys(settings)) delete settings[k];
+  DEVICE_KEYS.forEach((k) => delete b.settings[k]);
+  Object.assign(stats, fresh(b.stats)); Object.assign(settings, b.settings, device);
+  persist(); location.reload();
+};
   document.querySelectorAll('#langPick button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
 }
 

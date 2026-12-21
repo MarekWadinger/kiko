@@ -144,6 +144,11 @@ const SK = {
   'How often each note was in tune. Brighter is better; dim notes need work.':
     'Ako často bol každý tón čistý. Svetlejšie je lepšie, tmavé tóny potrebujú prácu.',
   'Badges': 'Odznaky',
+  'Backup': 'Záloha',
+  'Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.': 'Váš pokrok je uložený len v tomto prehliadači. Uložte si zálohu do súboru a otvorte ju na druhom zariadení, aby ste si pokrok preniesli.',
+  'Save backup': 'Uložiť zálohu',
+  'Restore backup': 'Obnoviť zo zálohy',
+  'That file is not a Sing backup.': 'Tento súbor nie je záloha aplikácie Sing.',
   'Today': 'Dnes',
   'Path': 'Kurz',
   'Voice': 'Hlas',

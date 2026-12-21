@@ -63,8 +63,8 @@
   .split { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
   /* controls */
-  button, select { font: inherit; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 16px; }
-  button { cursor: pointer; transition: transform .08s, filter .15s; }
+  button, select, .btnlike { font: inherit; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 16px; }
+  button, .btnlike { cursor: pointer; transition: transform .08s, filter .15s; }
   button:active { transform: scale(.97); }
   button.go { background: var(--grad); border: 0; font-weight: 650; color: #fff; box-shadow: 0 6px 24px #6a5cf540; }
   button.big { width: 100%; font-size: 18px; padding: 17px; margin: 6px 0; }
@@ -413,6 +413,10 @@
     <div class="notemap" id="notemap"></div>
     <div class="eyebrow">Badges</div>
     <div class="badges" id="badges"></div>
+    <div class="eyebrow">Backup</div>
+    <p class="hint">Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.</p>
+    <div class="row"><button id="backupSave">Save backup</button><label class="btnlike" for="backupFile">Restore backup</label><input type="file" id="backupFile" accept=".json,application/json" hidden></div>
+    <p class="hint" id="backupMsg"></p>
     <div class="eyebrow">Jazyk · Language</div>
     <div id="langPick" class="seg two"><button data-lang="sk" lang="sk">Slovenčina</button><button data-lang="en" lang="en">English</button></div>
   </section>
