@@ -9,7 +9,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, minRms: 0.001, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set();
@@ -187,7 +187,7 @@ function loop() {
     let ss = 0;
     for (let i = 0; i < buf.length; i++) ss += buf[i] * buf[i];
     eng.rms = Math.sqrt(ss / buf.length);
-    const p = detectPitch(buf, eng.ctx.sampleRate, { minClarity: 0 });
+    const p = detectPitch(buf, eng.ctx.sampleRate, { minClarity: 0, minRms: eng.minRms });
     eng.clarity = p?.clarity ?? 0; // how note-like the sound is, kept for the mic check
     // offset: per-device correction in cents, measured by the speaker test in the mic check
     if (p && p.clarity >= 0.7) m = freqToMidi(p.freq) + eng.offset / 100;

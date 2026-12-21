@@ -508,14 +508,14 @@ const record = (sec) => new Promise((r) => {
 // Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
 // steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
 async function speakerTest() {
-  act({ title: 'Mic check', step: '1/3', stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
+  act({ title: 'Set up my voice', step: '1/5', stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
   await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
   await micReady();
   const saved = eng.offset, misses = [];
   let peak = -Infinity;
   eng.offset = 0;
   for (const [i, m] of [57, 45, 69].entries()) {
-    act({ title: 'Mic check', step: '1/3', stage: true, text: `Speaker test ${i + 1}/3: stay quiet while the phone plays ${midiName(m)}…` });
+    act({ title: 'Set up my voice', step: '1/5', stage: true, text: `Speaker test ${i + 1}/3: stay quiet while the phone plays ${midiName(m)}…` });
     tone(m, now() + 0.05, 1.8, 0.7);
     await wait(500);
     const r = await record(1.1);
@@ -535,40 +535,85 @@ async function speakerTest() {
   return { text: "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.", report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
 }
 
-function micCheck() {
-  run(async (g) => {
-    act({ title: 'Mic check', stage: true, text: 'First the phone plays three test notes through its speaker (take headphones off, volume up). Then two 3-second takes: when it says "Sing now", sing a steady "aaah" at normal volume, phone at arm\'s length.' });
-    await g(buttons('Start'));
-    const cal = await g(speakerTest());
-    const res = {};
-    for (const [i, mode] of ['raw', 'voice'].entries()) {
-      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
-      await g(setMicMode(mode));
-      await g(micReady());
-      act({ title: 'Mic check', step: `${i + 2}/3`, stage: true, text: 'Sing now: "aaah"…' });
-      res[mode] = await g(record(3));
-    }
-    const best = res.voice.heard > res.raw.heard + 0.1 ? 'voice' : 'raw';
-    settings.micMode = best;
-    persist();
-    await g(setMicMode(best));
-    const b = res[best], pctHeard = pct(b.heard);
-    const verdict = b.heard >= 0.4 ? `Fixed: I heard your note (${b.note}) ${pctHeard} of the time with the ${best === 'raw' ? 'raw' : 'call-style'} microphone, and I'll keep using it.`
-      : b.peakDb < -60 ? `The microphone delivers almost no sound (loudest ${b.peakDb} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.`
-      : `I hear sound (loudest ${b.peakDb} dB) but no clear note. Please copy the report and send it to me.`;
-    const report = [`sing mic report ${new Date().toISOString()}`, navigator.userAgent,
-      `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
-      `track ${JSON.stringify(micSettings())}`,
-      ...['raw', 'voice'].map((m) => `${m}: loudest ${res[m].peakDb} dB, note heard ${pct(res[m].heard)}, clarity ${res[m].clarity}, note ${res[m].note}`),
-      `speaker test: ${cal.report}`, `kept: ${best}, pitch correction ${eng.offset}¢`].join('\n');
-    act({ title: 'Mic check', progress: 1, text: `${cal.text} ${verdict}` });
-    $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
-    while (await g(buttons('Done', 'Copy report'))) {
-      await navigator.clipboard?.writeText(report).then(() => toast('Report copied: paste it to me'), () => toast('Copy failed: select the text instead'));
-    }
-  });
+// Which mic mode hears this singer, and whether the speaker test finds a pitch error to correct.
+async function micTest(g) {
+  const cal = await g(speakerTest());
+  const res = {};
+  for (const [i, mode] of ['raw', 'voice'].entries()) {
+    act({ title: 'Set up my voice', step: `${i + 2}/5`, stage: true, text: 'Getting the microphone ready (it needs a few seconds to warm up)…' });
+    await g(setMicMode(mode));
+    await g(micReady());
+    act({ title: 'Set up my voice', step: `${i + 2}/5`, stage: true, text: 'Sing now: a steady "aaah" at normal volume…' });
+    res[mode] = await g(record(3));
+  }
+  const best = res.voice.heard > res.raw.heard + 0.1 ? 'voice' : 'raw';
+  settings.micMode = best;
+  persist();
+  await g(setMicMode(best));
+  await g(micReady());
+  const b = res[best], ok = b.heard >= 0.4;
+  const verdict = ok ? `I heard your note (${b.note}) ${pct(b.heard)} of the time with the ${best === 'raw' ? 'raw' : 'call-style'} microphone, and I'll keep using it.`
+    : b.peakDb < -60 ? `The microphone delivers almost no sound (loudest ${b.peakDb} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.`
+    : `I hear sound (loudest ${b.peakDb} dB) but no clear note. Please copy the report at the end and send it to me.`;
+  const report = [`sing mic report ${new Date().toISOString()}`, navigator.userAgent,
+    `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
+    `track ${JSON.stringify(micSettings())}`,
+    ...['raw', 'voice'].map((m) => `${m}: loudest ${res[m].peakDb} dB, note heard ${pct(res[m].heard)}, clarity ${res[m].clarity}, note ${res[m].note}`),
+    `speaker test: ${cal.report}`, `kept: ${best}, pitch correction ${eng.offset}¢`];
+  return { ok, text: `${cal.text} ${verdict}`, report };
 }
-$('#micGo').onclick = micCheck;
+
+// The quietest singing this device still hears: sing, fade to silence, tap. Notes softer than
+// the cutoff are ignored, so room noise with a faint pitch can't score.
+async function singCutoff(g, label) {
+  act({ title: 'Soft singing', step: label, stage: true, text: 'Stay quiet for a moment…' });
+  await g(micReady());
+  const room = await g(level(1.2));
+  const saved = eng.minRms;
+  eng.minRms = Math.max(room * 1.2, 1e-5); // listen below the old cutoff, to find where the pitch is really lost
+  act({ title: 'Soft singing', step: label, stage: true, text: 'Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.' });
+  const heard = [];
+  const stop = watch(() => { if (eng.current !== null) heard.push(eng.rms); });
+  await g(buttons('I stopped'));
+  stop();
+  eng.minRms = saved;
+  const db = (x) => Math.round(20 * Math.log10(x));
+  if (heard.length < 20) {
+    act({ title: 'Soft singing', step: label, text: "I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone." });
+    return g(buttons('Continue'));
+  }
+  heard.sort((x, y) => x - y);
+  const faint = heard[Math.floor(heard.length * 0.05)]; // the softest 5%: what the mic still turns into a pitch
+  // Only ever more sensitive than the -60 dB default: a fade that stopped early must not make the app deaf.
+  eng.minRms = settings.singThr = Math.max(room * 1.5, Math.min(faint * 0.5, 0.001));
+  persist();
+  act({ title: 'Soft singing', step: label, text: `Saved: I hear your singing down to ${db(eng.minRms)} dB (softest note ${db(faint)} dB, room ${db(room)} dB).` });
+  await g(buttons('Continue'));
+}
+
+// One guided calibration per device: pitch accuracy, mic mode, soft singing and the hiss.
+async function setupVoice(g) {
+  act({ title: 'Set up my voice', stage: true, text: 'About a minute, once per device. Quiet room, headphones off, phone or laptop at arm\'s length. First the speaker plays three test notes: stay quiet. Then sing "aaah" twice when asked.' });
+  await g(buttons('Start'));
+  const mic = await micTest(g);
+  act({ title: 'Set up my voice', step: '3/5', text: mic.text });
+  await g(buttons('Continue'));
+  await singCutoff(g, '4/5');
+  await hissCalibrate(g, '5/5');
+  settings.setupDone = iso();
+  persist();
+  const db = (x) => (x ? `${Math.round(20 * Math.log10(x))} dB` : 'default');
+  const report = [...mic.report, `singing cutoff ${db(settings.singThr)}, hiss cutoff ${db(settings.hissThr)}`].join('\n');
+  act({ title: 'Set up my voice', progress: 1, text: mic.ok ? 'All set: this device is calibrated to your voice. Rerun it any time from Practice.' : mic.text });
+  $('#actPip').play('cheer');
+  $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
+  while (await g(buttons('Done', 'Copy report'))) {
+    await navigator.clipboard?.writeText(report).then(() => toast('Report copied: paste it to me'), () => toast('Copy failed: select the text instead'));
+  }
+  render();
+}
+$('#micGo').onclick = () => run(setupVoice);
+$('#setupNudgeBtn').onclick = () => run(setupVoice);
 
 // ---------- sing along ----------
 const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) => {
@@ -804,6 +849,7 @@ function renderHome() {
     : h('p', { className: 'hint' }, `🎁 Finish all three for a chest worth +${CHEST_XP} XP`));
   $('#goaltext').textContent = today >= GOAL ? 'Daily goal reached. See you tomorrow!' : 'One session reaches the daily goal and keeps your streak alive.';
   $('#rangeNudge').hidden = !settings.fresh;
+  $('#setupNudge').hidden = !!settings.setupDone;
   $('#planList').replaceChildren(...dailyPlan(stats.lessons).map((s) => h('li', {}, stepName(s))));
   const next = nextLesson(stats.lessons, (l) => l.kind !== 'quiz');
   $('#continueBtn').textContent = `Course: ${next.id} ${next.title} →`;
@@ -1029,6 +1075,7 @@ $('#startBtn').onclick = async () => {
 // Safari can hand over a near-silent stream without call processing (-72 dB on a Mac), so start with it on.
 eng.micMode = settings.micMode ?? 'voice';
 eng.offset = settings.centsOffset ?? 0;
+eng.minRms = settings.singThr ?? 0.001;
 eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
 eng.tol = tolFor(25);
 renderKeys();
