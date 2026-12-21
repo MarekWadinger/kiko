@@ -25,7 +25,23 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
          -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 720px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 18px calc(96px + env(safe-area-inset-bottom)); }
+  #hud { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) max(18px, calc(50vw - 342px)) 8px;
+    background: color-mix(in oklab, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); font-size: 14px; }
+  #hud .bar { flex: 1; height: 6px; margin: 0; }
+  #hud .bar div { height: 100%; border-radius: 3px; }
+  #hudXp { color: var(--dim); font-variant-numeric: tabular-nums; }
+  #hudDiff { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); border: 1px solid var(--line-2); }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .seg button { border: 0; background: none; padding: 10px 4px; border-radius: 10px; font-weight: 650; color: var(--dim); margin: 0; }
+  .seg button.on { background: var(--grad); color: #fff; }
+  .tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
+  .tier { text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; }
+  .tier span { font-size: 26px; display: block; }
+  .tier b { display: block; font-size: 13px; color: var(--tc); }
+  .tier small { color: var(--faint); font-size: 10px; }
+  .tier.on { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc), 0 6px 24px -8px var(--tc); }
+  .tier.locked span { filter: grayscale(1) opacity(.45); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 14px 18px calc(96px + env(safe-area-inset-bottom)); }
 
   /* type */
   .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 28px 0 10px; }
@@ -82,6 +98,35 @@
   nav.tabs button.on span { filter: none; }
 
   /* course */
+  .unit-banner { --uc: var(--accent); margin: 28px 0 8px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, color-mix(in oklab, var(--uc) 85%, #fff 15%), var(--uc)); color: #fff; display: grid; grid-template-columns: 1fr auto; box-shadow: 0 4px 0 color-mix(in oklab, var(--uc) 60%, #000); }
+  .unit-banner small { grid-column: 1 / -1; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; opacity: .85; }
+  .unit-banner b { font-size: 19px; }
+  .unit-banner span { font-weight: 700; align-self: end; }
+  .path { display: flex; flex-direction: column; align-items: center; gap: 36px; padding: 22px 0 8px; }
+  .node { --uc: var(--accent); position: relative; transform: translateX(var(--x)); width: 74px; height: 70px; border-radius: 50%; padding: 0; border: 0; background: var(--uc); box-shadow: 0 7px 0 color-mix(in oklab, var(--uc) 55%, #000); display: grid; place-items: center; transition: transform .1s; margin: 0; }
+  .node:active:not(:disabled) { transform: translateX(var(--x)) translateY(5px); box-shadow: 0 2px 0 color-mix(in oklab, var(--uc) 55%, #000); }
+  .node > span { font-size: 30px; color: #fff; filter: drop-shadow(0 1px 0 #0004); }
+  .node:disabled { background: var(--surface-2); box-shadow: 0 7px 0 #0c0f15; opacity: 1; }
+  .node:disabled > span { filter: grayscale(1) opacity(.5); font-size: 24px; }
+  .node.done { background: linear-gradient(160deg, #ffe08a, var(--gold)); box-shadow: 0 7px 0 #b88a1c; }
+  .node.done > span { color: #7a5200; }
+  .node.checkpoint { width: 86px; height: 80px; border-radius: 26px; background: linear-gradient(160deg, #3ddc84, #1f9e5a); box-shadow: 0 7px 0 #146b3d; }
+  .node.next::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 4px solid color-mix(in oklab, var(--uc) 70%, #fff); animation: pulse 1.6s ease-in-out infinite; }
+  .node .start { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); font-size: 13px; letter-spacing: .06em; padding: 6px 12px; border-radius: 10px; animation: bob 1.4s ease-in-out infinite; }
+  .node .start::after { content: ''; position: absolute; bottom: -6px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--fg); }
+  .node em { position: absolute; top: 50%; transform: translateY(-50%); left: calc(100% + 12px); width: max-content; max-width: 130px; font-style: normal; font-size: 13px; color: var(--dim); text-align: left; line-height: 1.2; }
+  .node.flip em { left: auto; right: calc(100% + 12px); text-align: right; }
+  .node i { position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%); font-style: normal; color: var(--gold); font-size: 12px; letter-spacing: 2px; }
+  @keyframes pulse { 50% { transform: scale(1.08); opacity: .5; } }
+  @keyframes bob { 50% { transform: translate(-50%, -4px); } }
+  @media (prefers-reduced-motion: reduce) { .node.next::before, .node .start { animation: none; } }
+  .quest { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; }
+  .quest b { font-size: 15px; font-weight: 600; }
+  .quest .bar { height: 8px; margin-top: 6px; }
+  .quest .bar div { height: 100%; background: var(--gold); border-radius: 4px; }
+  .quest small { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .quest.ok b { color: var(--dim); text-decoration: line-through; }
+  #chest { margin-top: 8px; }
   .unit-head { display: flex; align-items: center; gap: 12px; margin: 26px 0 10px; }
   .unit-head .ic { width: 42px; height: 42px; border-radius: 13px; background: var(--surface-2); display: grid; place-items: center; font-size: 22px; }
   .unit-head b { font-size: 18px; display: block; }
@@ -120,6 +165,10 @@
   .act-head { display: flex; align-items: center; gap: 12px; }
   .act-head > button { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .act-head b { font-size: 17px; }
+  .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .node sing-bird { position: absolute; top: -10px; pointer-events: none; }
+  .node:not(.flip) sing-bird { right: calc(100% + 8px); }
+  .node.flip sing-bird { left: calc(100% + 8px); }
   .act-head span { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
   #actText { font-size: 19px; line-height: 1.4; min-height: 1.4em; margin: 16px 0; }
   .huge { font-size: 60px; font-weight: 800; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; }
@@ -185,6 +234,9 @@
   .song .key { color: var(--accent); font-weight: 700; font-size: 15px; text-align: right; flex: none; white-space: nowrap; }
   .song.pick { width: 100%; text-align: left; margin: 0 0 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
   .song.pick b { display: block; font-size: 16px; }
+  .lvl { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: 2px; }
+  .lvl.l1 { background: #1f3b2c; color: var(--green); } .lvl.l2 { background: #3d3320; color: var(--yellow); } .lvl.l3 { background: #3d2024; color: var(--red); }
+  .fit { color: var(--green); }
   .song.pick small { color: var(--dim); font-size: 12px; }
   .karaoke-opts { grid-column: 1 / -1; display: grid; gap: 12px; margin: 8px 0 16px; color: var(--dim); }
   .lyric { grid-column: 1 / -1; font-size: 24px; font-weight: 700; line-height: 1.3; margin-top: 14px; min-height: 1.3em; color: var(--dim); }
@@ -222,10 +274,15 @@
 </style>
 </head>
 <body>
+<header id="hud">
+  <span id="hudTier"></span><b id="hudLvl"></b>
+  <div class="bar"><div id="hudBar"></div></div>
+  <span id="hudXp"></span><button id="hudDiff" aria-label="Difficulty"></button>
+</header>
 <div class="wrap">
   <section data-tab="home">
     <div class="split"><div class="eyebrow" id="lvl"></div><div class="eyebrow" id="chip"></div></div>
-    <div class="hero" id="title"></div>
+    <div class="hero-row"><div class="hero" id="title"></div><sing-bird id="homePip" mood="wave" size="92" bubble="left"></sing-bird></div>
     <div class="bar"><div id="xpbar"></div></div>
     <div class="hint" id="xptext"></div>
 
@@ -242,9 +299,31 @@
     <p class="hint" id="goaltext"></p>
 
     <button id="todayBtn" class="go big">Start today's session</button>
+
+    <div class="eyebrow">Daily quests</div>
+    <div class="card"><div id="quests"></div><div id="chest"></div></div>
+
+
+
     <div class="eyebrow">Today's session · about 12 minutes</div>
     <div class="card"><ol class="plan" id="planList"></ol></div>
     <button id="continueBtn" class="big ghost"></button>
+
+    <div class="eyebrow">Difficulty</div>
+    <div id="diffPick" class="seg"></div>
+    <p class="hint" id="diffAbout"></p>
+  </section>
+
+  <section data-tab="songs" hidden>
+    <div class="eyebrow">Sing along</div>
+    <h1>Songs</h1>
+    <p class="hint">Every song moves into your range by itself. Sing the words on the bars; every note is scored.</p>
+    <div class="eyebrow">Picked for your voice</div>
+    <div id="songPicks" class="songs"></div>
+    <div class="eyebrow">🎄 Christmas carols</div>
+    <div id="songXmas" class="songs"></div>
+    <div class="eyebrow">Folk and nursery songs</div>
+    <div id="songFolk" class="songs"></div>
   </section>
 
   <section data-tab="voice" hidden>
@@ -252,9 +331,9 @@
   </section>
 
   <section data-tab="course" hidden>
-    <div class="eyebrow">28 lessons · 7 units</div>
-    <h1>Course</h1>
-    <p class="lede">Each lesson earns up to three stars. One star opens the next.</p>
+    <div class="eyebrow">28 lessons · 7 units · 7 carol checkpoints</div>
+    <h1>Your path</h1>
+    <p class="lede">Each lesson earns up to three stars, and one star opens the next. Every unit ends with a carol.</p>
     <div id="units"></div>
   </section>
 
@@ -274,12 +353,6 @@
     <p class="hint">Sing anything: the line is your pitch, green means in tune. Tap a key to hear it.</p>
 
     <div class="card">
-      <h3>🎤 Sing along</h3>
-      <p class="hint">Public-domain songs moved into your range. Sing the words on the bars; every note is scored.</p>
-      <div id="songList" class="songs"></div>
-    </div>
-
-    <div class="card">
       <h3>Can't hear you?</h3>
       <p class="hint">A 10-second mic check finds the microphone setting that works on your phone.</p>
       <button id="micGo" class="go">Mic check</button>
@@ -287,13 +360,13 @@
     <div class="card">
       <h3>Exercises</h3>
       <p class="hint">Repeat any of them as often as you like.</p>
-      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button></div>
+      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button><button id="ex-steady">📏 Steady tone</button><button id="ex-relative">🪜 Relative steps</button></div>
     </div>
     <div class="card">
       <h3>Weak-note drill</h3>
       <p class="hint">10 notes, picked from the ones you miss most.</p>
       <div class="row"><button id="weakGo" class="go">Start</button>
-        <select id="tol" aria-label="Strictness"><option value="50">Easy (±50¢)</option><option value="25">Normal (±25¢)</option><option value="12">Strict (±12¢)</option></select></div>
+</div>
     </div>
     <div class="card">
       <h3>Warm-up</h3>
@@ -314,6 +387,8 @@
   <section data-tab="progress" hidden>
     <div class="eyebrow">Your progress</div>
     <h1>Progress</h1>
+    <div class="eyebrow">Tiers</div>
+    <div class="tiers" id="tiers"></div>
     <div class="tiles" id="tiles"></div>
     <div class="eyebrow">Getting better</div>
     <div id="charts"></div>
@@ -327,15 +402,16 @@
 
 <nav class="tabs">
   <button data-go="home" class="on"><span>☀️</span>Today</button>
+  <button data-go="course"><span>🗺️</span>Path</button>
+  <button data-go="songs"><span>🎄</span>Songs</button>
   <button data-go="voice"><span>🎙️</span>Voice</button>
-  <button data-go="course"><span>🗺️</span>Course</button>
   <button data-go="practice"><span>🎹</span>Practice</button>
   <button data-go="progress"><span>📈</span>Progress</button>
 </nav>
 
 <div id="act" class="act" hidden>
   <div class="wrap">
-    <div class="act-head"><button id="actClose" aria-label="Close">✕</button><b id="actTitle"></b><span id="actStep"></span></div>
+    <div class="act-head"><button id="actClose" aria-label="Close">✕</button><b id="actTitle"></b><span id="actStep"></span><sing-bird id="actPip" size="52" bubble="left"></sing-bird></div>
     <div class="bar"><div id="actBar"></div></div>
     <p id="actText"></p>
     <div id="actBig" class="huge"></div>
@@ -348,6 +424,7 @@
 </div>
 
 <div id="start" class="overlay">
+  <sing-bird id="startPip" mood="wave" size="150"></sing-bird>
   <div class="eyebrow">Voice trainer</div>
   <div class="hero">Sing</div>
   <p class="lede">Find your voice type, train your pitch,<br>and watch yourself get better every day.</p>

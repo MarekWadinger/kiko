@@ -4,7 +4,7 @@ export const GOAL = 100; // XP a day to keep the streak: about one Today session
 export const iso = (d = new Date()) => d.toLocaleDateString('sv'); // local YYYY-MM-DD
 
 // Fills in fields missing from older saves; the first version stored only days, notes and ear.
-export const fresh = (s = {}) => ({ xp: 0, days: {}, notes: {}, lessons: {}, breath: [], ranges: [], ear: [0, 0], badges: {}, bestCombo: 0, sessions: 0, ...s });
+export const fresh = (s = {}) => ({ xp: 0, days: {}, notes: {}, lessons: {}, breath: [], steady: [], ranges: [], ear: [0, 0], badges: {}, bestCombo: 0, sessions: 0, ...s });
 export const day = (s, d = iso()) => (s.days[d] ??= { sec: 0 });
 
 export function addXP(s, n, d) {
@@ -80,3 +80,43 @@ export function newBadges(s, c, d = iso()) {
   for (const b of won) s.badges[b.id] = d;
   return won;
 }
+
+// Tiers group levels so progress shows from afar: Bronze at level 1, Diamond from level 20.
+export const TIERS = [
+  { name: 'Bronze', from: 1, icon: '🥉', color: '#c98b5a' },
+  { name: 'Silver', from: 5, icon: '🥈', color: '#c3cad6' },
+  { name: 'Gold', from: 10, icon: '🥇', color: '#ffcf5c' },
+  { name: 'Platinum', from: 15, icon: '💠', color: '#7fe0e0' },
+  { name: 'Diamond', from: 20, icon: '💎', color: '#9d9bff' },
+];
+export const tierOf = (level) => TIERS.findLast((t) => level >= t.from);
+export const levelXP = need;
+
+// Difficulty scales how close counts as in tune, and pays more XP for stricter singing.
+export const DIFFICULTY = {
+  easy: { name: 'Easy', tol: 1.5, xp: 0.75, about: 'Wider target: within about half a half step counts.' },
+  normal: { name: 'Normal', tol: 1, xp: 1, about: 'The standard targets of each lesson.' },
+  hard: { name: 'Hard', tol: 0.7, xp: 1.25, about: 'Tighter targets, 25% more XP.' },
+  pro: { name: 'Pro', tol: 0.5, xp: 1.5, about: 'Half the target width, 50% more XP.' },
+};
+// tol in cents, clamped so Easy never accepts a whole half step and Pro stays humanly reachable
+export const scaleTol = (tol, diff = 'normal') => Math.round(Math.min(60, Math.max(10, tol * DIFFICULTY[diff].tol)));
+
+// Three quests a day, picked from the date so they're the same on every device and all day.
+const QUEST_POOL = [
+  { id: 'xp', text: 'Earn 60 XP', goal: 60, of: (d) => d.xp ?? 0 },
+  { id: 'song', text: 'Sing a song', goal: 1, of: (d) => d.songs ?? 0 },
+  { id: 'perfect', text: 'Hit 15 Perfect notes', goal: 15, of: (d) => d.perfect ?? 0 },
+  { id: 'lessons', text: 'Finish 2 lessons', goal: 2, of: (d) => d.lessons ?? 0 },
+  { id: 'steady', text: 'Hold a steady tone', goal: 1, of: (d) => d.steady ?? 0 },
+  { id: 'combo', text: 'Reach a 12-note combo', goal: 12, of: (d) => d.combo ?? 0 },
+  { id: 'minutes', text: 'Sing for 5 minutes', goal: 300, of: (d) => d.sec ?? 0, show: (v) => `${Math.floor(v / 60)} / 5 min` },
+];
+export const CHEST_XP = 50;
+export function dailyQuests(dateIso) {
+  let h = [...dateIso].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const pool = [...QUEST_POOL], out = [];
+  while (out.length < 3) { out.push(pool.splice(h % pool.length, 1)[0]); h = Math.floor(h / 7) + 13; }
+  return out;
+}
+export const questsDone = (qs, d) => qs.every((q) => q.of(d) >= q.goal);

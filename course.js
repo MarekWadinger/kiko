@@ -252,6 +252,31 @@ const KARAOKE_SRC = [
   { id: 'joy-world', title: 'Joy to the World', by: 'Lowell Mason (1839) after Handel, words Isaac Watts (1719)', bpm: 102,
     notes: 'D5:1 C#5:0.75 B4:0.25 A4:1.5 G4:0.5 F#4:1 E4:1 D4:1.5 A4:0.5 B4:1.5 B4:0.5 C#5:1.5 C#5:0.5 D5:3.5 D5:0.5 D5:0.5 C#5:0.5 B4:0.5 A4:0.5 A4:0.75 G4:0.25 F#4:0.5 D5:0.5 D5:0.5 C#5:0.5 B4:0.5 A4:0.5 A4:0.75 G4:0.25 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.5 F#4:0.25 G4:0.25 A4:1.5 G4:0.25 F#4:0.25 E4:0.5 E4:0.5 E4:0.5 E4:0.25 F#4:0.25 G4:1.5 F#4:0.25 E4:0.25 F#4:0.5 D5:1 B4:0.5 A4:0.75 G4:0.25 F#4:0.5 G4:0.5 F#4:1 E4:1 D4:2',
     words: 'Joy to the world, the Lord is come! / Let earth re-ceive her King; / Let ev-ery heart pre-pare Him room, / And heav\'n _ and _ na-ture sing, / And heav\'n and na-ture _ sing, / And _ heav\'n and na-ture _ sing, / And _ heav\'n, _ and heav\'n _ and _ na-ture sing!' },
+  // Converted from the LilyPond melody scores in each carol's Wikipedia article.
+  { id: "manger", title: "Away in a Manger", by: "James R. Murray (1887), words anonymous", bpm: 100,
+    notes: "C5:1 C5:1.5 A#4:0.5 A4:1 A4:1.5 G4:0.5 F4:1 F4:1 E4:1 D4:1 C4:2 C4:1 C4:1.5 D4:0.5 C4:1 C4:1 G4:1 E4:1 D4:1 C4:1 F4:1 A4:2 C5:1 C5:1.5 A#4:0.5 A4:1 A4:1.5 G4:0.5 F4:1 F4:1 E4:1 D4:1 C4:2 C4:1 A#4:1.5 A4:0.5 G4:1 A4:1 G4:1 F4:1 G4:1 D4:1 E4:1 F4:2",
+    words: "A-way in a man-ger, / No crib for a bed, / The lit-tle Lord Je-sus / Laid down His sweet head. / The stars in the sky _ / Looked down where He lay, / The lit-tle Lord Je-sus / A-sleep on the hay." },
+  { id: "hark", title: "Hark! The Herald Angels Sing", by: "Felix Mendelssohn (1840), words Charles Wesley", bpm: 100,
+    notes: "C4:1 F4:1 F4:1.5 E4:0.5 F4:1 A4:1 A4:1 G4:1 C5:1 C5:1 C5:1.5 A#4:0.5 A4:1 G4:1 A4:2 C4:1 F4:1 F4:1.5 E4:0.5 F4:1 A4:1 A4:1 G4:1 C5:1 G4:1 G4:1.5 E4:0.5 E4:1 D4:1 C4:2 C5:1 C5:1 C5:1 F4:1 A#4:1 A4:1 A4:1 G4:1 C5:1 C5:1 C5:1 F4:1 A#4:1 A4:1 A4:1 G4:1 D5:1 D5:1 D5:1 C5:1 A#4:1 A4:1 A#4:2 G4:1 A4:0.5 A#4:0.5 C5:1.5 F4:0.5 F4:1 G4:1 A4:2 D5:1.5 D5:0.5 D5:1 C5:1 A#4:1 A4:1 A#4:2 G4:1 A4:0.5 A#4:0.5 C5:1.5 F4:0.5 F4:1 G4:1 F4:2",
+    words: "Hark! the her-ald an-gels sing, _ / Glo-ry to the new-born King; / peace on earth, and mer-cy mild, _ / God and sin-ners rec-on-ciled! / Joy-ful, all ye na-tions rise, _ / join the tri-umph of the skies; _ / With th'an-gel-ic host pro-claim / Christ is _ born in Beth-le-hem! / Hark! the her-ald an-gels sing, / Glo-ry _ to the new-born king." },
+  { id: "kings", title: "We Three Kings", by: "John Henry Hopkins Jr. (1857)", bpm: 110,
+    notes: "B4:1 A4:0.5 G4:1 E4:0.5 F#4:0.5 G4:0.5 F#4:0.5 E4:1 r:0.5 G4:1 G4:0.5 A4:1 A4:0.5 B4:1 B4:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 B4:0.5 A4:0.5 G4:1 F#4:0.5 E4:1 r:0.5 F#4:1 A4:0.5 G4:1 G4:0.5 G4:1 D4:0.5 G4:1 E4:0.5 G4:1 r:0.5 G4:1 G4:0.5 A4:1 B4:0.5 C5:1 B4:0.5 A4:1 B4:0.5 G4:1 G4:0.5 G4:1 D4:0.5 G4:1 E4:0.5 G4:1.5",
+    words: "We three kings of O-ri-ent are, / Field and foun-tain, Moor and moun-_ tain, / Fol-low-ing yon-der star. / O _ star of won-der, star of night, / West-ward lead-ing, / Still pro-ceed-ing, / Guide us to Thy per-fect light." },
+  { id: "angels", title: "Angels We Have Heard on High", by: "Traditional French carol", bpm: 100,
+    notes: "A4:1 A4:1 A4:1 C5:1 C5:1.5 A#4:0.5 A4:2 A4:1 G4:1 A4:1 C5:1 A4:1.5 G4:0.5 F4:2 A4:1 A4:1 A4:1 C5:1 C5:1.5 A#4:0.5 A4:2 A4:1 G4:1 A4:1 C5:1 A4:1.5 G4:0.5 F4:2 C5:2 D5:0.5 C5:0.5 A#4:0.5 A4:0.5 A#4:2 C5:0.5 A#4:0.5 A4:0.5 G4:0.5 A4:2 A#4:0.5 A4:0.5 G4:0.5 F4:0.5 G4:1.5 C4:0.5 C4:2 F4:1 G4:1 A4:1 A#4:1 A4:2 G4:2 C5:2 D5:0.5 C5:0.5 A#4:0.5 A4:0.5 A#4:2 C5:0.5 A#4:0.5 A4:0.5 G4:0.5 A4:2 A#4:0.5 A4:0.5 G4:0.5 F4:0.5 G4:1.5 C4:0.5 C4:2 F4:1 G4:1 A4:1 A#4:1 A4:2 G4:2 F4:4",
+    words: "An-gels we have heard on high / Sweet-ly sing-ing o'er the plains, / And the moun-tains in re-ply / E-cho-ing their joy-ous strains. / Glo-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ri-a in ex-cel-sis De-o! / Glo-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ri-a in ex-cel-sis De-_ o!" },
+  { id: "dingdong", title: "Ding Dong Merrily on High", by: "Thoinot Arbeau (1588), words George Woodward", bpm: 110,
+    notes: "A#4:1 A#4:1 C5:0.5 A#4:0.5 A4:0.5 G4:0.5 F4:3 F4:1 G4:1 A#4:1 A#4:1 A4:1 A#4:2 A#4:2 A#4:1 A#4:1 C5:0.5 A#4:0.5 A4:0.5 G4:0.5 F4:3 F4:1 G4:1 A#4:1 A#4:1 A4:1 A#4:2 A#4:2 F5:1.5 D#5:0.5 D5:0.5 D#5:0.5 F5:0.5 D5:0.5 D#5:1.5 D5:0.5 C5:0.5 D5:0.5 D#5:0.5 C5:0.5 D5:1.5 C5:0.5 A#4:0.5 C5:0.5 D5:0.5 A#4:0.5 C5:1.5 A#4:0.5 A4:0.5 A#4:0.5 C5:0.5 A4:0.5 A#4:1.5 A4:0.5 G4:0.5 A4:0.5 A#4:0.5 G4:0.5 A4:1.5 G4:0.5 F4:1 F4:1 G4:1 A#4:1 A#4:1 A4:1 A#4:2 A#4:2",
+    words: "Ding dong! Mer-ri-ly on high, / In heav'n the bells are ring-ing: / Ding dong! Ve-ri-ly the sky / Is riv'n with an-gel sing-ing, / Glo-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ri-a, Ho-san-na in ex-cel-sis!" },
+  { id: "holly", title: "The Holly and the Ivy", by: "Traditional English carol", bpm: 100,
+    notes: "G4:1 G4:0.5 G4:0.5 G4:1 E5:1 D5:1 B4:1.5 G4:0.5 G4:0.5 G4:0.5 G4:1 E5:1 D5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5 G4:1 B4:0.5 B4:0.5 E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 B4:0.5 C5:0.5 B4:1 A4:1 G4:2 r:0.5 G4:0.5 G4:0.5 G4:0.5 G4:1 E5:1 D5:1 B4:1 G4:0.5 G4:0.5 G4:0.5 G4:0.5 G4:1 E5:1 D5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5 G4:1 B4:1 E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5 B4:0.5 C5:0.5 B4:1 A4:1 G4:2",
+    words: "The hol-ly and the i-vy, / When they are both full grown, / Of _ all the trees that are in the wood, / The _ hol-ly bears the crown. / The ri-sing of the sun _ / And the run-ning of the deer, / The _ play-ing of the mer-ry or-gan, / Sweet sing-ing in the choir." },
+  { id: "royal", title: "Once in Royal David's City", by: "Henry John Gauntlett (1849), words Cecil Frances Alexander", bpm: 90,
+    notes: "C4:1 E4:1 F4:1.5 F4:0.5 F4:0.5 E4:0.5 F4:0.5 G4:0.5 G4:1 F4:1 F4:1 A4:1 C5:1.5 A4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:0.5 F4:2 C4:1 E4:1 F4:1.5 F4:0.5 F4:0.5 E4:0.5 F4:0.5 G4:0.5 G4:1 F4:1 F4:1 A4:1 C5:1.5 A4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:0.5 F4:2 D5:1 D5:1 C5:1.5 F4:0.5 A#4:1 A#4:1 A4:2 D5:1 D5:1 C5:1.5 A4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:0.5 F4:2",
+    words: "Once in roy-al Da-_ vid's _ ci-ty / stood a low-ly cat-_ tle _ shed, / Where a moth-er laid _ her _ ba-by / in a man-ger for _ his _ bed: / Ma-ry was that moth-er mild, / Je-sus Christ her lit-_ tle _ child." },
+  { id: "auld", title: "Auld Lang Syne", by: "Traditional Scottish, words Robert Burns (1788)", bpm: 90,
+    notes: "C4:1 F4:1.5 F4:0.5 F4:1 A4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 F4:0.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 D4:0.5 D4:1 C4:1 F4:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 D5:1 C5:1.5 A4:0.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 D4:0.5 D4:1 C4:1 F4:3",
+    words: "Should auld ac-quain-tance be for-got, / and ne-ver brought to mind? / Should auld ac-quain-tance be for-got, / and auld _ lang _ syne? / For auld _ lang _ syne, / my jo, for auld _ lang _ syne, / we'll tak' a cup o' kind-ness yet, / for auld _ lang _ syne." },
 ];
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -262,7 +287,7 @@ export const noteMidi = (n) => {
 };
 
 // One entry per note: {m, b: start beat, d: beats, w: syllable, line}; lines: the lyric lines as syllable lists.
-export const KARAOKE = KARAOKE_SRC.map((s) => {
+export function parseSong(s) {
   const lines = s.words.split('/').map((l) => l.trim().split(/\s+/).flatMap((word) =>
     word.split('-').map((syl, i, all) => syl + (i < all.length - 1 ? '-' : ''))));
   const syl = lines.flatMap((l, line) => l.map((w) => ({ w, line })));
@@ -274,7 +299,51 @@ export const KARAOKE = KARAOKE_SRC.map((s) => {
     b += +d;
   }
   return { ...s, notes, lines, beats: b, lo: Math.min(...notes.map((n) => n.m)), hi: Math.max(...notes.map((n) => n.m)) };
-});
+}
+export const KARAOKE = KARAOKE_SRC.map(parseSong);
 
 // Half steps to move a song so its middle sits in the middle of the singer's range.
 export const songKey = (song, lo, hi) => Math.round((lo + hi) / 2 - (song.lo + song.hi) / 2);
+
+export const XMAS = new Set(['silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld']);
+
+// 1 easy, 2 medium, 3 hard: from the span, the shortest notes and the widest leap.
+export function songLevel(sg) {
+  const span = sg.hi - sg.lo, quick = sg.notes.filter((n) => n.d < 0.5).length / sg.notes.length;
+  const leap = Math.max(...sg.notes.slice(1).map((n, i) => Math.abs(n.m - sg.notes[i].m)));
+  const runs = sg.notes.filter((n) => n.w === '_').length / sg.notes.length; // long melismas like a Gloria
+  const pts = (span > 9) + (span > 12) + (quick > 0.1) + (leap > 7) + (runs > 0.2) + (sg.notes.length > 60);
+  return pts <= 1 ? 1 : pts <= 2 ? 2 : 3;
+}
+
+// Songs for this voice: those that fit the range first, unsung before sung, then easier first.
+export function suggestSongs(lo, hi, sung = {}, n = 4) {
+  return KARAOKE.map((sg) => ({ sg, fits: sg.hi - sg.lo <= hi - lo, done: !!sung[`song:${sg.id}`], level: songLevel(sg) }))
+    .sort((a, b) => (b.fits - a.fits) || (a.done - b.done) || (a.level - b.level) || (XMAS.has(b.sg.id) - XMAS.has(a.sg.id)))
+    .slice(0, n);
+}
+
+// Steadiness of a held note. samples: [{t: seconds, m: fractional midi}], voiced frames only.
+// Healthy vibrato is a regular wave of about 4.5-7.5 Hz and ±20-100 cents; faster, narrower or
+// irregular wobble usually means tension or unsteady breath.
+export function analyzeHold(samples) {
+  if (samples.length < 20) return null;
+  const n = samples.length, t = samples.map((s) => s.t), c = samples.map((s) => s.m * 100);
+  const tm = t.reduce((a, b) => a + b) / n, cm = c.reduce((a, b) => a + b) / n;
+  let sxy = 0, sxx = 0;
+  for (let i = 0; i < n; i++) { sxy += (t[i] - tm) * (c[i] - cm); sxx += (t[i] - tm) ** 2; }
+  const drift = sxx ? sxy / sxx : 0; // cents per second
+  const r = c.map((x, i) => x - (cm + drift * (t[i] - tm))); // the wobble left after the drift
+  const wobble = Math.sqrt(r.reduce((a, x) => a + x * x, 0) / n);
+  // Vibrato from zero crossings of the lightly smoothed wobble: two crossings per cycle.
+  const sm = r.map((_, i) => (r[Math.max(0, i - 1)] + r[i] + r[Math.min(n - 1, i + 1)]) / 3);
+  const cross = [];
+  for (let i = 1; i < n; i++) if ((sm[i - 1] < 0) !== (sm[i] < 0)) cross.push(t[i]);
+  const halves = cross.slice(1).map((x, i) => x - cross[i]);
+  const half = halves.length ? halves.reduce((a, b) => a + b) / halves.length : 0;
+  const rate = half ? 1 / (2 * half) : 0;
+  const regular = halves.length >= 4 && Math.sqrt(halves.reduce((a, h) => a + (h - half) ** 2, 0) / halves.length) / half < 0.35;
+  const extent = wobble * Math.SQRT2; // a sine's amplitude from its RMS
+  const kind = extent < 15 ? 'straight' : regular && rate >= 4.5 && rate <= 7.5 && extent <= 100 ? 'vibrato' : rate > 7.5 && regular ? 'tremble' : 'wobbly';
+  return { center: (cm + drift * (t[n - 1] - tm) / 2) / 100, drift, wobble, rate, extent, kind, seconds: t[n - 1] - t[0] };
+}

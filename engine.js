@@ -131,8 +131,9 @@ export async function revive() {
 
 // Call and response: the notes play (grey bars), then the same bars come back for you to sing.
 // listen = false plays only the first note as a cue. Returns per note { score: share in tune, cents: average miss }.
-export async function phrase(notes, beat, { listen = true } = {}) {
-  const t0 = now() + 0.4, cue = listen ? notes : notes.slice(0, 1), cueBeat = listen ? beat : Math.min(beat, 1.2);
+// cue: false skips even the first note, for singing from your own pitch memory.
+export async function phrase(notes, beat, { listen = true, cue: playCue = true } = {}) {
+  const t0 = now() + 0.4, cue = listen ? notes : playCue ? notes.slice(0, 1) : [], cueBeat = listen ? beat : Math.min(beat, 1.2);
   targets = [];
   cue.forEach((m, i) => {
     const a = t0 + i * cueBeat;
@@ -178,6 +179,9 @@ function loop() {
     eng.clarity = p?.clarity ?? 0; // how note-like the sound is, kept for the mic check
     // offset: per-device correction in cents, measured by the speaker test in the mic check
     if (p && p.clarity >= 0.7) m = freqToMidi(p.freq) + eng.offset / 100;
+    // A shorter window and no median, for the steadiness exercise: the main reading smooths vibrato away.
+    const q = m === null ? null : detectPitch(buf.subarray(buf.length - 2048), eng.ctx.sampleRate, { minHz: 70 });
+    eng.raw = q ? freqToMidi(q.freq) + eng.offset / 100 : null;
   }
   // Median of the last 5 frames drops single-frame octave jumps.
   recent.push(m);
@@ -305,4 +309,5 @@ function draw(t) {
   }
 }
 
+eng.targets = () => targets; // read by the browser tests' fake singer
 window.singEngine = eng; // for debugging from the console

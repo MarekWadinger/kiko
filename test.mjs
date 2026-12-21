@@ -98,3 +98,50 @@ const tw = KARAOKE.find((s) => s.id === 'twinkle');
 assert.equal(songKey(tw, 44, 66), -9, 'twinkle C4-A4 moves down to fit a baritone');
 assert.equal(tw.notes[0].w, 'Twin-');
 console.log('karaoke ok');
+
+// ---------- tiers and difficulty ----------
+const { tierOf, levelXP, scaleTol, levelOf: lvOf } = await import('./game.js');
+assert.equal(tierOf(1).name, 'Bronze'); assert.equal(tierOf(9).name, 'Silver'); assert.equal(tierOf(10).name, 'Gold'); assert.equal(tierOf(40).name, 'Diamond');
+assert.equal(lvOf(levelXP(10)).level, 10);
+assert.equal(scaleTol(50, 'easy'), 60, 'easy is capped below a half step');
+assert.equal(scaleTol(15, 'pro'), 10, 'pro has a floor');
+assert.equal(scaleTol(25, 'hard'), 18);
+console.log('tiers ok');
+
+// ---------- song suggestions ----------
+const { songLevel, suggestSongs, XMAS } = await import('./course.js');
+const byId = (id) => KARAOKE.find((s) => s.id === id);
+assert.equal(songLevel(byId('twinkle')), 1, 'twinkle is easy');
+assert.equal(songLevel(byId('dingdong')), 3, 'the Gloria runs make Ding Dong hard');
+for (const id of XMAS) assert.ok(byId(id), `${id} exists`);
+const pick = suggestSongs(48, 57); // a narrow nine half steps
+assert.ok(pick.every((p) => p.fits), 'a narrow range only gets songs that fit');
+assert.ok(!suggestSongs(40, 70, { 'song:twinkle': { stars: 3 } }, 20).slice(0, 5).some((p) => p.sg.id === 'twinkle'), 'sung songs drop back');
+console.log('suggestions ok');
+
+// ---------- hold analysis ----------
+const { analyzeHold } = await import('./course.js');
+const hold = (f) => Array.from({ length: 360 }, (_, i) => ({ t: i / 60, m: 57 + f(i / 60) / 100 }));
+let a = analyzeHold(hold(() => 0));
+assert.equal(a.kind, 'straight'); assert.ok(Math.abs(a.drift) < 1);
+a = analyzeHold(hold((t) => 50 * Math.sin(2 * Math.PI * 5.5 * t)));
+assert.equal(a.kind, 'vibrato'); assert.ok(Math.abs(a.rate - 5.5) < 0.4, `rate ${a.rate}`); assert.ok(Math.abs(a.extent - 50) < 8, `extent ${a.extent}`);
+a = analyzeHold(hold((t) => 30 * Math.sin(2 * Math.PI * 9 * t)));
+assert.equal(a.kind, 'tremble', `fast shake read as ${a.kind} at ${a.rate} Hz`);
+a = analyzeHold(hold((t) => -20 * t));
+assert.ok(Math.abs(a.drift + 20) < 1, 'sagging 20 cents a second'); assert.equal(a.kind, 'straight');
+let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+a = analyzeHold(hold(() => 60 * rnd()));
+assert.equal(a.kind, 'wobbly', 'random wobble is not vibrato');
+console.log('hold analysis ok');
+
+// ---------- daily quests ----------
+const { dailyQuests, questsDone } = await import('./game.js');
+const qa = dailyQuests('2026-12-24');
+assert.equal(qa.length, 3); assert.equal(new Set(qa.map((q) => q.id)).size, 3, 'three different quests');
+assert.deepEqual(dailyQuests('2026-12-24').map((q) => q.id), qa.map((q) => q.id), 'same quests all day');
+const week = new Set(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'].map((d) => dailyQuests(d).map((q) => q.id).join()));
+assert.ok(week.size >= 3, 'quests vary from day to day');
+assert.ok(questsDone(qa, { xp: 999, songs: 9, perfect: 99, lessons: 9, steady: 9, combo: 99, sec: 999 }));
+assert.ok(!questsDone(qa, {}));
+console.log('quests ok');

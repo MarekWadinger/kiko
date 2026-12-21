@@ -13,13 +13,16 @@ Allow the microphone when asked. Headphones help, and on iPhone turn off silent 
 
 | Tab | What you do |
 | --- | --- |
-| Today | A guided 10–15 minute session: posture, a measured breath hiss, sirens, humming, your next lesson, an ear quiz and a cool-down |
-| Voice | Your voice type, your range on a piano next to the typical man and woman, the famous singers closest to your range, songs that fit it (with the key to sing them in) and the seven voice types |
-| Course | 28 lessons in 7 units (first notes, steps, leaps, control, memory, ear, mastery); 1–3 stars each, and stars unlock the next |
-| Practice | Sing-alongs of twelve public-domain songs, eight of them Christmas carols, moved into your range, with the words on the scrolling bars and every note scored; a live tuner with a piano keyboard, a mic check that calibrates the phone's microphone against its own speaker, a drill of the notes you miss most, free warm-ups and the range check |
-| Progress | Level, XP, streaks, trends in accuracy, pitch error, breath and range, a map of your notes, and badges |
+| Today | Pip the robin greets you; three daily quests with a reward chest; a guided 10–15 minute session (posture, breath hiss, sirens, humming, your next lesson, an ear quiz, cool-down); difficulty from Easy to Pro |
+| Path | 28 lessons in 7 units on a winding path, 1–3 stars each, every unit ending in a carol checkpoint |
+| Songs | Sing-alongs of 20 public-domain songs, 15 of them Christmas and holiday carols, moved into your range with the words on the scrolling bars; picks for your voice and an Easy/Medium/Hard label on each |
+| Voice | Your voice type, your range on a piano next to the typical man and woman, the famous singers closest to your range, songs that fit it and the seven voice types |
+| Practice | A live tuner with a piano keyboard; a steady-tone exercise that measures wobble, drift and vibrato; relative steps sung from your own note with no reference; breath, sirens and hum; a mic check with speaker calibration; a weak-note drill, warm-ups and the range check |
+| Progress | Tier (Bronze to Diamond), level, XP, streaks, trends in accuracy, pitch error, breath and range, a map of your notes, and badges |
 
-XP fills a daily goal and levels you up; a streak counts the days you reach the goal.
+XP fills a daily goal and levels you up; harder difficulties pay more XP. A streak counts the days you reach the goal.
+
+The carols marked as converted in [course.js](course.js) come from the LilyPond melody scores in their Wikipedia articles.
 
 ## Develop
 
