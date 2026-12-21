@@ -145,6 +145,15 @@ const SK = {
     'Ako často bol každý tón čistý. Svetlejšie je lepšie, tmavé tóny potrebujú prácu.',
   'Badges': 'Odznaky',
   'Backup': 'Záloha',
+  '{by}. In its original key.': '{by}. V pôvodnej tónine.',
+  '{by}. Moved {n} half step up.': ['{by}. Posunutá o {n} poltón vyššie.', '{by}. Posunutá o {n} poltóny vyššie.', '{by}. Posunutá o {n} poltónov vyššie.'],
+  '{by}. Moved {n} half step down.': ['{by}. Posunutá o {n} poltón nižšie.', '{by}. Posunutá o {n} poltóny nižšie.', '{by}. Posunutá o {n} poltónov nižšie.'],
+  'fits your range': 'sedí vo vašom rozsahu',
+  'your range is {lo}–{hi}': 'váš rozsah je {lo}–{hi}',
+  'Key': 'Tónina',
+  'Half step down': 'O poltón nižšie',
+  'Half step up': 'O poltón vyššie',
+  'Fit my range': 'Do môjho rozsahu',
   'Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.': 'Váš pokrok je uložený len v tomto prehliadači. Uložte si zálohu do súboru a otvorte ju na druhom zariadení, aby ste si pokrok preniesli.',
   'Save backup': 'Uložiť zálohu',
   'Restore backup': 'Obnoviť zo zálohy',
@@ -336,16 +345,6 @@ const SK = {
     'Hotovo: toto zariadenie je nastavené na váš hlas. Kedykoľvek to môžete zopakovať v časti Tréning.',
 
   // ---------- sing along ----------
-  '{by}. Moved nowhere: it already fits to sit in your range. Four clicks count you in.':
-    '{by}. Pieseň už sedí vo vašom rozsahu, netreba ju posúvať. Štyri kliknutia odpočítajú nástup.',
-  '{by}. Moved {n} half step up to sit in your range. Four clicks count you in.': [
-    '{by}. Posunutá o {n} poltón vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
-    '{by}. Posunutá o {n} poltóny vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
-    '{by}. Posunutá o {n} poltónov vyššie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.'],
-  '{by}. Moved {n} half step down to sit in your range. Four clicks count you in.': [
-    '{by}. Posunutá o {n} poltón nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
-    '{by}. Posunutá o {n} poltóny nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.',
-    '{by}. Posunutá o {n} poltónov nižšie, aby sedela vo vašom rozsahu. Štyri kliknutia odpočítajú nástup.'],
   'Guide melody (use headphones for an honest score)': 'Vodiaca melódia (so slúchadlami bude hodnotenie presné)',
   'Speed': 'Rýchlosť',
   'speed|Normal': 'Normálne',

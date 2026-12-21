@@ -633,10 +633,28 @@ const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) =
 }));
 
 async function singAlong(g, sg) {
-  const key = songKey(sg, settings.low, settings.high), id = `song:${sg.id}`;
-  act({ title: sg.title, text: key === 0 ? t('{by}. Moved nowhere: it already fits to sit in your range. Four clicks count you in.', { by: t(sg.by) })
-    : key > 0 ? tn(key, '{by}. Moved {n} half step up to sit in your range. Four clicks count you in.', '{by}. Moved {n} half steps up to sit in your range. Four clicks count you in.', { by: t(sg.by) })
-    : tn(-key, '{by}. Moved {n} half step down to sit in your range. Four clicks count you in.', '{by}. Moved {n} half steps down to sit in your range. Four clicks count you in.', { by: t(sg.by) }) });
+  const auto = songKey(sg, settings.low, settings.high), id = `song:${sg.id}`;
+  settings.kShift ??= {};
+  let key = auto + (settings.kShift[sg.id] ?? 0);
+  const moved = (k) => (k === 0 ? t('{by}. In its original key.', { by: t(sg.by) })
+    : k > 0 ? tn(k, '{by}. Moved {n} half step up.', '{by}. Moved {n} half steps up.', { by: t(sg.by) })
+    : tn(-k, '{by}. Moved {n} half step down.', '{by}. Moved {n} half steps down.', { by: t(sg.by) }));
+  act({ title: sg.title, text: '' });
+  const keyInfo = h('span', { className: 'keyinfo' });
+  const showKey = () => {
+    const lo = sg.lo + key, hi = sg.hi + key, fits = lo >= settings.low && hi <= settings.high;
+    $('#actText').textContent = moved(key);
+    keyInfo.textContent = `${midiName(lo)}–${midiName(hi)} · ${fits ? t('fits your range') : t('your range is {lo}–{hi}', { lo: midiName(settings.low), hi: midiName(settings.high) })}`;
+    keyInfo.classList.toggle('off', !fits);
+    settings.kShift[sg.id] = key - auto;
+    if (!settings.kShift[sg.id]) delete settings.kShift[sg.id];
+  };
+  const shift = (d) => () => { key += d; showKey(); tone(sg.notes[0].m + key, now(), 0.5); };
+  $('#actQuiz').append(h('div', { className: 'row keyrow' },
+    h('button', { onclick: shift(-1), ariaLabel: t('Half step down') }, '−'),
+    h('b', {}, t('Key')), h('button', { onclick: shift(1), ariaLabel: t('Half step up') }, '+'),
+    h('button', { onclick: () => { key = auto; showKey(); } }, t('Fit my range')), keyInfo));
+  showKey();
   const opts = h('div', { className: 'karaoke-opts' },
     h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
     h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
