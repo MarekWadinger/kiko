@@ -212,6 +212,39 @@ console.log('harmony ok');
   console.log('chord charts ok');
 }
 
+// The band: every bar of every song has something sounding, in every style, and its pitched notes stay under
+// the melody, so the pitch detector never takes them for the singer.
+{
+  const { arrange, styleFor, STYLES } = await import('./band.js');
+  const { chart } = await import('./harmony.js');
+  const { KARAOKE, XMAS } = await import('./course.js');
+  for (const sg of KARAOKE) {
+    for (const shift of [0, -12]) {
+      const notes = sg.notes.map((n) => ({ ...n, m: n.m + shift }));
+      const h = sg.chords ? chart(sg.chords, { meter: sg.meter, offset: sg.offset, shift }) : harmonize(notes, sg.meter ? { meter: sg.meter, offset: sg.offset } : {});
+      const lo = Math.min(...notes.map((n) => n.m)), top = Math.max(...notes.map((n) => n.m)), end = Math.max(...notes.map((n) => n.b + n.d));
+      for (const style of Object.keys(STYLES)) {
+        const ev = arrange(h, notes, style, 4);
+        for (let b = h.offset; b < end - 1e-6; b += h.meter)
+          assert.ok(ev.some((e) => e.b < b + h.meter - 1e-6 && e.b + e.d > b + 1e-6), `${sg.id} ${style}: bar at beat ${b} is silent`);
+        const sung = ev.filter((e) => e.m !== undefined && e.b >= 0);
+        assert.ok(sung.every((e) => e.m < top && e.m >= 24 && (shift || e.m < Math.max(lo, 60))), `${sg.id} ${style} ${shift}: pitched notes under the melody`);
+        assert.ok(ev.every((e) => STYLES[style].includes(e.i) && e.d > 0 && e.v > 0), `${sg.id} ${style}: only the style's instruments`);
+        assert.equal(ev.filter((e) => e.i === 'rim' && e.b < 0).length, 4, `${sg.id} ${style}: four count-in beats`);
+      }
+    }
+    if (XMAS.has(sg.id) && styleFor(sg, true) !== 'lullaby') assert.equal(styleFor(sg, true), 'xmas');
+  }
+  {
+    const sg = byId('sk-pec-nam-spadla'), ev = arrange(harmonize(sg.notes), sg.notes, 'folk');
+    assert.ok(!ev.some((e) => e.b >= 16 && e.b < 20 && ['kick', 'snare', 'shaker'].includes(e.i)), 'no drums in the rest between verses');
+  }
+  assert.equal(styleFor({ id: 'cl-saints', cat: 'classic' }), 'classic');
+  assert.equal(styleFor({ id: 'sk-kohutik', cat: 'sk-kids' }), 'folk');
+  assert.ok(!arrange(harmonize(byId('twinkle').notes), byId('twinkle').notes, 'lullaby').some((e) => ['kick', 'snare', 'shaker'].includes(e.i)), 'lullaby has no drums');
+  console.log('band ok');
+}
+
 // Every song has a mood besides being Slovak, so no song vanishes from every mood filter.
 {
   const { KARAOKE, songMoods, fitsVoice, VOICE_TYPES } = await import('./course.js');

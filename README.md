@@ -24,6 +24,15 @@ XP fills a daily goal and levels you up; harder difficulties pay more XP. A stre
 
 The carols marked as converted in [course.js](course.js) come from the LilyPond melody scores in their Wikipedia articles.
 
+## Band accompaniment
+
+The sing-alongs are backed by a small band built from recorded instrument samples, arranged by [band.js](band.js) from each song's chords and metre and repitched to whatever key you sing in. Christmas carols get piano, strings, bass and sleigh bells; folk songs piano, bass, strings and soft drums; lullabies piano and strings; classics piano, strings and bass. Without the samples (offline before the first song) the app falls back to its synth piano.
+
+- Piano, strings, bass and celesta: the FluidR3_GM soundfont by Frank Wen, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts).
+- Drums and sleigh bells: the [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
+
+Details per file are in [samples/CREDITS.md](samples/CREDITS.md).
+
 ## Develop
 
 ```sh

@@ -157,6 +157,24 @@ export const keyName = (key) => NAMES[key.tonic] + (key.minor ? ' minor' : ' maj
 const above = (p, lo) => lo + ((p - lo) % 12 + 12) % 12;
 
 /**
+ * The chord spans with their notes, shared by the piano accompaniment and the band (band.js).
+ * The count-in gets the tonic chord up to the first chord. Each span carries: c (the chord), triad (its
+ * notes from chordLo up, a V7 adding its seventh), root and fifth (from bassLo up), and first, its first
+ * beat on the bar grid (a span starting mid-beat, an odd pickup, begins on its next beat).
+ */
+export function voiced(h, notes, countIn = 4) {
+  const lo = Math.min(...notes.map((n) => n.m));
+  const chordLo = Math.max(lo - 13, 48), bassLo = Math.max(lo - 25, 36);
+  const tonic = h.key.tonic, t3 = (tonic + (h.key.minor ? 3 : 4)) % 12;
+  const spans = [{ b: -countIn, d: (h.chords[0]?.b ?? h.offset) + countIn, pcs: [tonic, t3, (tonic + 7) % 12] }, ...h.chords];
+  return spans.map((c) => {
+    const triad = c.pcs.slice(0, 3).map((p) => above(p, chordLo));
+    if (c.pcs[3] !== undefined) triad.push(above(c.pcs[3], chordLo));
+    return { c, triad, root: above(c.pcs[0], bassLo), fifth: above(c.pcs[2], bassLo), first: h.offset + Math.ceil(c.b - h.offset - EPS) };
+  });
+}
+
+/**
  * The notes of a gentle piano accompaniment, in beats from the song's first note:
  * [{ m, b, d, v }] with v a loudness from 0 to 1 (the engine scales it far below the melody).
  * 4/4: bass on 1, chord on 2, bass (fifth) on 3, chord on 4. 3/4: bass on 1, chord on 2 and 3.
@@ -165,17 +183,9 @@ const above = (p, lo) => lo + ((p - lo) % 12 + 12) % 12;
  * below C2), so its pitches differ from the sung ones and the pitch detector is not fooled into scoring them.
  */
 export function accompany(h, notes, countIn = 4) {
-  const lo = Math.min(...notes.map((n) => n.m));
-  const chordLo = Math.max(lo - 13, 48), bassLo = Math.max(lo - 25, 36);
   const { meter, offset } = h;
-  const tonic = h.key.tonic, t3 = (tonic + (h.key.minor ? 3 : 4)) % 12;
-  const spans = [{ b: -countIn, d: (h.chords[0]?.b ?? offset) + countIn, pcs: [tonic, t3, (tonic + 7) % 12] }, ...h.chords];
   const out = [];
-  for (const c of spans) {
-    const triad = c.pcs.slice(0, 3).map((p) => above(p, chordLo)), root = above(c.pcs[0], bassLo), fifth = above(c.pcs[2], bassLo);
-    if (c.pcs[3] !== undefined) triad.push(above(c.pcs[3], chordLo)); // V7 adds its seventh
-    // Every beat of the span on the bar grid; a span starting mid-beat (an odd pickup) begins on its next beat.
-    const first = offset + Math.ceil(c.b - offset - EPS);
+  for (const { c, triad, root, fifth, first } of voiced(h, notes, countIn)) {
     for (let b = first; b < c.b + c.d - EPS; b++) {
       const q = ((b - offset) % meter + meter) % meter, len = Math.min(meter === 4 ? 2 : 3, c.b + c.d - b);
       if (q === 0) out.push({ m: root, b, d: len, v: 1 });

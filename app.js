@@ -1,10 +1,11 @@
 import { midiName } from './pitch.js';
 import './mascot.js';
-import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, beatTiming } from './game.js';
 import { harmonize, chart } from './harmony.js';
+import { styleFor } from './band.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
 translatePage();
@@ -727,6 +728,7 @@ async function songIntro(g, sg) {
     : k > 0 ? tn(k, '{by}. Moved {n} half step up.', '{by}. Moved {n} half steps up.', { by: t(sg.by) })
     : tn(-k, '{by}. Moved {n} half step down.', '{by}. Moved {n} half steps down.', { by: t(sg.by) }));
   act({ title: sg.title, text: '' });
+  preloadBand(styleFor(sg, XMAS.has(sg.id))); // the band's samples load while the options are read
   const keyInfo = h('span', { className: 'keyinfo' });
   const showKey = () => {
     const lo = sg.lo + key, hi = sg.hi + key, fits = lo >= settings.low && hi <= settings.high;
@@ -754,7 +756,7 @@ async function songIntro(g, sg) {
   showKey();
   $('#actQuiz').append(h('div', { className: 'karaoke-opts' },
     h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
-    h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Piano accompaniment')}`),
+    h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Band accompaniment')}`),
     h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.5', 'Very slow'], ['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
       h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name)))))));
   const labels = [t('Start: {tier}', { tier: t(TIER_NAME[next]) }), ...(next < 4 ? [t('Skip to sing')] : [])];
@@ -848,7 +850,7 @@ async function singSong(g, sg, notes, beat) {
     const shift = notes[0].m - sg.notes[0].m;
     const backing = !(settings.kBacking ?? true) ? false : sg.chords ? chart(sg.chords, { meter: sg.meter, offset: sg.offset, shift })
       : harmonize(notes, sg.meter ? { meter: sg.meter, offset: sg.offset } : {});
-    const res = await g(song(notes, beat, { guide: settings.kGuide, backing }));
+    const res = await g(song(notes, beat, { guide: settings.kGuide, backing, band: styleFor(sg, XMAS.has(sg.id)) }));
     res.forEach((x, k) => recordNote(stats, notes[k].m, x.score, x.cents));
     tally('songs');
     // Weighted by length: passing notes shorter than the detector's window would otherwise drag the score down.

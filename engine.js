@@ -2,6 +2,7 @@
 import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
 import { t, num } from './i18n.js';
 import { harmonize, accompany } from './harmony.js';
+import { arrange, bandReady, loadBand, playBand } from './band.js';
 
 const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
 // Songs zoom in so each syllable on its bar has room to be large: fewer seconds across the screen.
@@ -188,18 +189,30 @@ export async function phrase(notes, beat, { listen = true, cue: playCue = true }
 
 // Loudness of the accompaniment's bass (its chord notes play at half): under the guide melody's 0.12.
 const BACKING_VOL = 0.05;
+// The sampled band's master level, set by ear and by the mic-bleed check: clearly under the guide melody.
+const BAND_VOL = 1.6;
 
-// A sing-along: four count-in clicks, then the notes with their syllables on the bars.
+// Starts fetching a band style's samples (the song's start screen calls it), so they are ready when singing starts.
+export const preloadBand = (style) => { if (eng.ctx && style) loadBand(eng.ctx, style); };
+
+// A sing-along: a one-bar count-in, then the notes with their syllables on the bars.
 // guide plays the melody softly; through a speaker the mic hears it too, so headphones keep the score honest.
-// backing adds a quiet piano accompaniment: true works the chords out from the notes, or pass harmonize(notes)
-// from harmony.js. It starts with the count-in on the tonic chord, and stays below the melody's register.
-export async function song(notes, beat, { guide = true, backing = false } = {}) {
+// backing adds an accompaniment: true works the chords out from the notes, or pass harmonize(notes) or chart()
+// from harmony.js. With band (a style from band.js) and its samples loaded, a sampled band plays it, counting
+// in on the rim over the tonic chord; otherwise the synth piano plays it after four clicks. Either stays below
+// the melody's register.
+export async function song(notes, beat, { guide = true, backing = false, band = null } = {}) {
   await micReady();
+  // Samples still loading: wait a moment for them, then go on without.
+  if (backing && band && !bandReady(band)) await Promise.race([loadBand(eng.ctx, band), new Promise((r) => setTimeout(r, 1500))]);
   const t0 = now() + 0.4, start = t0 + 4 * beat;
-  for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
-  if (backing) {
-    for (const e of accompany(backing === true ? harmonize(notes) : backing, notes, 4))
-      voice(e.m, start + e.b * beat, e.d * beat * 0.95, BACKING_VOL * e.v, bus);
+  const h = backing && (backing === true ? harmonize(notes) : backing);
+  if (h && band && bandReady(band)) {
+    const tok = session;
+    playBand(eng.ctx, bus, arrange(h, notes, band, 4), start, beat, BAND_VOL, () => tok === session);
+  } else {
+    for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
+    if (h) for (const e of accompany(h, notes, 4)) voice(e.m, start + e.b * beat, e.d * beat * 0.95, BACKING_VOL * e.v, bus);
   }
   targets = notes.map((n) => {
     const a = start + n.b * beat, len = n.d * beat * 0.92;
