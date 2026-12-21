@@ -54,6 +54,7 @@ uniform vec4 uView;    // canvas px per box, canvas height px, box x of canvas l
 uniform vec4 uBound;   // world centre xyz, radius
 uniform vec4 uShadow;  // ground x, z, radius, strength
 uniform float uLid, uTilt, uJoy, uHat, uQuality;
+uniform vec2 uWing;    // lift of the left and right wing, degrees
 #define JP(J) ((uJ[J] * vec4(p, 1.0)).xyz)
 
 float sdEllipsoid(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / k1; }
@@ -101,7 +102,8 @@ vec3 toSrgb(vec3 c) { return sqrt(max(c, 0.0)); }
 
 vec3 shade(vec3 p, vec3 rd) {
   vec4 m; mapMat(p, m);
-  vec3 n = calcNormal(p);
+  vec3 n0 = calcNormal(p);
+  vec3 n = fluffNormal(p, n0, ${FRAME.boxUnits.toFixed(3)} / uView.x);
   vec3 v = -rd;
   vec3 alb = toLin(m.rgb);
   float kind = m.a;
@@ -109,7 +111,7 @@ vec3 shade(vec3 p, vec3 rd) {
   vec3 key = normalize(-0.4 * uCamR + 0.8 * uCamU - 0.85 * uCamF);
   vec3 fill = normalize(0.8 * uCamR + 0.1 * uCamU - 0.4 * uCamF);
   vec3 rimDir = normalize(0.35 * uCamR + 0.5 * uCamU + 0.9 * uCamF);
-  float occ = ao(p, n);
+  float occ = ao(p, n0);
   float sh = uQuality > 0.0 ? softShadow(p + n * 0.01, key) : 1.0;
   float wrap = clamp((dot(n, key) + 0.45) / 1.45, 0.0, 1.0);
   vec3 col = alb * vec3(1.05, 0.98, 0.9) * 1.25 * wrap * mix(0.7, 1.0, sh);
@@ -121,10 +123,11 @@ vec3 shade(vec3 p, vec3 rd) {
   float rim = fres * clamp(0.3 + dot(n, rimDir), 0.0, 1.0);
   vec3 hv = normalize(key + v);
   if (kind < 0.5) {
-    // Feathers: soft velvety sheen at grazing angles, no hard highlight.
-    col += rim * vec3(0.75, 0.82, 1.0) * 0.55;
-    col += alb * fres * 0.25 * occ;
-    col += vec3(1.0, 0.95, 0.85) * pow(max(dot(n, hv), 0.0), 18.0) * 0.06 * sh;
+    // Feathers: a soft fuzz of light caught at grazing angles, tinted by the plumage, and only a
+    // broad, faint sheen, so the bird reads as down rather than plastic.
+    col += rim * mix(vec3(0.75, 0.82, 1.0), alb * 2.5 + 0.2, 0.5) * 0.45;
+    col += alb * fres * 0.45 * occ;
+    col += vec3(1.0, 0.95, 0.85) * pow(max(dot(n, hv), 0.0), 6.0) * 0.025 * sh;
   } else if (kind < 1.5) {
     // Eye: a glossy black bead with a big catch-light and a small second one.
     vec3 r = reflect(rd, n);
@@ -223,7 +226,7 @@ export function getRenderer() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uQuality'])
+    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uQuality', 'uWing'])
       U[n] = gl.getUniformLocation(prog, n);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     shared = { gl, canvas, U, draw };
@@ -235,7 +238,8 @@ export function getRenderer() {
 }
 
 // Draws one bird into ctx (a 2D context on the bird's own canvas, sized w × h device px).
-// f: { inv (joint inverse matrices), cam, bound [x,y,z,r], shadow [x,z,r,s], lid, tilt, joy, hat, quality }
+// f: { inv (joint inverse matrices), cam, bound [x,y,z,r], shadow [x,z,r,s], lid, tilt, joy, hat, quality,
+//      wing [left, right] lift in degrees }
 function draw(ctx, w, h, pxPerBox, f) {
   const { gl, canvas, U } = shared;
   if (gl.isContextLost()) return;
@@ -258,6 +262,7 @@ function draw(ctx, w, h, pxPerBox, f) {
   gl.uniform1f(U.uJoy, f.joy);
   gl.uniform1f(U.uHat, f.hat ? 1 : 0);
   gl.uniform1f(U.uQuality, f.quality);
+  gl.uniform2fv(U.uWing, f.wing ?? [0, 0]);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

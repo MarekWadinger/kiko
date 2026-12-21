@@ -96,11 +96,11 @@ export const MOODS = {
       'wingL.rz': [[0, 4]],
     },
   },
-  // Near wing raised high, waving hello.
+  // Near wing raised high and turned to show its fanned feathers, waving hello.
   wave: {
     dur: 0.84, still: 0.42,
     tracks: {
-      'wingL.ry': [[0, 65]],
+      'wingL.ry': [[0, 40]],
       'wingL.rz': loop(0.84, [[0, 78], [0.42, 122, 'sine'], [0.84, 78, 'sine']]),
       'head.rz': [[0, 9]],
       'head.rx': [[0, -7]],
@@ -148,7 +148,7 @@ export const ACTIONS = {
   wave: {
     dur: 1.7, mood: 0.3,
     tracks: {
-      'wingL.ry': env(0, 0.25, 1.4, 1.7, 65),
+      'wingL.ry': env(0, 0.25, 1.4, 1.7, 40),
       'wingL.rz': [[0, 0], [0.3, 85, 'out'], [0.48, 125], [0.66, 85], [0.84, 125], [1.02, 85], [1.2, 120], [1.38, 85], [1.7, 0]],
       'head.rz': env(0, 0.3, 1.4, 1.7, 10),
       'head.ry': env(0, 0.3, 1.4, 1.7, 10),

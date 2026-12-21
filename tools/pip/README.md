@@ -8,6 +8,7 @@ Stills and videos of Pip, the robin mascot, straight from the live 3D bird in [m
 - [Requirements](#requirements): uv and ffmpeg
 - [Stills](#stills): [`render.py`](render.py), including screenshots of the real app
 - [Videos](#videos): [`record.py`](record.py)
+- [Speed and before/after](#speed-and-beforeafter): [`bench.py`](bench.py) and [`before_after.py`](before_after.py)
 - [Output](#output): git-ignored
 
 ## How the 3D bird is built
@@ -27,7 +28,7 @@ Each bird draws into its own small canvas; birds off screen or on a hidden page 
 
 ## Changing the model
 
-The contract is at the top of [pip3d-model.js](../../pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`), defines `map`, `mapMat` and `mapShadow` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `eyeL`, `eyeR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
+The contract is at the top of [pip3d-model.js](../../pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`) and the wing lift (`uWing`), defines `map`, `mapMat`, `mapShadow` and `fluffNormal` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `eyeL`, `eyeR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
 
 ## Changing an animation
 
@@ -84,6 +85,22 @@ Writes H.264 (yuv420p) MP4s at 2× scale on the app's dark background to **tools
 Name clips to record only those, for example `record.py front-nod festive-side-hop turntable`. `--jobs N` sets how many record at once (default 3).
 
 The clips play [mascot-demo.html](../../mascot-demo.html) with `?reel`, `?reel=<name>`, `&view=<view>`, `&size=600` and `&festive`; open those URLs in a browser to watch live. The demo page itself has view buttons, a yaw slider and drag-to-rotate.
+
+## Speed and before/after
+
+```sh
+uv run --with playwright==1.66.1 python tools/pip/bench.py
+```
+
+Prints the milliseconds per frame of one 150 px bird (`--size PX`) in several moods, at full quality and at the stepped-down quality a slow GPU gets. `--root DIR` times another checkout, such as an older commit unpacked with `git archive`; keep a frame under about 5 ms at 150 px.
+
+```sh
+uv run --with playwright==1.66.1 python tools/pip/render.py --out tools/pip/out/stills/before --root OLD_CHECKOUT
+uv run --with playwright==1.66.1 python tools/pip/render.py
+uv run --with playwright==1.66.1 python tools/pip/before_after.py
+```
+
+Writes **compare-before-after.png** to **tools/pip/out/stills/**: the 300 px idle bird from the front, three-quarter and side, before above after. `--mood` picks another mood.
 
 ## Output
 

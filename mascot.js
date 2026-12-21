@@ -297,6 +297,7 @@ class SingBird3D extends HTMLElement {
       joy: pose['eyes.joy'] ?? 0,
       hat: this.hasAttribute('festive'),
       quality: level > 0 ? 0 : 1,
+      wing: [pose['wingL.rz'] ?? 0, pose['wingR.rz'] ?? 0],
     });
 
     // Fly-in moves the whole picture, so it can start far outside the canvas.
