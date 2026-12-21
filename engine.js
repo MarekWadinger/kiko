@@ -1,8 +1,11 @@
 // Audio in and out, the live pitch graph, and sung phrases with scoring.
 import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
 import { t, num } from './i18n.js';
+import { harmonize, accompany } from './harmony.js';
 
 const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
+// Songs zoom in so each syllable on its bar has room to be large: fewer seconds across the screen.
+const WORDS_PAST = 0.9, WORDS_FUTURE = 2.1;
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const READ_LAG = 0.08; // seconds
 export const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
@@ -20,6 +23,11 @@ export const token = () => session;
 // Resolves like p, but throws Cancelled if cancel() ran meanwhile, which ends the flow awaiting it.
 export const guard = (tok, p) => p.then((v) => { if (tok !== session) throw new Cancelled(); return v; });
 export const now = () => eng.ctx.currentTime;
+// Sound reaches the ear this long after it is scheduled (iPhone speaker ~0.05 s, Bluetooth up to ~0.3 s).
+// The speaker test measures it per device into eng.lag; until then the browser's own estimate.
+const lag = () => eng.lag ?? Math.min(0.4, (eng.ctx.outputLatency || 0) + (eng.ctx.baseLatency || 0));
+// The audible time: bars, the playhead and scoring run on it, so a note's bar arrives with its sound.
+export const clock = () => now() - lag();
 const sleepUntil = (t) => new Promise((r) => waiters.push({ t, r }));
 export const sleep = (sec) => sleepUntil(now() + sec);
 export const watch = (f) => { temp.add(f); return () => temp.delete(f); };
@@ -39,22 +47,41 @@ export function cancel() {
   if (eng.ctx) newBus();
 }
 
-// A soft piano-ish tone: harmonics make low bass notes audible on phone speakers.
-export function tone(m, when, dur, vol = 0.35) {
-  const f = midiToFreq(m), g = eng.ctx.createGain();
-  g.connect(bus);
+// An electric-piano voice: a fast strike, an exponential fall to a soft sustain, and a tone that mellows as it
+// rings (a closing low-pass). Its harmonics keep low notes audible on phone speakers. The partials are exact
+// multiples (a PeriodicWave), and the two chorus copies sit ±3 cents around it, so the pitch the app scores
+// against stays exact. The wave is built once per context.
+const PARTIALS = [0, 1, 0.5, 0.28, 0.14, 0.09, 0.05, 0.03];
+let wave = null, waveCtx = null;
+function voice(m, when, dur, vol, dest) {
+  const ctx = eng.ctx, f = midiToFreq(m);
+  if (waveCtx !== ctx) { wave = ctx.createPeriodicWave(new Float32Array(PARTIALS.length), Float32Array.from(PARTIALS)); waveCtx = ctx; }
+  const g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 0.4;
+  lp.frequency.setValueAtTime(Math.min(9000, Math.max(1800, f * 10)), when);
+  lp.frequency.setTargetAtTime(Math.min(6000, Math.max(900, f * 3)), when + 0.005, 0.3);
+  lp.connect(g).connect(dest);
+  const peak = vol / 1.3; // the chorus copies add up to 0.3 on top
   g.gain.setValueAtTime(0, when);
-  g.gain.linearRampToValueAtTime(vol, when + 0.02);
-  g.gain.setTargetAtTime(vol * 0.5, when + 0.05, 0.4);
-  g.gain.setTargetAtTime(0, when + dur - 0.06, 0.02);
-  [1, 0.5, 0.3, 0.15].forEach((a, i) => {
-    const o = eng.ctx.createOscillator(), og = eng.ctx.createGain();
-    o.frequency.value = f * (i + 1);
-    og.gain.value = a / 2;
-    o.connect(og).connect(g);
+  g.gain.linearRampToValueAtTime(peak, when + 0.005);
+  g.gain.setTargetAtTime(peak * 0.35, when + 0.005, 0.5);
+  g.gain.setTargetAtTime(0, Math.max(when + 0.01, when + dur - 0.05), 0.04);
+  for (const [cents, a] of [[0, 1], [3, 0.15], [-3, 0.15]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.setPeriodicWave(wave);
+    o.frequency.value = f;
+    o.detune.value = cents;
+    og.gain.value = a;
+    o.connect(og).connect(lp);
     o.start(when);
-    o.stop(when + dur + 0.2);
-  });
+    o.stop(when + dur + 0.3);
+  }
+}
+
+// A reference note on the app's piano. Kept as (m, when, dur, vol) for every caller.
+export function tone(m, when, dur, vol = 0.35) {
+  voice(m, when, dur, vol, bus);
 }
 
 // iPhone order: the microphone first, then the AudioContext. Opening the mic switches the iOS audio
@@ -73,7 +100,7 @@ export async function startAudio() {
   eng.ctx.resume().catch(() => {});
   newBus();
   if (stream) connectMic(stream);
-  last = now();
+  last = clock();
   requestAnimationFrame(loop);
 }
 
@@ -159,12 +186,21 @@ export async function phrase(notes, beat, { listen = true, cue: playCue = true }
   return sing.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
 }
 
+// Loudness of the accompaniment's bass (its chord notes play at half): under the guide melody's 0.12.
+const BACKING_VOL = 0.05;
+
 // A sing-along: four count-in clicks, then the notes with their syllables on the bars.
 // guide plays the melody softly; through a speaker the mic hears it too, so headphones keep the score honest.
-export async function song(notes, beat, { guide = true } = {}) {
+// backing adds a quiet piano accompaniment: true works the chords out from the notes, or pass harmonize(notes)
+// from harmony.js. It starts with the count-in on the tonic chord, and stays below the melody's register.
+export async function song(notes, beat, { guide = true, backing = false } = {}) {
   await micReady();
   const t0 = now() + 0.4, start = t0 + 4 * beat;
   for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
+  if (backing) {
+    for (const e of accompany(backing === true ? harmonize(notes) : backing, notes, 4))
+      voice(e.m, start + e.b * beat, e.d * beat * 0.95, BACKING_VOL * e.v, bus);
+  }
   targets = notes.map((n) => {
     const a = start + n.b * beat, len = n.d * beat * 0.92;
     if (guide) tone(n.m, a, len, 0.12);
@@ -179,7 +215,7 @@ export async function song(notes, beat, { guide = true } = {}) {
 function loop() {
   requestAnimationFrame(loop);
   if (performance.now() > wakeAt) { wakeAt = performance.now() + 1000; revive(); }
-  const t = now(), dt = Math.min(t - last, 0.1);
+  const t = clock(), dt = Math.min(t - last, 0.1);
   last = t;
 
   let m = null;
@@ -290,7 +326,8 @@ function draw(t) {
   g.clearRect(0, 0, W, H);
   const { lo, hi } = eng.view, rowH = H / (hi - lo + 1);
   const y = (m) => H - ((m - lo + 0.5) / (hi - lo + 1)) * H;
-  const x = (s) => ((s - t + PAST) / (PAST + FUTURE)) * W;
+  const past = eng.words ? WORDS_PAST : PAST, span = past + (eng.words ? WORDS_FUTURE : FUTURE);
+  const x = (s) => ((s - t + past) / span) * W;
 
   g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
   g.textBaseline = 'middle';
@@ -305,7 +342,16 @@ function draw(t) {
     if (x1 < 0 || x0 > W) continue;
     g.fillStyle = s.listen ? '#ffffff30' : s.score === undefined ? '#7c7cffb3' : scoreColor(s.score);
     g.fillRect(x0, y(s.midi) - rowH * 0.45, x1 - x0, rowH * 0.9);
-    if (s.w) { g.fillStyle = '#fff'; g.fillText(s.w, x0, y(s.midi) + rowH * 0.45 + 10); }
+    if (s.w) {
+      // The syllable sings under its bar: gold while it is due, dim once past. It may squeeze up to the next word, never into it.
+      const next = targets.find((o) => o.w && o.t0 > s.t0 && o.listen === s.listen);
+      const room = next ? x(next.t0) - x0 - 6 : W;
+      const below = y(s.midi) + rowH * 0.45 + 20, ty = below > H - 14 ? y(s.midi) - rowH * 0.45 - 20 : below;
+      g.font = `800 ${eng.words ? 30 : 17}px system-ui`;
+      g.fillStyle = t >= s.t0 && t <= s.t1 ? '#ffd166' : t > s.t1 ? '#ffffff70' : '#fff';
+      g.fillText(s.w, x0, ty, Math.max(24, room));
+      g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
+    }
     else if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
     if (s.score !== undefined && !s.w) { // songs show the verdict by colour only: their notes are too short for labels
       g.fillStyle = '#fff';

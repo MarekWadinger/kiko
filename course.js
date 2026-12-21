@@ -308,6 +308,46 @@ export const KARAOKE = [...KARAOKE_SRC, ...SK_SONGS, ...CLASSIC_SONGS].map(parse
 // Half steps to move a song so its middle sits in the middle of the singer's range.
 export const songKey = (song, lo, hi) => Math.round((lo + hi) / 2 - (song.lo + song.hi) / 2);
 
+// The learning ladder: 1 hum note by note, 2 hum line by line, 3 sing line by line, 4 sing along.
+// Tier 4 keeps the id it always had, so stars earned before the ladder still count.
+export const tierId = (id, n) => (n === 4 ? `song:${id}` : `song:${id}:t${n}`);
+const tierStarred = (lessons, id, n) => starred(lessons, tierId(id, n));
+// Tier 1 and the sing-along are always open. Tiers 2 and 3 open with a star on the tier before, or on
+// any later one: someone who already sang the song needn't climb back up.
+export const tierOpen = (lessons, id, n) => n === 1 || n === 4 || [1, 2, 3, 4].some((k) => k >= n - 1 && tierStarred(lessons, id, k));
+// The tier after the highest one with a star: 1 for a new song, 4 once the song is sung.
+export function nextTier(lessons, id) {
+  let n = 4;
+  while (n > 0 && !tierStarred(lessons, id, n)) n--;
+  return Math.min(4, n + 1);
+}
+
+// Tier 1 steps as lists of note indices: repeats of one pitch within a lyric line are hummed as one
+// held note, at most three of them. Twinkle "C C G G A A G" -> [[0, 1], [2, 3], [4, 5], [6]].
+export function noteSteps(notes) {
+  const steps = [];
+  notes.forEach((n, k) => {
+    const s = steps.at(-1), p = notes[k - 1];
+    if (s && s.length < 3 && p.m === n.m && p.line === n.line) s.push(k);
+    else steps.push([k]);
+  });
+  return steps;
+}
+
+// Tiers 2 and 3: one phrase per lyric line, split evenly when longer than max notes.
+// Each phrase: { line, idx: note indices, notes: [{m, b, d, w}] with b counted from the phrase start }.
+export function songPhrases(notes, max = 12) {
+  const lines = [];
+  notes.forEach((n, k) => { if (lines.at(-1)?.line !== n.line) lines.push({ line: n.line, idx: [] }); lines.at(-1).idx.push(k); });
+  return lines.flatMap(({ line, idx }) => {
+    const parts = Math.ceil(idx.length / max), size = Math.ceil(idx.length / parts);
+    return Array.from({ length: parts }, (_, i) => {
+      const part = idx.slice(i * size, (i + 1) * size), b0 = notes[part[0]].b;
+      return { line, idx: part, notes: part.map((k) => ({ ...notes[k], b: notes[k].b - b0 })) };
+    });
+  });
+}
+
 export const XMAS = new Set([...SK_SONGS.filter((s) => s.cat === 'sk-xmas').map((s) => s.id), 'silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld']);
 
 // 1 easy, 2 medium, 3 hard: from the span, the shortest notes and the widest leap.

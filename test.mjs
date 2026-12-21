@@ -145,3 +145,50 @@ assert.ok(week.size >= 3, 'quests vary from day to day');
 assert.ok(questsDone(qa, { xp: 999, songs: 9, perfect: 99, lessons: 9, steady: 9, combo: 99, sec: 999 }));
 assert.ok(!questsDone(qa, {}));
 console.log('quests ok');
+
+// ---------- song ladder ----------
+const { tierId, tierOpen, nextTier, noteSteps, songPhrases } = await import('./course.js');
+assert.equal(tierId('twinkle', 4), 'song:twinkle', 'tier 4 keeps the old id');
+assert.equal(tierId('twinkle', 2), 'song:twinkle:t2');
+assert.deepEqual([1, 2, 3, 4].map((n) => tierOpen({}, 'twinkle', n)), [true, false, false, true], 'a new song opens tiers 1 and 4');
+assert.deepEqual([1, 2, 3, 4].map((n) => tierOpen({ 'song:twinkle:t1': { stars: 1 } }, 'twinkle', n)), [true, true, false, true]);
+assert.ok(!tierOpen({ 'song:twinkle:t1': { stars: 0 } }, 'twinkle', 2), 'no star, no next tier');
+assert.ok(tierOpen({ 'song:twinkle': { stars: 2 } }, 'twinkle', 3), 'a sung song opens every tier');
+assert.equal(nextTier({}, 'twinkle'), 1);
+assert.equal(nextTier({ 'song:twinkle:t1': { stars: 1 }, 'song:twinkle:t2': { stars: 3 } }, 'twinkle'), 3);
+assert.equal(nextTier({ 'song:twinkle': { stars: 1 } }, 'twinkle'), 4, 'progress from before the ladder');
+assert.deepEqual(noteSteps(tw.notes).slice(0, 4), [[0, 1], [2, 3], [4, 5], [6]], 'repeated pitches are one step');
+for (const sg of KARAOKE) {
+  const steps = noteSteps(sg.notes);
+  assert.deepEqual(steps.flat(), sg.notes.map((_, k) => k), `${sg.id}: tier 1 covers every note once`);
+  assert.ok(steps.every((s) => s.length <= 3 && s.every((k) => sg.notes[k].m === sg.notes[s[0]].m && sg.notes[k].line === sg.notes[s[0]].line)), `${sg.id}: a step is one pitch on one line`);
+  const ph = songPhrases(sg.notes);
+  assert.deepEqual(ph.flatMap((p) => p.idx), sg.notes.map((_, k) => k), `${sg.id}: phrases cover every note once`);
+  assert.ok(ph.every((p) => p.notes.length <= 12 && p.notes[0].b === 0 && p.notes.every((n) => n.line === p.line)), `${sg.id}: short phrases from one line, timed from their start`);
+}
+assert.deepEqual(songPhrases(tw.notes).map((p) => p.notes.length), [7, 7, 7, 7, 7, 7], 'twinkle: one phrase per line');
+console.log('song ladder ok');
+
+// ---------- harmony ----------
+const { harmonize, accompany, detectKey, detectMeter } = await import('./harmony.js');
+const chordsOf = (id, shift = 0) => harmonize(byId(id).notes.map((n) => ({ ...n, m: n.m + shift })));
+const twH = chordsOf('twinkle');
+assert.deepEqual(twH.key, { tonic: 0, minor: false }, 'twinkle is in C major');
+assert.deepEqual([twH.meter, twH.offset], [4, 0]);
+// Twin-kle twin-kle | lit-tle star, | how I won-der | what you are: C | F C | F C | G C
+assert.deepEqual(twH.chords.slice(0, 7).map((c) => c.name), ['C', 'F', 'C', 'F', 'C', 'G', 'C']);
+assert.deepEqual(twH.chords.slice(-2).map((c) => c.name), ['G7', 'C'], 'twinkle ends on a V7-I cadence');
+assert.deepEqual(chordsOf('twinkle', 3).chords.map((c) => c.deg), twH.chords.map((c) => c.deg), 'moving the key moves the chords with it');
+assert.equal(chordsOf('twinkle', 3).chords[0].name, 'Eb');
+assert.equal(chordsOf('silent').meter, 3, 'Silent Night is in 3');
+assert.equal(chordsOf('tannenbaum').offset, 0.5, 'O Tannenbaum starts with an eighth-note pickup');
+assert.deepEqual(detectKey(byId('sk-isla-sova').notes), { tonic: 10, minor: true }, 'Išla sova is in B♭ minor');
+assert.deepEqual(detectKey(byId('cl-muss-i-denn').notes), { tonic: 9, minor: false }, 'Muss i denn ends on the third but is in A major');
+assert.equal(detectMeter(byId('jingle').notes).meter, 4);
+for (const sg of KARAOKE) {
+  const hh = harmonize(sg.notes), acc = accompany(hh, sg.notes);
+  assert.ok(hh.chords.length > 0 && hh.chords.every((c, i, a) => c.d > 0 && (!i || Math.abs(a[i - 1].b + a[i - 1].d - c.b) < 1e-6)), `${sg.id}: chords follow each other without gaps`);
+  assert.ok(acc.every((e) => e.b >= -4 && e.m >= 36 && e.m < Math.max(sg.lo, 60) && e.v > 0), `${sg.id}: backing stays below the melody, or below middle C for a low one`);
+  assert.ok(acc.some((e) => e.b < 0), `${sg.id}: the count-in has the tonic chord`);
+}
+console.log('harmony ok');

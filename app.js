@@ -1,7 +1,8 @@
 import { midiName } from './pitch.js';
 import './mascot.js';
-import { eng, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
-import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { echo } from './songlearn.js';
+import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
@@ -99,7 +100,10 @@ function pipSays(b, mood, text) {
   b.setAttribute('mood', mood);
   if (text) b.say(text, 3200);
 }
-function act({ title, step = '', text = '', stage = false, progress = null }) {
+function act({ title, step = '', text = '', stage = false, lyrics = false, words = false, progress = null }) {
+  $('#act').classList.toggle('lyrics', lyrics); // a smaller graph leaves room for large lyrics
+  $('#act').classList.toggle('words', words); // words ride large on their bars, so the graph gets the room
+  eng.words = words;
   $('#actPip').setAttribute('mood', stage ? 'sing' : 'idle');
   $('#actTitle').textContent = title;
   $('#actStep').textContent = step;
@@ -519,25 +523,38 @@ async function speakerTest() {
   act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
   await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
   await micReady();
-  const saved = eng.offset, misses = [];
+  const saved = eng.offset, misses = [], delays = [];
   let peak = -Infinity;
   eng.offset = 0;
   for (const [i, m] of [57, 45, 69].entries()) {
     act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Speaker test {i}/3: stay quiet while the phone plays {note}…', { i: i + 1, note: midiName(m) }) });
-    tone(m, now() + 0.05, 1.8, 0.7);
+    // The previous test note must have died away, or its tail would count as this one arriving at once.
+    for (let k = 0; k < 40 && eng.clarity >= 0.7; k++) await wait(50);
+    const at = now() + 0.05;
+    let heardAt = null;
+    const stopLag = watch(() => { if (heardAt === null && eng.clarity >= 0.7) heardAt = now(); });
+    tone(m, at, 1.8, 0.7);
     await wait(500);
     const r = await record(1.1);
+    stopLag();
+    if (heardAt !== null && heardAt - at < 0.8) delays.push(heardAt - at);
     peak = Math.max(peak, r.peakDb);
     if (r.pitch !== null && r.heard > 0.3) misses.push((r.pitch - m) * 100);
   }
+  // The round trip also holds the mic's own delay and the detector's window; READ_LAG-sized, so take that off.
+  if (delays.length >= 2) {
+    eng.lag = settings.audioLag = Math.max(0, Math.min(0.5, [...delays].sort((a, b) => a - b)[delays.length >> 1] - 0.08));
+    persist();
+  }
+  const delayNote = delays.length >= 2 ? ` · ${t('sound delay {ms} ms', { ms: Math.round(eng.lag * 1000) })}` : '';
   const med = misses.length ? [...misses].sort((a, b) => a - b)[misses.length >> 1] : null;
   if (misses.length >= 2 && Math.abs(med) < 300) { // octave slips are a different problem, not a calibration
     eng.offset = Math.abs(med) >= 15 ? -Math.round(med) : 0;
     settings.centsOffset = eng.offset;
     persist();
     const n = Math.abs(Math.round(med));
-    return { text: t(!eng.offset ? 'Speaker test: pitch accurate to {n} cents.' : med > 0 ? 'Speaker test: this phone hears sharp by {n} cents, now corrected.' : 'Speaker test: this phone hears flat by {n} cents, now corrected.', { n }),
-      report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢` };
+    return { text: t(!eng.offset ? 'Speaker test: pitch accurate to {n} cents.' : med > 0 ? 'Speaker test: this phone hears sharp by {n} cents, now corrected.' : 'Speaker test: this phone hears flat by {n} cents, now corrected.', { n }) + delayNote,
+      report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢, delays ${delays.map((d) => Math.round(d * 1000)).join(', ')} ms` };
   }
   eng.offset = saved;
   if (peak < -60) return { text: t("Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone's own speaker. No correction needed."), report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
@@ -627,13 +644,31 @@ $('#micGo').onclick = () => run(setupVoice);
 $('#setupNudgeBtn').onclick = () => run(setupVoice);
 
 // ---------- sing along ----------
-const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) => {
+// One lyric line: syllables before `from` are sung, from..to are the current note or notes.
+const lyricLine = (sg, line, from, to = from) => h('span', {}, ...sg.lines[line].map((w, i) => {
   const k = sg.notes.findIndex((n) => n.line === line) + i;
-  return h('span', { className: k < at ? 'sung' : k === at ? 'now' : '' }, w === '_' ? '' : w.endsWith('-') ? w.slice(0, -1) : `${w} `);
+  return h('span', { className: k < from ? 'sung' : k <= to ? 'now' : '' }, w === '_' ? '' : w.endsWith('-') ? w.slice(0, -1) : `${w} `);
 }));
+// The current line large, the next one smaller under it. Returns show(line, from, to) or show(node).
+function lyricBox(sg) {
+  const lyric = h('div', { className: 'lyric' }), nextL = h('div', { className: 'lyric next' });
+  $('#actQuiz').append(lyric, nextL);
+  return (line, from, to = from) => {
+    if (line instanceof Node) { lyric.replaceChildren(line); return; }
+    lyric.replaceChildren(lyricLine(sg, line, from, to));
+    nextL.replaceChildren(sg.lines[line + 1] ? lyricLine(sg, line + 1, -1) : '');
+  };
+}
 
-async function singAlong(g, sg) {
-  const auto = songKey(sg, settings.low, settings.high), id = `song:${sg.id}`;
+// The learning ladder, tier 1 to 4 (course.js tierId, tierOpen, nextTier).
+const TIER_NAME = ['', 'Note by note', 'Hum each line', 'Sing each line', 'Sing along'];
+const TIER_HOW = ['', 'I play a note, you hum it back. Missed it? I play it again.', 'I play a line, then wait while you hum it back.',
+  'I play a line, then wait while you sing it back with the words.', 'The whole song in time, with the words.'];
+const TIER_ICON = ['', '🎵', '🐝', '🗣️', '🎤'];
+
+// The song's start screen: the ladder, the key and the options. Resolves with the tier to play and the key.
+async function songIntro(g, sg) {
+  const auto = songKey(sg, settings.low, settings.high);
   settings.kShift ??= {};
   let key = auto + (settings.kShift[sg.id] ?? 0);
   const moved = (k) => (k === 0 ? t('{by}. In its original key.', { by: t(sg.by) })
@@ -650,56 +685,131 @@ async function singAlong(g, sg) {
     if (!settings.kShift[sg.id]) delete settings.kShift[sg.id];
   };
   const shift = (d) => () => { key += d; showKey(); tone(sg.notes[0].m + key, now(), 0.5); };
-  $('#actQuiz').append(h('div', { className: 'row keyrow' },
+  const next = nextTier(stats.lessons, sg.id);
+  let pickTier;
+  const picked = new Promise((r) => { pickTier = r; });
+  const ladder = h('div', { className: 'ladder' }, ...[1, 2, 3, 4].map((n) => {
+    const st = stats.lessons[tierId(sg.id, n)], open = tierOpen(stats.lessons, sg.id, n);
+    return h('button', { className: `rung${n === next ? ' next' : ''}${st?.stars ? ' done' : ''}`, disabled: !open, onclick: () => pickTier(n) },
+      h('i', {}, open ? String(n) : '🔒'),
+      h('span', {}, h('b', {}, t(TIER_NAME[n])), h('small', {}, t(TIER_HOW[n]))),
+      h('em', {}, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : ''));
+  }));
+  $('#actQuiz').append(ladder, h('div', { className: 'row keyrow' },
     h('button', { onclick: shift(-1), ariaLabel: t('Half step down') }, '−'),
     h('b', {}, t('Key')), h('button', { onclick: shift(1), ariaLabel: t('Half step up') }, '+'),
     h('button', { onclick: () => { key = auto; showKey(); } }, t('Fit my range')), keyInfo));
   showKey();
-  const opts = h('div', { className: 'karaoke-opts' },
+  $('#actQuiz').append(h('div', { className: 'karaoke-opts' },
     h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
+    h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Piano accompaniment')}`),
     h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
-      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name))))));
-  $('#actQuiz').append(opts);
-  await g(buttons(t('Start')));
+      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name)))))));
+  const labels = [t('Start: {tier}', { tier: t(TIER_NAME[next]) }), ...(next < 4 ? [t('Skip to sing')] : [])];
+  const tier = await g(Promise.race([picked, buttons(...labels).then((i) => (i ? 4 : next))]));
   settings.kGuide = $('#kGuide').checked;
   settings.kSpeed = +$('#kSpeed').value;
+  settings.kBacking = $('#kBacking').checked;
   persist();
-  const notes = sg.notes.map((n) => ({ ...n, m: n.m + key, w: n.w === '_' ? '~' : n.w })), beat = 60 / sg.bpm / settings.kSpeed;
-  eng.view = { lo: Math.min(...notes.map((n) => n.m)) - 3, hi: Math.max(...notes.map((n) => n.m)) + 3 };
-  eng.tol = tolFor(50);
-  act({ title: sg.title, text: '', stage: true });
-  const lyric = h('div', { className: 'lyric' }), nextL = h('div', { className: 'lyric next' });
-  $('#actQuiz').append(lyric, nextL);
+  return { tier, key };
+}
+
+async function singAlong(g, sg) {
+  let { tier, key } = await songIntro(g, sg);
+  for (;;) {
+    const notes = sg.notes.map((n) => ({ ...n, m: n.m + key, w: n.w === '_' ? '~' : n.w })), beat = 60 / sg.bpm / settings.kSpeed;
+    eng.view = { lo: Math.min(...notes.map((n) => n.m)) - 3, hi: Math.max(...notes.map((n) => n.m)) + 3 };
+    eng.tol = tolFor(50);
+    const r = await [null, humNotes, echoLines, echoLines, singSong][tier](g, sg, notes, beat, tier);
+    showResult({ ...r, lesson: { id: TIER_ICON[tier], title: `${sg.title} · ${t(TIER_NAME[tier])}` } });
+    // 0 next tier, 1 again, 2 done
+    const up = tier < 4 && tierOpen(stats.lessons, sg.id, tier + 1);
+    const c = tier === 4 ? 1 + (await g(buttons(t('Sing it again'), t('Done'))))
+      : (up ? 0 : 1) + (await g(buttons(...(up ? [t('Next: {title}', { title: t(TIER_NAME[tier + 1]) })] : []), t('Again'), t('Done'))));
+    if (c === 2) break;
+    if (c === 0) tier++;
+  }
+  closeAct();
+}
+
+// Tier 1: one note (or a run of one pitch) plays, you hum it back, and it repeats until you match it.
+const MATCHED = 0.5; // share of the note's time in tune that counts as hummed back
+async function humNotes(g, sg, notes) {
+  const steps = noteSteps(notes), got = [], cents = [];
+  for (const [i, idx] of steps.entries()) {
+    const n = notes[idx[0]];
+    for (let tries = 1; ; tries++) {
+      act({ title: sg.title, step: `${i + 1}/${steps.length}`, stage: true, lyrics: true, progress: i / steps.length,
+        text: t(tries > 1 ? 'Not quite. Listen again and hum {note}.' : 'Listen, then hum {note} back.', { note: midiName(n.m) }) });
+      lyricBox(sg)(n.line, idx[0], idx.at(-1));
+      const [r] = await g(phrase([n.m], 1.2));
+      recordNote(stats, n.m, r.score, r.cents);
+      if (r.cents !== null) cents.push(r.cents);
+      eng.learnLog?.push({ tier: 1, step: i, tries, score: r.score });
+      if (r.score >= MATCHED) { got.push(1 / tries); break; }
+      $('#actPip').play('shake');
+      // Stuck on a note: offer a way past it every third miss.
+      if (tries % 3 === 0 && (await g(buttons(t('↻ Try again'), t('Skip this note'))))) { got.push(0); break; }
+    }
+  }
+  return finish({ id: tierId(sg.id, 1), title: sg.title }, mean(got), mean(cents));
+}
+
+// Tiers 2 and 3: a line plays in rhythm, then the app waits while you hum (2) or sing (3) it back.
+async function echoLines(g, sg, notes, beat, tier) {
+  const phrases = songPhrases(notes), res = [];
+  for (const [i, p] of phrases.entries()) {
+    act({ title: sg.title, step: `${i + 1}/${phrases.length}`, stage: true, words: true, progress: i / phrases.length, text: t('Listen…') });
+    let shown = '';
+    const stop = watch(() => {
+      const cur = eng.targets().find((s) => s.k !== undefined && clock() < s.t1);
+      if (!cur || `${cur.listen}:${cur.k}` === shown) return;
+      shown = `${cur.listen}:${cur.k}`;
+      $('#actText').textContent = cur.listen ? t('Listen…') : t(tier === 2 ? 'Your turn: hum it back.' : 'Your turn: sing the words.');
+    });
+    try {
+      const r = await g(echo(p.notes, beat));
+      r.forEach((x, j) => { res.push({ ...x, d: p.notes[j].d }); recordNote(stats, p.notes[j].m, x.score, x.cents); });
+      eng.learnLog?.push({ tier, step: i, scores: r.map((x) => x.score) });
+    } finally { stop(); }
+  }
+  // Weighted by length, as in the sing-along.
+  const sum = (f) => res.reduce((a, x) => a + f(x), 0);
+  return finish({ id: tierId(sg.id, tier), title: sg.title }, sum((x) => x.d * x.score) / sum((x) => x.d), mean(res.map((x) => x.cents).filter((c) => c !== null)));
+}
+
+// Tier 4: the whole song in time.
+async function singSong(g, sg, notes, beat) {
+  act({ title: sg.title, text: '', stage: true, words: true });
   let shown = -2;
   const stop = watch(() => {
-    const b = (now() - eng.songStart) / beat;
+    const b = (clock() - eng.songStart) / beat;
     let at = notes.findIndex((n) => b < n.b + n.d);
     if (at < 0) at = notes.length;
     const line = notes[Math.min(at, notes.length - 1)].line, key2 = `${line}:${at}`;
     if (key2 === shown) return;
     shown = key2;
-    lyric.replaceChildren(b < 0 ? h('span', {}, `${Math.ceil(-b)}…`) : lyricLine(sg, line, at));
-    nextL.replaceChildren(sg.lines[line + 1] ? lyricLine(sg, line + 1, -1) : '');
+    $('#actText').textContent = b < 0 ? `${Math.ceil(-b)}…` : '';
     $('#actBar').style.width = `${Math.max(0, Math.min(1, b / sg.beats)) * 100}%`;
   });
   try {
-    const res = await g(song(notes, beat, { guide: settings.kGuide }));
+    const res = await g(song(notes, beat, { guide: settings.kGuide, backing: settings.kBacking ?? true }));
     res.forEach((x, k) => recordNote(stats, notes[k].m, x.score, x.cents));
     tally('songs');
     // Weighted by length: passing notes shorter than the detector's window would otherwise drag the score down.
     const sum = (f) => notes.reduce((a, n, k) => a + f(n, k), 0);
-    const r = finish({ id, title: sg.title }, sum((n, k) => n.d * res[k].score) / sum((n) => n.d), mean(res.map((x) => x.cents).filter((c) => c !== null)));
-    showResult({ ...r, lesson: { id: '🎤', title: sg.title } });
+    return finish({ id: tierId(sg.id, 4), title: sg.title }, sum((n, k) => n.d * res[k].score) / sum((n) => n.d), mean(res.map((x) => x.cents).filter((c) => c !== null)));
   } finally { stop(); }
-  if ((await g(buttons(t('Sing it again'), t('Done')))) === 0) return singAlong(g, sg);
-  closeAct();
 }
 
 const LEVEL_NAME = ['', 'Easy', 'level|Medium', 'Hard'];
 function songCard(sg, note = '') {
-  const st = stats.lessons[`song:${sg.id}`], lv = songLevel(sg);
+  const st = stats.lessons[tierId(sg.id, 4)], lv = songLevel(sg), next = nextTier(stats.lessons, sg.id);
+  const rungs = h('span', { className: 'rungs' }, ...[1, 2, 3, 4].map((n) =>
+    h('i', { className: stats.lessons[tierId(sg.id, n)]?.stars ? 'on' : n === next ? 'next' : '' })));
   return h('button', { className: 'match song split pick', onclick: () => run((g) => singAlong(g, sg)) },
-    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, t(LEVEL_NAME[lv]))), h('small', {}, note || t(sg.note || sg.by))),
+    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, t(LEVEL_NAME[lv]))), h('small', {}, note || t(sg.note || sg.by)),
+      h('small', { className: 'tiernext' }, rungs, t('Next: {title}', { title: t(TIER_NAME[next]) }))),
     h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? t('best {pct}', { pct: pct(st.best) }) : '')));
 }
 function renderSongs() {
@@ -1136,7 +1246,7 @@ $('#startBtn').onclick = async () => {
 // Safari can hand over a near-silent stream without call processing (-72 dB on a Mac), so start with it on.
 eng.micMode = settings.micMode ?? 'voice';
 eng.offset = settings.centsOffset ?? 0;
-eng.minRms = settings.singThr ?? 0.001;
+eng.lag = settings.audioLag; eng.minRms = settings.singThr ?? 0.001;
 eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
 eng.tol = tolFor(25);
 renderKeys();

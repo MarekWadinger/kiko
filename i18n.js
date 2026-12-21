@@ -154,6 +154,8 @@ const SK = {
   'Half step down': 'O poltón nižšie',
   'Half step up': 'O poltón vyššie',
   'Fit my range': 'Do môjho rozsahu',
+  'sound delay {ms} ms': 'oneskorenie zvuku {ms} ms',
+  'Piano accompaniment': 'Klavírny sprievod',
   'Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.': 'Váš pokrok je uložený len v tomto prehliadači. Uložte si zálohu do súboru a otvorte ju na druhom zariadení, aby ste si pokrok preniesli.',
   'Save backup': 'Uložiť zálohu',
   'Restore backup': 'Obnoviť zo zálohy',
@@ -351,6 +353,22 @@ const SK = {
   'level|Medium': 'Stredná',
   'Fits your {n}-half-step range': ['Sedí do vášho rozsahu {n} poltónu', 'Sedí do vášho rozsahu {n} poltónov', 'Sedí do vášho rozsahu {n} poltónov'],
   'Needs {n} more half step: a stretch goal': ['Treba o {n} poltón viac: cieľ do budúcna', 'Treba o {n} poltóny viac: cieľ do budúcna', 'Treba o {n} poltónov viac: cieľ do budúcna'],
+  // the song ladder ('Sing along' is tier 4, translated with the static page)
+  'Note by note': 'Tón po tóne',
+  'Hum each line': 'Bzučanie po riadkoch',
+  'Sing each line': 'Spev po riadkoch',
+  'I play a note, you hum it back. Missed it? I play it again.': 'Zahrám tón a vy ho zabzučíte. Netrafili ste? Zahrám ho znova.',
+  'I play a line, then wait while you hum it back.': 'Zahrám riadok a počkám, kým ho zabzučíte.',
+  'I play a line, then wait while you sing it back with the words.': 'Zahrám riadok a počkám, kým ho zaspievate aj so slovami.',
+  'The whole song in time, with the words.': 'Celá pieseň v tempe, so slovami.',
+  'Start: {tier}': 'Začať: {tier}',
+  'Skip to sing': 'Rovno spievať',
+  'Listen, then hum {note} back.': 'Počúvajte a potom zabzučte {note}.',
+  'Not quite. Listen again and hum {note}.': 'Ešte nie. Počúvajte znova a zabzučte {note}.',
+  'Skip this note': 'Preskočiť tento tón',
+  'Listen…': 'Počúvajte…',
+  'Your turn: hum it back.': 'Teraz vy: zabzučte to.',
+  'Your turn: sing the words.': 'Teraz vy: zaspievajte to so slovami.',
 
   // ---------- range check ----------
   'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.':
