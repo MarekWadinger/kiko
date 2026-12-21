@@ -245,7 +245,7 @@ function loop() {
   const mine = eng.listening ? null : eng.current;
   trail.push({ t, m: mine });
   while (trail.length && trail[0].t < t - PAST) trail.shift();
-  if (mine !== null) {
+  if (mine !== null && !eng.words) { // songs keep their own range: a stray pitch would squeeze every row thinner
     eng.view.lo = Math.min(eng.view.lo, Math.floor(mine) - 2);
     eng.view.hi = Math.max(eng.view.hi, Math.ceil(mine) + 2);
   }
@@ -333,8 +333,9 @@ function draw(t) {
   g.textBaseline = 'middle';
   for (let m = lo; m <= hi; m++) {
     const black = isBlack(m);
-    if (black) { g.fillStyle = '#ffffff07'; g.fillRect(0, y(m) - rowH / 2, W, rowH); }
-    if (m % 12 === 0) { g.fillStyle = '#ffffff28'; g.fillRect(0, y(m) + rowH / 2, W, 1); }
+    // Every other octave (C to B) gets a light band, so octaves read as blocks; a line marks each C.
+    if (Math.floor(m / 12) % 2) { g.fillStyle = '#ffffff0a'; g.fillRect(0, y(m) - rowH / 2, W, rowH); }
+    if (m % 12 === 0) { g.fillStyle = '#ffffff30'; g.fillRect(0, y(m) + rowH / 2, W, 1); }
     if (!black && rowH > 6) { g.fillStyle = '#ffffff55'; g.fillText(midiName(m), 4, y(m)); }
   }
   for (const s of targets) {
