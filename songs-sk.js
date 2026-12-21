@@ -5,7 +5,17 @@ const KOSALOVA = 'https://www.unipo.sk/sites/default/files/content/78432/Spevnik
 const BALCAROVA = 'https://www.unipo.sk/public/media/20174/Balcarova-Cas_radosti.pdf';
 
 // [notes, words] pairs, one per lyric line -> {notes, words}.
-const sung = (...lines) => ({ notes: lines.map((l) => l[0]).join(' '), words: lines.map((l) => l[1]).join(' / ') });
+// A one-element entry, BREATH or BREATH3, is a bar's rest after the line before it: a breath between verses.
+// A whole bar keeps the accompaniment on the beat in the verses after it.
+const BREATH = ['r:4'], BREATH3 = ['r:3'];
+const sung = (...entries) => {
+  const lines = [];
+  for (const l of entries) {
+    if (l.length === 1) lines[lines.length - 1] = [`${lines.at(-1)[0]} ${l[0]}`, lines.at(-1)[1]];
+    else lines.push(l);
+  }
+  return { notes: lines.map((l) => l[0]).join(' '), words: lines.map((l) => l[1]).join(' / ') };
+};
 
 // Išla sova na tanec
 const SOVA_A = 'F4:0.5 F4:0.5 F4:0.5 F4:0.5 F4:0.5 F4:0.5 Bb4:1 Ab4:0.5 Gb4:0.5 F4:0.5 Eb4:0.5 F4:1 F4:1';
@@ -75,90 +85,90 @@ const dobra = (a, b, c) => [[DOB_A, a], [DOB_A, a], [DOB_B, b], [DOB_C, c]];
 
 export const SK_SONGS = [
   // Children's songs
-  { id: 'sk-isla-sova', title: 'Išla sova na tanec', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=14',
+  { id: 'sk-isla-sova', title: 'Išla sova na tanec', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 64, src: KOSALOVA + '#page=14',
     ...sung(
       [SOVA_A, 'I-šla so-va na ta-nec, vy-fin-te-ná veľ-mi,'], [SOVA_B, 'pra-ta-la sa po-za pec, pra-ta-la sa dver-mi.'],
-      [SOVA_A, 'Keď ju vra-bec u-vi-del, hneď ho svr-bí nôž-ka,'], [SOVA_B, 'poď, so-vič-ka, na ta-nec, sko-čí-me si troš-ka.'],
-      [SOVA_A, 'Tan-čí vra-bec stra-pa-tý, tan-ce sa-mé no-vé,'], [SOVA_B, 'po-stú-pal on na pä-ty mi-lej pa-ni so-ve.'],
-      [SOVA_A, 'Po-zor, vrab-ček, po-zor daj, ak sa bo-jíš búr-ky,'], [SOVA_B, 'ne-stú-paj mi na pä-ty, a-ni na pa-zúr-ky.'],
-      [SOVA_A, 'Na-ľa-kal sa ta-neč-ník, že mu zlo-mí kos-ti,'], [SOVA_B, 'nik už so-vu ne-po-jal od tej mr-zu-tos-ti.']) },
-  { id: 'sk-pec-nam-spadla', title: 'Pec nám spadla', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 110, src: KOSALOVA + '#page=16',
+      BREATH, [SOVA_A, 'Keď ju vra-bec u-vi-del, hneď ho svr-bí nôž-ka,'], [SOVA_B, 'poď, so-vič-ka, na ta-nec, sko-čí-me si troš-ka.'],
+      BREATH, [SOVA_A, 'Tan-čí vra-bec stra-pa-tý, tan-ce sa-mé no-vé,'], [SOVA_B, 'po-stú-pal on na pä-ty mi-lej pa-ni so-ve.'],
+      BREATH, [SOVA_A, 'Po-zor, vrab-ček, po-zor daj, ak sa bo-jíš búr-ky,'], [SOVA_B, 'ne-stú-paj mi na pä-ty, a-ni na pa-zúr-ky.'],
+      BREATH, [SOVA_A, 'Na-ľa-kal sa ta-neč-ník, že mu zlo-mí kos-ti,'], [SOVA_B, 'nik už so-vu ne-po-jal od tej mr-zu-tos-ti.']) },
+  { id: 'sk-pec-nam-spadla', title: 'Pec nám spadla', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 84, src: KOSALOVA + '#page=16',
     ...sung(
       [PEC_A, 'Pec nám spad-la, pec nám spad-la, kto-že nám ju pos-ta-ví?'], [PEC_B, 'Sta-rý pe-ciar nie je do-ma a mla-dý to ne-spra-ví.'],
-      [PEC_A, 'Za-vo-lá-me na de-duš-ka, ten má veľ-ké kla-di-vo.'], [PEC_B, 'Buch-ne dva-krát, buch-ne tri-krát a už je to ho-to-vo.'],
-      [PEC_A, 'O pol-no-ci, o pol-no-ci pri-šlo veľ-ké stra-ši-dlo,'], [PEC_B, 'ma-lo ga-te na špa-gá-te a na no-se le-pi-dlo.'],
-      [PEC_A, 'Le-pi-dlo sa roz-le-pi-lo a špa-gát sa roz-tr-hol,'], [PEC_B, 'stra-ši-dlo sa na-ľa-ka-lo a už ho viac ne-bo-lo.']) },
-  { id: 'sk-kohutik', title: 'Kohútik jarabý', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 100, src: KOSALOVA + '#page=15',
+      BREATH, [PEC_A, 'Za-vo-lá-me na de-duš-ka, ten má veľ-ké kla-di-vo.'], [PEC_B, 'Buch-ne dva-krát, buch-ne tri-krát a už je to ho-to-vo.'],
+      BREATH, [PEC_A, 'O pol-no-ci, o pol-no-ci pri-šlo veľ-ké stra-ši-dlo,'], [PEC_B, 'ma-lo ga-te na špa-gá-te a na no-se le-pi-dlo.'],
+      BREATH, [PEC_A, 'Le-pi-dlo sa roz-le-pi-lo a špa-gát sa roz-tr-hol,'], [PEC_B, 'stra-ši-dlo sa na-ľa-ka-lo a už ho viac ne-bo-lo.']) },
+  { id: 'sk-kohutik', title: 'Kohútik jarabý', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=15',
     ...sung(
       [KOH_A, 'Ko-hú-tik ja-ra-bý, ne-choď do zá-hra-dy,'], [KOH_B, 'po-lá-meš ľa-li-u, po-tom ťa za-bi-jú.'],
-      [KOH_A, 'A keď ťa za-bi-jú, tak ťa po-cho-va-jú'], [KOH_B, 'do ta-kej zá-hra-dy, kde vtáč-ky spie-va-jú.']) },
-  { id: 'sk-bude-zima', title: 'Bude zima, bude mráz', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 100, src: KOSALOVA + '#page=11',
+      BREATH, [KOH_A, 'A keď ťa za-bi-jú, tak ťa po-cho-va-jú'], [KOH_B, 'do ta-kej zá-hra-dy, kde vtáč-ky spie-va-jú.']) },
+  { id: 'sk-bude-zima', title: 'Bude zima, bude mráz', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=11',
     ...sung(
       [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa vtá-čku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do ja-vo-ra, tam je mo-ja ko-mo-ra.'],
-      [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa vtá-čku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do chvo-ji-ny, tam sú mo-je pe-ri-ny.']) },
-  { id: 'sk-kukulienka', title: 'Kukulienka, kde si bola', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 100, src: KOSALOVA + '#page=19',
+      BREATH, [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa vtá-čku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do chvo-ji-ny, tam sú mo-je pe-ri-ny.']) },
+  { id: 'sk-kukulienka', title: 'Kukulienka, kde si bola', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=19',
     ...sung(
       [KUK_A, 'Ku-ku-lien-ka, kde si bo-la, keď tá veľ-ká zi-ma bo-la?'], ...KUK_REF,
-      [KUK_A, 'Se-de-la som na tom du-be, kde Ja-níč-ko dre-vo rú-be.'], ...KUK_REF,
-      [KUK_A, 'Se-de-la som na tej láv-ce, kde Ja-níč-ko krp-ce lá-ce.'], ...KUK_REF) },
+      BREATH, [KUK_A, 'Se-de-la som na tom du-be, kde Ja-níč-ko dre-vo rú-be.'], ...KUK_REF,
+      BREATH, [KUK_A, 'Se-de-la som na tej láv-ce, kde Ja-níč-ko krp-ce lá-ce.'], ...KUK_REF) },
 
   // Folk songs
-  { id: 'sk-levoca', title: 'Tam okolo Levoči', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 120, src: KOSALOVA + '#page=35',
+  { id: 'sk-levoca', title: 'Tam okolo Levoči', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 92, src: KOSALOVA + '#page=35',
     ...sung(
       ...levoca('Tam o-ko-lo Ľe-vo-či, tam še vo-da to-či.', 'Kte-ra ňe-ma fra-ji-ra, kte-ra ňe-ma fra-ji-ra,', 'kte-ra ňe-ma fra-ji-ra, ta naj do ňej sko-či.'),
-      ...levoca('A čom bi ja, čom bi ja do vo-di ska-ka-la?', 'Pre jed-ne-ho be-ťa-ra, pre jed-ne-ho be-ťa-ra,', 'pre jed-ne-ho be-ťa-ra ži-vot u-tra-ca-la.'),
-      ...levoca('A o-ko-lo pod-hra-dza, tam ka-pus-tu sa-dza.', 'Eš-či som ľem ma-ľuč-ka, eš-či som ľem ma-ľuč-ka,', 'eš-či som ľem ma-ľuč-ka, už še o mne va-dza.')) },
-  { id: 'sk-trenciansky-most', title: 'Na trenčianskom moste', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 110, src: KOSALOVA + '#page=36',
+      BREATH, ...levoca('A čom bi ja, čom bi ja do vo-di ska-ka-la?', 'Pre jed-ne-ho be-ťa-ra, pre jed-ne-ho be-ťa-ra,', 'pre jed-ne-ho be-ťa-ra ži-vot u-tra-ca-la.'),
+      BREATH, ...levoca('A o-ko-lo pod-hra-dza, tam ka-pus-tu sa-dza.', 'Eš-či som ľem ma-ľuč-ka, eš-či som ľem ma-ľuč-ka,', 'eš-či som ľem ma-ľuč-ka, už še o mne va-dza.')) },
+  { id: 'sk-trenciansky-most', title: 'Na trenčianskom moste', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 84, src: KOSALOVA + '#page=36',
     ...sung(
       ...trencin('Na tren-čian-skom mos-te fi-a-len-ka ras-tie,', 'Ni-kto ju ne-sa-dil, ni-kto ju ne-sa-dil,', 'ni-kto ju ne-sa-dil, sa-ma o-na ras-tie.'),
-      ...trencin('Keď ja ta-diaľ pôj-dem, po-lie-vať ju bu-dem,', 'a-by mi vo-ňa-la, a-by mi vo-ňa-la,', 'a-by mi vo-ňa-la, keď po-ma-ší-ru-jem.'),
-      ...trencin('Keď som ma-ší-ro-val, mi-lá ša-ty pra-la', 'v‿stu-de-nej vo-dič-ke, v‿stu-de-nej vo-dič-ke,', 'v‿stu-de-nej vo-dič-ke po ko-le-ná stá-la.'),
-      ...trencin('Ka-pi-tán sa pý-ta, čo to roz-vo-nia-va.', 'Ru-ža, ka-ra-fi-at, ru-ža, ka-ra-fi-at,', 'ru-ža, ka-ra-fi-at, čo mi mi-lá da-la.')) },
-  { id: 'sk-spievanky', title: 'Spievanky, spievanky', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 90, src: KOSALOVA + '#page=38',
+      BREATH, ...trencin('Keď ja ta-diaľ pôj-dem, po-lie-vať ju bu-dem,', 'a-by mi vo-ňa-la, a-by mi vo-ňa-la,', 'a-by mi vo-ňa-la, keď po-ma-ší-ru-jem.'),
+      BREATH, ...trencin('Keď som ma-ší-ro-val, mi-lá ša-ty pra-la', 'v‿stu-de-nej vo-dič-ke, v‿stu-de-nej vo-dič-ke,', 'v‿stu-de-nej vo-dič-ke po ko-le-ná stá-la.'),
+      BREATH, ...trencin('Ka-pi-tán sa pý-ta, čo to roz-vo-nia-va.', 'Ru-ža, ka-ra-fi-at, ru-ža, ka-ra-fi-at,', 'ru-ža, ka-ra-fi-at, čo mi mi-lá da-la.')) },
+  { id: 'sk-spievanky', title: 'Spievanky, spievanky', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 72, src: KOSALOVA + '#page=38',
     ...sung(
       [SPV_A, 'Spie-van-ky, spie-van-ky, kde-že ste sa vza-li,'], [SPV_B, 'či ste z‿ne-ba spa-dli, či ste v‿há-ji rá-stli.'],
-      [SPV_A, 'Z‿ne-ba sme ne-spad-li, v‿há-ji sme ne-rást-li,'], [SPV_B, 'a-le nás mlá-den-ci a diev-čen-ce naš-li.'],
-      [SPV_A, 'Za-spie-vaj, slá-vič-ku, v‿ze-le-nom há-jič-ku,'], [SPV_B, 'a ja si za-spie-vam ces-tou po chod-níč-ku.']) },
-  { id: 'sk-rosicka', title: 'Ej, padá, padá rosička', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 90, src: KOSALOVA + '#page=40',
+      BREATH, [SPV_A, 'Z‿ne-ba sme ne-spad-li, v‿há-ji sme ne-rást-li,'], [SPV_B, 'a-le nás mlá-den-ci a diev-čen-ce naš-li.'],
+      BREATH, [SPV_A, 'Za-spie-vaj, slá-vič-ku, v‿ze-le-nom há-jič-ku,'], [SPV_B, 'a ja si za-spie-vam ces-tou po chod-níč-ku.']) },
+  { id: 'sk-rosicka', title: 'Ej, padá, padá rosička', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 72, src: KOSALOVA + '#page=40',
     ...sung(
       [ROS_A1, 'Ej, pa-dá, pa-dá, ro-sič-ka,'], [ROS_A2, 'spa-li by mo-je o-či-čka.'],
       [ROS_B1, 'Spa-li by mo-je, spa-li by aj tvo-je,'], [ROS_B2, 'spa-li by na-še o-bo-je.'],
       [ROS_B1, 'Spa-li by mo-je, spa-li by aj tvo-je,'], [ROS_B2, 'spa-li by na-še o-bo-je.'],
-      [ROS_A1, 'Ej, pa-dá, pa-dá lis-to-pad,'], [ROS_A2_9, 'poz-dra-vu-je mi-lú na sto-krát,'],
+      BREATH, [ROS_A1, 'Ej, pa-dá, pa-dá lis-to-pad,'], [ROS_A2_9, 'poz-dra-vu-je mi-lú na sto-krát,'],
       [ROS_B1_12, 'poz-dra-vu-je mi-lú, ho-lu-bien-ku si-vú,'], [ROS_B2_9, 'že sa ja ne-vrá-tim nik-dy viac.'],
       [ROS_B1_12, 'poz-dra-vu-je mi-lú, ho-lu-bien-ku si-vú,'], [ROS_B2_9, 'že sa ja ne-vrá-tim nik-dy viac.'],
-      [ROS_A1, 'Ej, spie-va, spie-va slá-vi-ček,'], [ROS_A2, 'už mi o-di-šiel Ja-ní-ček.'],
+      BREATH, [ROS_A1, 'Ej, spie-va, spie-va slá-vi-ček,'], [ROS_A2, 'už mi o-di-šiel Ja-ní-ček.'],
       [ROS_B1, 'Za ho-ry, do-ly, sr-dieč-ko ma bo-lí,'], [ROS_B2_9, 'že ma on za-ne-chal v‿ne-vô-li.'],
       [ROS_B1, 'Za ho-ry, do-ly, sr-dieč-ko ma bo-lí,'], [ROS_B2_9, 'že ma on za-ne-chal v‿ne-vô-li.']) },
 
   // Christmas carols
-  { id: 'sk-do-hory', title: 'Do hory, do lesa, valasi', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 90, src: BALCAROVA + '#page=36',
+  { id: 'sk-do-hory', title: 'Do hory, do lesa, valasi', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 72, src: BALCAROVA + '#page=36',
     ...sung(
       ...hory('Do ho-ry, do le-sa, va-la-si, či ho-rí v‿tom na-šom sa-la-ši,', 'ra-dosť veľ-ká sa zja-vu-je a ten-to svet po-te-šu-je.', 'Krá-čaj-te, brat-ko-via, k‿ja-slič-kám, a-by ste zja-vi-li všet-ko nám.'),
-      ...hory('Poč-kaj-te nás, mi-lí brat-ko-via, ne-bes-kí lie-ta-jú du-cho-via.', '„Slá-va Bo-hu!“ pre-spe-vu-jú, po-koj ľu-ďom o-hla-su-jú,', 'vtáč-ko-via pre-krás-ne spie-va-jú a do Bet-le-he-ma vo-la-jú.'),
-      ...hory('Zro-di-la Pa-nen-ka Die-ťa nám, v‿jas-lič-kách vlo-že-ný le-ží tam.', 'Me-si-á-ša ča-ka-né-ho, Bo-ha na svet vte-le-né-ho,', 'poď-me a ví-taj-me vzne-še-né Die-ťat-ko, le-žia-ce na se-ne.'),
-      ...hory('Ó, Bo-ží Sy-náč-ku z‿vý-sos-ti, daj-že nám zo svo-jej mi-los-ti,', 'by sme več-ne ťa chvá-li-li, me-no Bo-žie ve-le-bi-li.', 'Žeh-naj nás, dra-hý náš Spa-si-teľ, žia-da-ný náš E-ma-nu-_ el!')) },
-  { id: 'sk-narodil-sa', title: 'Narodil sa Kristus Pán', by: 'Slovenská koleda (Cantus Catholici 1655)', cat: 'sk-xmas', bpm: 90, src: BALCAROVA + '#page=42',
+      BREATH, ...hory('Poč-kaj-te nás, mi-lí brat-ko-via, ne-bes-kí lie-ta-jú du-cho-via.', '„Slá-va Bo-hu!“ pre-spe-vu-jú, po-koj ľu-ďom o-hla-su-jú,', 'vtáč-ko-via pre-krás-ne spie-va-jú a do Bet-le-he-ma vo-la-jú.'),
+      BREATH, ...hory('Zro-di-la Pa-nen-ka Die-ťa nám, v‿jas-lič-kách vlo-že-ný le-ží tam.', 'Me-si-á-ša ča-ka-né-ho, Bo-ha na svet vte-le-né-ho,', 'poď-me a ví-taj-me vzne-še-né Die-ťat-ko, le-žia-ce na se-ne.'),
+      BREATH, ...hory('Ó, Bo-ží Sy-náč-ku z‿vý-sos-ti, daj-že nám zo svo-jej mi-los-ti,', 'by sme več-ne ťa chvá-li-li, me-no Bo-žie ve-le-bi-li.', 'Žeh-naj nás, dra-hý náš Spa-si-teľ, žia-da-ný náš E-ma-nu-_ el!')) },
+  { id: 'sk-narodil-sa', title: 'Narodil sa Kristus Pán', by: 'Slovenská koleda (Cantus Catholici 1655)', cat: 'sk-xmas', bpm: 72, src: BALCAROVA + '#page=42',
     ...sung(
       [NAR_A, 'Na-ro-dil sa Kris-tus Pán: Ve-seľ-me sa!'], [NAR_B, 'Z‿ru-že kvie-tok skvi-tol nám: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
-      [NAR_A, 'Pro-rok-mi nám hlá-sa-ný: Ve-seľ-me sa!'], [NAR_B, 'Na svet nám je pos-la-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
-      [NAR_A, 'Člo-vek je u-či-ne-ný: Ve-seľ-me sa!'], [NAR_B, 'By bol več-ne spa-se-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
-      [NAR_A, 'Bo-žia mi-losť ne-bes-ká: buď vždy s‿na-mi!'], [NAR_B, 'Daj, nech zá-visť dia-bol-ská nás ne-má-_ mi!'],
+      BREATH, [NAR_A, 'Pro-rok-mi nám hlá-sa-ný: Ve-seľ-me sa!'], [NAR_B, 'Na svet nám je pos-la-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
+      BREATH, [NAR_A, 'Člo-vek je u-či-ne-ný: Ve-seľ-me sa!'], [NAR_B, 'By bol več-ne spa-se-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
+      BREATH, [NAR_A, 'Bo-žia mi-losť ne-bes-ká: buď vždy s‿na-mi!'], [NAR_B, 'Daj, nech zá-visť dia-bol-ská nás ne-má-_ mi!'],
       [NAR_C, 'Ot-če, pre mi-lé-ho Sy-na, nám da-né-ho, / ó, zmi-luj sa nad na-mi!']) },
-  { id: 'sk-buvaj', title: 'Búvaj, Dieťa krásne', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 70, src: BALCAROVA + '#page=41',
+  { id: 'sk-buvaj', title: 'Búvaj, Dieťa krásne', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 60, src: BALCAROVA + '#page=41',
     ...sung(
       ...buvaj('Bú-vaj, Die-ťa krás-ne, u-lo-že-né v‿jas-le,', 'bú-vaj, bú-vaj, Pa-cho-ľa, mi-los-ti-vé Je-zu-ľa!', 'Bu-de-me ťa ko-lí-sať, a-bys mo-hol do-bre spať,', 'Je-žiš-ku náš mi-lý, a-by sa ti sni-li', 'veľ-mi krás-ne sny, veľ-mi krás-ne sny.'),
-      ...buvaj('Droz-dy a hr-dlič-ky, chys-taj-te pes-nič-ky,', 'nech sa Die-ťa po-te-ší na tom na-šom sa-la-ši.', 'Spev ško-vrán-ka, slá-vi-ka, k‿to-mu pek-ná mu-zi-ka,', 'my bu-de-me s‿va-mi spie-vať za jas-ľa-mi', 'Sy-nu mi-lé-mu, Sy-nu mi-lé-mu.'),
-      ...buvaj('Ho-ry, ti-cho buď-te, Die-ťa ne-zo-buď-te,', 'nech si o-no pod-rie-me na sla-me a na se-ne.', 'A vy, mi-lé fi-al-ky, za-vá-ňaj-te do diaľ-ky,', 'za-vej-te mu vô-ne, pá-no-vi na tró-ne,', 'ti-cho, sla-duč-ko, ti-cho, sla-duč-ko.')) },
-  { id: 'sk-nesiem', meter: 3, offset: 0, chords: 'F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3', title: 'Nesiem vám noviny', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 110, src: BALCAROVA + '#page=54',
+      BREATH, ...buvaj('Droz-dy a hr-dlič-ky, chys-taj-te pes-nič-ky,', 'nech sa Die-ťa po-te-ší na tom na-šom sa-la-ši.', 'Spev ško-vrán-ka, slá-vi-ka, k‿to-mu pek-ná mu-zi-ka,', 'my bu-de-me s‿va-mi spie-vať za jas-ľa-mi', 'Sy-nu mi-lé-mu, Sy-nu mi-lé-mu.'),
+      BREATH, ...buvaj('Ho-ry, ti-cho buď-te, Die-ťa ne-zo-buď-te,', 'nech si o-no pod-rie-me na sla-me a na se-ne.', 'A vy, mi-lé fi-al-ky, za-vá-ňaj-te do diaľ-ky,', 'za-vej-te mu vô-ne, pá-no-vi na tró-ne,', 'ti-cho, sla-duč-ko, ti-cho, sla-duč-ko.')) },
+  { id: 'sk-nesiem', meter: 3, offset: 0, chords: 'F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3', title: 'Nesiem vám noviny', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 84, src: BALCAROVA + '#page=54',
     ...sung(
       ...nesiem('Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Čuj-te ich pil-ne, sú ne-o-myl-né,', 'ro-zjí-_ maj-_ te!'),
-      ...nesiem('Sy-na _ nám _ zro-di-_ la _ čis-tá-_ Pan-_ na,', 'v‿jas-lič-_ ky _ vlo-ži-_ la _ Kris-ta-_ Pá-_ na,', 'k‿se-be vi-nu-la a za-vi-nu-la', 'po-žeh-_ na-_ ná.'),
-      ...nesiem('An-je-_ li _ spa-se-_ nie _ nám zves-_ tu-_ jú', 'a Bo-_ ha _ vte-le-_ nie _ zve-le-_ bu-_ jú,', 'že je zro-de-ný, v‿jas-liach slo-že-ný,', 'o-hla-_ su-_ jú.'),
-      ...nesiem('Kres-ťa-_ nia _ pre-mi-_ lí, _ ne-meš-_ kaj-_ me!', 'K‿jas-lič-_ kám _ v‿tej chví-_ li _ pos-pie-_ chaj-_ me!', 'Vy-ku-pi-te-ľa a Spa-si-te-ľa', 'pri-ví-_ taj-_ me!')) },
-  { id: 'sk-dobra-novina', title: 'Dobrá novina', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 110, src: BALCAROVA + '#page=33',
+      BREATH3, ...nesiem('Sy-na _ nám _ zro-di-_ la _ čis-tá-_ Pan-_ na,', 'v‿jas-lič-_ ky _ vlo-ži-_ la _ Kris-ta-_ Pá-_ na,', 'k‿se-be vi-nu-la a za-vi-nu-la', 'po-žeh-_ na-_ ná.'),
+      BREATH3, ...nesiem('An-je-_ li _ spa-se-_ nie _ nám zves-_ tu-_ jú', 'a Bo-_ ha _ vte-le-_ nie _ zve-le-_ bu-_ jú,', 'že je zro-de-ný, v‿jas-liach slo-že-ný,', 'o-hla-_ su-_ jú.'),
+      BREATH3, ...nesiem('Kres-ťa-_ nia _ pre-mi-_ lí, _ ne-meš-_ kaj-_ me!', 'K‿jas-lič-_ kám _ v‿tej chví-_ li _ pos-pie-_ chaj-_ me!', 'Vy-ku-pi-te-ľa a Spa-si-te-ľa', 'pri-ví-_ taj-_ me!')) },
+  { id: 'sk-dobra-novina', title: 'Dobrá novina', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 84, src: BALCAROVA + '#page=33',
     ...sung(
       ...dobra('Do-brá no-vi-na, šťast-ná ho-di-na.', 'Čo sa tej-to no-ci sta-lo? Ne-bo sve-tu svet-lo da-lo.', 'Do-brá no-vi-na, šťast-ná ho-di-na.'),
-      ...dobra('Po-ču-li sme hlas, kto-rý te-šil nás.', 'Slo-vo v‿te-le o pol-no-ci zro-di-lo sa z‿Bo-žej mo-ci.', 'Nám sa zja-vi-lo, by nás spa-si-lo.'),
-      ...dobra('Jas-nosť spa-ni-lá nás o-svie-ti-la.', 'Žia-ra pad-la na sa-la-še, o-svie-ti-la ho-ry na-še.', 'Do-brá no-vi-na, šťast-ná ho-di-na.')) },
+      BREATH, ...dobra('Po-ču-li sme hlas, kto-rý te-šil nás.', 'Slo-vo v‿te-le o pol-no-ci zro-di-lo sa z‿Bo-žej mo-ci.', 'Nám sa zja-vi-lo, by nás spa-si-lo.'),
+      BREATH, ...dobra('Jas-nosť spa-ni-lá nás o-svie-ti-la.', 'Žia-ra pad-la na sa-la-še, o-svie-ti-la ho-ry na-še.', 'Do-brá no-vi-na, šťast-ná ho-di-na.')) },
 ];

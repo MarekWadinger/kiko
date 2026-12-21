@@ -115,7 +115,8 @@ export function harmonize(notes, opts = {}) {
   // Bars from the first downbeat; a pickup before it is left to the count-in's tonic.
   for (let b = offset; b < end - EPS; b += meter) {
     const e = Math.min(b + meter, end), whole = chordAt(notes, b, e, set, key.tonic, prev);
-    if (!whole) continue;
+    // A bar of rest (a breath between verses) keeps the chord before it ringing, so the accompaniment has no hole.
+    if (!whole) { if (chords.length) chords[chords.length - 1].d += e - b; continue; }
     let parts = [[b, e, whole]];
     if (meter === 4 && e - b > 2 + EPS) {
       const h1 = chordAt(notes, b, b + 2, set, key.tonic, prev), h2 = h1 && chordAt(notes, b + 2, e, set, key.tonic, h1.deg);
