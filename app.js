@@ -623,7 +623,7 @@ const LEVEL_NAME = ['', 'Easy', 'Medium', 'Hard'];
 function songCard(sg, note = '') {
   const st = stats.lessons[`song:${sg.id}`], lv = songLevel(sg);
   return h('button', { className: 'match song split pick', onclick: () => run((g) => singAlong(g, sg)) },
-    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, LEVEL_NAME[lv])), h('small', {}, note || sg.by)),
+    h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, LEVEL_NAME[lv])), h('small', {}, note || sg.note || sg.by)),
     h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? `best ${pct(st.best)}` : '')));
 }
 function renderSongs() {
@@ -632,6 +632,7 @@ function renderSongs() {
     songCard(sg, fits ? `Fits your ${span}-half-step range` : `Needs ${sg.hi - sg.lo - span} more half steps: a stretch goal`)));
   $('#songXmas').replaceChildren(...KARAOKE.filter((sg) => XMAS.has(sg.id)).map((sg) => songCard(sg)));
   $('#songFolk').replaceChildren(...KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat).map((sg) => songCard(sg)));
+  $('#songClassic').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'classic').map((sg) => songCard(sg)));
   $('#songSk').replaceChildren(...KARAOKE.filter((sg) => sg.cat === 'sk-kids' || sg.cat === 'sk-folk').map((sg) => songCard(sg)));
 }
 

@@ -1,4 +1,5 @@
 import { SK_SONGS } from './songs-sk.js';
+import { CLASSIC_SONGS } from './songs-classic.js';
 // The course: units, lessons and the exercises they generate. Pure (no DOM, no audio) so test.mjs can check it.
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -301,7 +302,7 @@ export function parseSong(s) {
   }
   return { ...s, notes, lines, beats: b, lo: Math.min(...notes.map((n) => n.m)), hi: Math.max(...notes.map((n) => n.m)) };
 }
-export const KARAOKE = [...KARAOKE_SRC, ...SK_SONGS].map(parseSong);
+export const KARAOKE = [...KARAOKE_SRC, ...SK_SONGS, ...CLASSIC_SONGS].map(parseSong);
 
 // Half steps to move a song so its middle sits in the middle of the singer's range.
 export const songKey = (song, lo, hi) => Math.round((lo + hi) / 2 - (song.lo + song.hi) / 2);
