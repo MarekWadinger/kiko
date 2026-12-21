@@ -143,6 +143,7 @@ export async function revive() {
 // listen = false plays only the first note as a cue. Returns per note { score: share in tune, cents: average miss }.
 // cue: false skips even the first note, for singing from your own pitch memory.
 export async function phrase(notes, beat, { listen = true, cue: playCue = true } = {}) {
+  await micReady();
   const t0 = now() + 0.4, cue = listen ? notes : playCue ? notes.slice(0, 1) : [], cueBeat = listen ? beat : Math.min(beat, 1.2);
   targets = [];
   cue.forEach((m, i) => {
@@ -160,6 +161,7 @@ export async function phrase(notes, beat, { listen = true, cue: playCue = true }
 // A sing-along: four count-in clicks, then the notes with their syllables on the bars.
 // guide plays the melody softly; through a speaker the mic hears it too, so headphones keep the score honest.
 export async function song(notes, beat, { guide = true } = {}) {
+  await micReady();
   const t0 = now() + 0.4, start = t0 + 4 * beat;
   for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
   targets = notes.map((n) => {
