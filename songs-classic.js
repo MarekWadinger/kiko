@@ -5,7 +5,7 @@
 
 export const CLASSIC_SONGS = [
   // Poulton (d. 1867), Fosdick (d. 1866). 1861 sheet music, song part, page 3; the 4-part chorus repeat is left out.
-  { id: 'cl-aura-lea', title: 'Aura Lea', by: 'George R. Poulton, words W. W. Fosdick (1861)', cat: 'classic', bpm: 72, src: 'https://levysheetmusic.mse.jhu.edu/collection/024/002',
+  { id: 'cl-aura-lea', meter: 4, offset: 1, title: 'Aura Lea', by: 'George R. Poulton, words W. W. Fosdick (1861)', cat: 'classic', bpm: 72, src: 'https://levysheetmusic.mse.jhu.edu/collection/024/002',
     note: 'Tune of Elvis Presley\'s "Love Me Tender"',
     notes: 'D4:0.75 G4:0.25 F#4:0.5 G4:0.5 A4:0.5 E4:0.5 A4:1 G4:0.5 F#4:0.5 E4:0.5 F#4:0.5 G4:1.5 r:0.5 D4:0.75 G4:0.25 F#4:0.5 G4:0.5 A4:0.5 '
       + 'E4:0.5 A4:1 G4:0.5 F#4:0.5 E4:0.5 F#4:0.5 G4:2 B4:0.5 B4:0.5 B4:1 B4:0.5 B4:0.5 B4:1 B4:0.75 A4:0.25 G4:0.5 A4:0.5 B4:2 '
@@ -41,7 +41,7 @@ export const CLASSIC_SONGS = [
       + 'D5:1.5 C5:0.5 C5:1 Bb4:1 r:1',
     words: 'Sul ma-re luc-ci-ca l\'a-stro d\'ar-gen-_ to; / pla-ci-da è l\'on-da, pro-spe-ro‿il ven-to. / Ve-ni-te‿al-l\'a-gi-le bar-chet-ta mi-_ a! / San-_ ta _ Lu-_ ci-_ a, San-ta Lu-ci-a! / Ve-ni-te‿al-l\'a-gi-le bar-chet-ta mi-_ a! / San-_ ta _ Lu-_ ci-_ a, San-ta Lu-ci-a!' },
   // Weatherly (d. 1929). Words: https://abcnotation.com/tunePage?a=pghardy.net/tunebooks/pgh_songs_tunebook/0006
-  { id: 'cl-danny-boy', title: 'Danny Boy', by: 'Londonderry Air (Irish traditional), words Frederic Weatherly (1913)', cat: 'classic', bpm: 70, src: 'https://abcnotation.com/tunePage?a=trillian.mit.edu/~jc/music/abc/Ireland/song/0018',
+  { id: 'cl-danny-boy', meter: 4, offset: 1.5, title: 'Danny Boy', by: 'Londonderry Air (Irish traditional), words Frederic Weatherly (1913)', cat: 'classic', bpm: 70, src: 'https://abcnotation.com/tunePage?a=trillian.mit.edu/~jc/music/abc/Ireland/song/0018',
     note: 'Recorded by Elvis Presley (1976)',
     notes: 'F#4:0.5 G4:0.5 A4:0.5 B4:1.5 A4:0.5 B4:0.5 E5:0.5 D5:0.5 B4:0.5 A4:0.5 G4:0.5 E4:1.5 G4:0.5 B4:0.5 C5:0.5 D5:1.5 E5:0.5 D5:0.5 '
       + 'B4:0.5 G4:0.5 B4:0.5 A4:2 r:0.5 F#4:0.5 G4:0.5 A4:0.5 B4:1.5 A4:0.5 B4:0.5 E5:0.5 D5:0.5 B4:0.5 A4:0.5 G4:0.5 E4:1.5 F#4:0.5 '
@@ -51,7 +51,7 @@ export const CLASSIC_SONGS = [
       + 'E4:0.5 F#4:0.5 G4:2 r:0.5',
     words: 'Oh, Dan-ny boy, the pipes, the pipes are call-_ ing / from glen to glen, and down the moun-tain side. / The sum-mer\'s gone, and all the ro-ses fall-_ ing, / it\'s you, it\'s you must go and I must bide. / But come ye back when sum-mer\'s in the mea-_ dow, / or when the val-ley\'s hushed and white with snow, / it\'s I\'ll be here in sun-shine or in sha-_ dow, / oh, Dan-ny boy, oh, Dan-ny boy, I love you so!' },
   // Newton (d. 1807); the tune is anonymous.
-  { id: 'cl-amazing-grace', title: 'Amazing Grace', by: 'Tune "New Britain" (1829), words John Newton (1779)', cat: 'classic', bpm: 80, src: 'https://en.wikipedia.org/wiki/Amazing_Grace',
+  { id: 'cl-amazing-grace', meter: 3, offset: 1, chords: 'G:3 G7:3 C:3 G:3 G:3 Em:3 D:3 G:3 G7:3 C:3 G:3 G:3 D7:3 G:3', title: 'Amazing Grace', by: 'Tune "New Britain" (1829), words John Newton (1779)', cat: 'classic', bpm: 80, src: 'https://en.wikipedia.org/wiki/Amazing_Grace',
     note: 'Recorded by Elvis Presley (1971)',
     notes: 'D4:1 G4:2 B4:0.5 G4:0.5 B4:2 A4:1 G4:2 E4:1 D4:2 D4:1 G4:2 B4:0.5 G4:0.5 B4:2 A4:1 D5:2 B4:1 D5:1.5 '
       + 'B4:0.5 D5:0.5 B4:0.5 G4:2 D4:1 E4:1.5 G4:0.5 G4:0.5 E4:0.5 D4:2 D4:1 G4:2 B4:0.5 G4:0.5 B4:2 A4:1 G4:3',

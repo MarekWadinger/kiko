@@ -186,3 +186,20 @@ export function accompany(h, notes, countIn = 4) {
   }
   return out;
 }
+
+// A hand-written chord chart, "C:16 G7:2 Am:3", for songs the harmonizer gets wrong or plays too plainly.
+// Durations are beats from the first downbeat (offset); names are in the song's written key and move by shift.
+// Returns the same shape as harmonize(), so accompany() takes either.
+export function chart(text, { meter, offset = 0, shift = 0 }) {
+  let b = offset;
+  const chords = text.trim().split(/\s+/).map((tok) => {
+    const [name, d] = tok.split(':'), [, root, acc, minor, seven] = name.match(/^([A-G])([#b]?)(m?)(7?)$/);
+    const r = pc('C D EF G A B'.indexOf(root) + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + shift);
+    const pcs = [r, pc(r + (minor ? 3 : 4)), pc(r + 7), ...(seven ? [pc(r + 10)] : [])];
+    const c = { b, d: +d, deg: '', name: NAMES[r] + (minor ? 'm' : '') + (seven ? '7' : ''), pcs };
+    b += +d;
+    return c;
+  });
+  const last = chords[chords.length - 1];
+  return { key: { tonic: last.pcs[0], minor: last.name.includes('m') }, meter, offset, chords };
+}

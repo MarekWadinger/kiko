@@ -192,3 +192,16 @@ for (const sg of KARAOKE) {
   assert.ok(acc.some((e) => e.b < 0), `${sg.id}: the count-in has the tonic chord`);
 }
 console.log('harmony ok');
+
+// Hand-written chord charts must last exactly as long as their song, from its first downbeat.
+{
+  const { chart } = await import('./harmony.js');
+  const { KARAOKE } = await import('./course.js');
+  for (const sg of KARAOKE.filter((s) => s.chords)) {
+    const h = chart(sg.chords, { meter: sg.meter, offset: sg.offset });
+    const last = h.chords.at(-1);
+    assert.equal(last.b + last.d, sg.beats, `${sg.id}: chart length`);
+  }
+  assert.deepEqual(chart('C:2 G7:2', { meter: 4, shift: 2 }).chords.map((c) => c.name), ['D', 'A7']);
+  console.log('chord charts ok');
+}

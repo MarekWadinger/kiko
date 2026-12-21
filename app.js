@@ -4,6 +4,7 @@ import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
+import { harmonize, chart } from './harmony.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
 translatePage();
@@ -793,7 +794,10 @@ async function singSong(g, sg, notes, beat) {
     $('#actBar').style.width = `${Math.max(0, Math.min(1, b / sg.beats)) * 100}%`;
   });
   try {
-    const res = await g(song(notes, beat, { guide: settings.kGuide, backing: settings.kBacking ?? true }));
+    const shift = notes[0].m - sg.notes[0].m;
+    const backing = !(settings.kBacking ?? true) ? false : sg.chords ? chart(sg.chords, { meter: sg.meter, offset: sg.offset, shift })
+      : harmonize(notes, sg.meter ? { meter: sg.meter, offset: sg.offset } : {});
+    const res = await g(song(notes, beat, { guide: settings.kGuide, backing }));
     res.forEach((x, k) => recordNote(stats, notes[k].m, x.score, x.cents));
     tally('songs');
     // Weighted by length: passing notes shorter than the detector's window would otherwise drag the score down.
