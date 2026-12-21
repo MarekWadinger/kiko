@@ -85,3 +85,16 @@ assert.deepEqual(songFit(45, 69, 43, 66), { key: 2, octave: 0 }, 'moved up 2 hal
 assert.deepEqual(songFit(55, 79, 43, 66), { key: 0, octave: 1 }, 'a woman sings it an octave up');
 assert.equal(songFit(43, 60, 43, 66), null, 'too wide for the range');
 console.log('ranges ok');
+
+// ---------- karaoke ----------
+const { KARAOKE, noteMidi, songKey } = await import('./course.js');
+assert.equal(noteMidi('C4'), 60); assert.equal(noteMidi('F#4'), 66); assert.equal(noteMidi('Bb3'), 58);
+for (const s of KARAOKE) {
+  const syllables = s.lines.flat().length;
+  assert.equal(s.notes.length, syllables, `${s.id}: ${s.notes.length} notes for ${syllables} syllables`);
+  assert.ok(s.notes.every((n) => n.w), `${s.id}: every note has a syllable`);
+}
+const tw = KARAOKE.find((s) => s.id === 'twinkle');
+assert.equal(songKey(tw, 44, 66), -9, 'twinkle C4-A4 moves down to fit a baritone');
+assert.equal(tw.notes[0].w, 'Twin-');
+console.log('karaoke ok');

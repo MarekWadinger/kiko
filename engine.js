@@ -146,6 +146,22 @@ export async function phrase(notes, beat, { listen = true } = {}) {
   return sing.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
 }
 
+// A sing-along: four count-in clicks, then the notes with their syllables on the bars.
+// guide plays the melody softly; through a speaker the mic hears it too, so headphones keep the score honest.
+export async function song(notes, beat, { guide = true } = {}) {
+  const t0 = now() + 0.4, start = t0 + 4 * beat;
+  for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
+  targets = notes.map((n) => {
+    const a = start + n.b * beat, len = n.d * beat * 0.92;
+    if (guide) tone(n.m, a, len, 0.12);
+    return { t0: a, t1: a + len, midi: n.m, w: n.w, hit: 0, n: 0, dev: 0, dn: 0 };
+  });
+  eng.songStart = start;
+  const end = start + Math.max(...notes.map((n) => n.b + n.d)) * beat;
+  await sleepUntil(end + 0.3);
+  return targets.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
+}
+
 function loop() {
   requestAnimationFrame(loop);
   if (performance.now() > wakeAt) { wakeAt = performance.now() + 1000; revive(); }
@@ -266,8 +282,9 @@ function draw(t) {
     if (x1 < 0 || x0 > W) continue;
     g.fillStyle = s.listen ? '#ffffff30' : s.score === undefined ? '#7c7cffb3' : scoreColor(s.score);
     g.fillRect(x0, y(s.midi) - rowH * 0.45, x1 - x0, rowH * 0.9);
-    if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
-    if (s.score !== undefined) {
+    if (s.w) { g.fillStyle = '#fff'; g.fillText(s.w, x0, y(s.midi) + rowH * 0.45 + 10); }
+    else if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
+    if (s.score !== undefined && !s.w) { // songs show the verdict by colour only: their notes are too short for labels
       g.fillStyle = '#fff';
       g.font = 'bold 13px system-ui';
       g.fillText(verdict(s.score), x0, y(s.midi) - rowH * 0.45 - 9);

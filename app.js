@@ -1,6 +1,6 @@
 import { midiName } from './pitch.js';
-import { eng, startAudio, revive, setMicMode, micSettings, tone, phrase, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
-import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { eng, startAudio, revive, setMicMode, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, iso } from './game.js';
 
 const $ = (s) => document.querySelector(s);
@@ -100,6 +100,7 @@ function closeAct() {
   $('#act').hidden = true;
   $('#practiceStage').append($('#stage'));
   eng.tol = settings.tol;
+  eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
   persist();
   render();
 }
@@ -396,6 +397,61 @@ function micCheck() {
   });
 }
 $('#micGo').onclick = micCheck;
+
+// ---------- sing along ----------
+const lyricLine = (sg, line, at) => h('span', {}, ...sg.lines[line].map((w, i) => {
+  const k = sg.notes.findIndex((n) => n.line === line) + i;
+  return h('span', { className: k < at ? 'sung' : k === at ? 'now' : '' }, w.endsWith('-') ? w.slice(0, -1) : `${w} `);
+}));
+
+async function singAlong(g, sg) {
+  const key = songKey(sg, settings.low, settings.high), id = `song:${sg.id}`;
+  act({ title: sg.title, text: `${sg.by}. Moved ${key === 0 ? 'nowhere: it already fits' : `${Math.abs(key)} half steps ${key > 0 ? 'up' : 'down'}`} to sit in your range. Four clicks count you in.` });
+  const opts = h('div', { className: 'karaoke-opts' },
+    h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ' Guide melody (use headphones for an honest score)'),
+    h('label', {}, 'Speed ', h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'Normal'], ['1.25', 'Fast']].map(([v, t]) =>
+      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t)))));
+  $('#actQuiz').append(opts);
+  await g(buttons('Start'));
+  settings.kGuide = $('#kGuide').checked;
+  settings.kSpeed = +$('#kSpeed').value;
+  persist();
+  const notes = sg.notes.map((n) => ({ ...n, m: n.m + key })), beat = 60 / sg.bpm / settings.kSpeed;
+  eng.view = { lo: Math.min(...notes.map((n) => n.m)) - 3, hi: Math.max(...notes.map((n) => n.m)) + 3 };
+  eng.tol = 50;
+  act({ title: sg.title, text: '', stage: true });
+  const lyric = h('div', { className: 'lyric' }), nextL = h('div', { className: 'lyric next' });
+  $('#actQuiz').append(lyric, nextL);
+  let shown = -2;
+  const stop = watch(() => {
+    const b = (now() - eng.songStart) / beat;
+    let at = notes.findIndex((n) => b < n.b + n.d);
+    if (at < 0) at = notes.length;
+    const line = notes[Math.min(at, notes.length - 1)].line, key2 = `${line}:${at}`;
+    if (key2 === shown) return;
+    shown = key2;
+    lyric.replaceChildren(b < 0 ? h('span', {}, `${Math.ceil(-b)}…`) : lyricLine(sg, line, at));
+    nextL.replaceChildren(sg.lines[line + 1] ? lyricLine(sg, line + 1, -1) : '');
+    $('#actBar').style.width = `${Math.max(0, Math.min(1, b / sg.beats)) * 100}%`;
+  });
+  try {
+    const res = await g(song(notes, beat, { guide: settings.kGuide }));
+    res.forEach((x, k) => recordNote(stats, notes[k].m, x.score, x.cents));
+    const r = finish({ id, title: sg.title }, mean(res.map((x) => x.score)), mean(res.map((x) => x.cents).filter((c) => c !== null)));
+    showResult({ ...r, lesson: { id: '🎤', title: sg.title } });
+  } finally { stop(); }
+  if ((await g(buttons('Sing it again', 'Done'))) === 0) return singAlong(g, sg);
+  closeAct();
+}
+
+function renderSongs() {
+  $('#songList').replaceChildren(...KARAOKE.map((sg) => {
+    const st = stats.lessons[`song:${sg.id}`];
+    return h('button', { className: 'match song split pick', onclick: () => run((g) => singAlong(g, sg)) },
+      h('div', {}, h('b', {}, sg.title), h('small', {}, sg.by)),
+      h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? `best ${pct(st.best)}` : '')));
+  }));
+}
 
 // ---------- range check ----------
 function setRange(lo, hi) {
@@ -707,7 +763,7 @@ function renderProgress() {
   $('#rangeNow').textContent = `Now: ${midiName(settings.low)} to ${midiName(settings.high)} (${voiceOf(settings.low, settings.high)}).`;
 }
 
-function render() { renderHome(); renderVoice(); renderCourse(); renderProgress(); }
+function render() { renderHome(); renderVoice(); renderCourse(); renderProgress(); renderSongs(); }
 
 function goTab(name) {
   document.querySelectorAll('nav.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.go === name));

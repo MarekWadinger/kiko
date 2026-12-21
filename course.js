@@ -211,3 +211,55 @@ export function songFit(lo, hi, a, b) {
     }
   return best;
 }
+
+// Public-domain sing-alongs: traditional tunes, or composers and lyricists dead for over 70 years.
+// notes: "C4:1" is a note and its length in beats. words: one syllable per note,
+// hyphens join syllables of a word, "/" starts a new lyric line.
+const KARAOKE_SRC = [
+  { id: 'twinkle', title: 'Twinkle, Twinkle, Little Star', by: 'Traditional, words Jane Taylor (1806)', bpm: 100,
+    notes: 'C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2',
+    words: 'Twin-kle, twin-kle, lit-tle star, / How I won-der what you are! / Up a-bove the world so high, / Like a dia-mond in the sky. / Twin-kle, twin-kle, lit-tle star, / How I won-der what you are!' },
+  { id: 'mary', title: 'Mary Had a Little Lamb', by: 'Traditional, words Sarah Josepha Hale (1830)', bpm: 110,
+    notes: 'E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:2 D4:1 D4:1 D4:2 E4:1 G4:1 G4:2 E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:1 E4:1 D4:1 D4:1 E4:1 D4:1 C4:4',
+    words: 'Ma-ry had a lit-tle lamb, / lit-tle lamb, lit-tle lamb, / Ma-ry had a lit-tle lamb, its / fleece was white as snow.' },
+  { id: 'jacques', title: 'Are You Sleeping (Frère Jacques)', by: 'Traditional French round', bpm: 110,
+    notes: 'C4:1 D4:1 E4:1 C4:1 C4:1 D4:1 E4:1 C4:1 E4:1 F4:1 G4:2 E4:1 F4:1 G4:2 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 C4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 C4:1 C4:1 G3:1 C4:2 C4:1 G3:1 C4:2',
+    words: 'Are you sleep-ing, are you sleep-ing, / Bro-ther John, Bro-ther John? / Mor-ning bells are ring-ing, mor-ning bells are ring-ing, / Ding, dang, dong. Ding, dang, dong.' },
+  { id: 'row', title: 'Row, Row, Row Your Boat', by: 'Traditional (1852)', bpm: 100,
+    notes: 'C4:1.5 C4:1.5 C4:1 D4:0.5 E4:1.5 E4:1 D4:0.5 E4:1 F4:0.5 G4:3 C5:0.5 C5:0.5 C5:0.5 G4:0.5 G4:0.5 G4:0.5 E4:0.5 E4:0.5 E4:0.5 C4:0.5 C4:0.5 C4:0.5 G4:1 F4:0.5 E4:1 D4:0.5 C4:3',
+    words: 'Row, row, row your boat, / gent-ly down the stream. / Mer-ri-ly, mer-ri-ly, mer-ri-ly, mer-ri-ly, / life is but a dream.' },
+  { id: 'joy', title: 'Ode to Joy', by: 'Beethoven, words Friedrich Schiller', bpm: 100,
+    notes: 'E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:0.5 D4:2 E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2',
+    words: 'Freu-de, schö-ner Göt-ter-fun-ken, / Toch-ter aus E-ly-si-um, / Wir be-tre-ten feu-er-trun-ken, / Himm-li-sche, dein Hei-lig-tum!' },
+  { id: 'jingle', title: 'Jingle Bells', by: 'James Lord Pierpont (1857)', bpm: 120,
+    notes: 'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4 F4:1 F4:1 F4:1.5 F4:0.5 F4:1 E4:1 E4:1 E4:0.5 E4:0.5 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2 E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4 F4:1 F4:1 F4:1.5 F4:0.5 F4:1 E4:1 E4:1 E4:0.5 E4:0.5 G4:1 G4:1 F4:1 D4:1 C4:4',
+    words: 'Jin-gle bells, jin-gle bells, jin-gle all the way! / Oh, what fun it is to ride in a one-horse o-pen sleigh, hey! / Jin-gle bells, jin-gle bells, jin-gle all the way! / Oh, what fun it is to ride in a one-horse o-pen sleigh!' },
+  { id: 'merry', title: 'We Wish You a Merry Christmas', by: 'Traditional English carol', bpm: 110,
+    notes: 'D4:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F#4:0.5 E4:1 E4:1 E4:1 A4:1 A4:0.5 B4:0.5 A4:0.5 G4:0.5 F#4:1 D4:1 D4:1 B4:1 B4:0.5 C5:0.5 B4:0.5 A4:0.5 G4:1 E4:1 D4:0.5 D4:0.5 E4:1 A4:1 F#4:1 G4:2',
+    words: 'We wish you a mer-ry Christ-mas, / we wish you a mer-ry Christ-mas, / we wish you a mer-ry Christ-mas, / and a hap-py new year!' },
+];
+
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+// "F#4" -> 66, "Bb3" -> 58
+export const noteMidi = (n) => {
+  const [, l, acc, oct] = n.match(/^([A-G])([#b]?)(-?\d)$/);
+  return 12 * (+oct + 1) + PC[l] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0);
+};
+
+// One entry per note: {m, b: start beat, d: beats, w: syllable, line}; lines: the lyric lines as syllable lists.
+export const KARAOKE = KARAOKE_SRC.map((s) => {
+  const lines = s.words.split('/').map((l) => l.trim().split(/\s+/).flatMap((word) =>
+    word.split('-').map((syl, i, all) => syl + (i < all.length - 1 ? '-' : ''))));
+  const syl = lines.flatMap((l, line) => l.map((w) => ({ w, line })));
+  let b = 0;
+  const notes = s.notes.split(/\s+/).map((tok, i) => {
+    const [n, d] = tok.split(':');
+    const note = { m: noteMidi(n), b, d: +d, ...syl[i] };
+    b += +d;
+    return note;
+  });
+  return { ...s, notes, lines, beats: b, lo: Math.min(...notes.map((n) => n.m)), hi: Math.max(...notes.map((n) => n.m)) };
+});
+
+// Half steps to move a song so its middle sits in the middle of the singer's range.
+export const songKey = (song, lo, hi) => Math.round((lo + hi) / 2 - (song.lo + song.hi) / 2);
