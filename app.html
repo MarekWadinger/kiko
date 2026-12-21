@@ -263,6 +263,9 @@
   .lvl.l1 { background: #1f3b2c; color: var(--green); } .lvl.l2 { background: #3d3320; color: var(--yellow); } .lvl.l3 { background: #3d2024; color: var(--red); }
   .fit { color: var(--green); }
   .song.pick small { color: var(--dim); font-size: 13px; }
+  .beatdots { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
+  .beatdots span { width: 18px; height: 18px; border-radius: 50%; background: var(--green); }
+  .beatdots .off { background: var(--yellow); } .beatdots .miss { background: #ffffff22; }
   .karaoke-opts { grid-column: 1 / -1; display: grid; gap: 12px; margin: 8px 0 16px; color: var(--dim); }
   /* Lyrics read at arm's length while singing: about 31px on a 390px phone, 40px on a wide screen. */
   .lyric { grid-column: 1 / -1; font-size: clamp(26px, 8vw, 40px); font-weight: 800; line-height: 1.2; letter-spacing: -.01em; margin-top: 10px; min-height: 1.2em; color: var(--dim); overflow-wrap: anywhere; text-wrap: balance; }
@@ -419,7 +422,7 @@
     <div class="card">
       <h3>Exercises</h3>
       <p class="hint">Repeat any of them as often as you like.</p>
-      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-hisscal">🎚️ Calibrate hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button><button id="ex-steady">📏 Steady tone</button><button id="ex-relative">🪜 Relative steps</button></div>
+      <div class="row"><button id="ex-breath">🌬️ Breath hiss</button><button id="ex-hisscal">🎚️ Calibrate hiss</button><button id="ex-siren">🎢 Sirens</button><button id="ex-hum">🐝 Hum</button><button id="ex-steady">📏 Steady tone</button><button id="ex-relative">🪜 Relative steps</button><button id="ex-beat">🥁 Keep the beat</button></div>
     </div>
     <div class="card">
       <h3>Weak-note drill</h3>

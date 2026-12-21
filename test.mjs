@@ -220,3 +220,13 @@ console.log('harmony ok');
   assert.ok(fitsVoice(KARAOKE.find((s) => s.id === 'twinkle'), bass));
   console.log('song moods ok');
 }
+
+{
+  const { beatTiming } = await import('./game.js');
+  const r = beatTiming([1.0, 1.52, 2.0, 2.5], 1, 0.5, 5);
+  assert.deepEqual(r.errs, [0, 20, 0, 0, null]);
+  assert.equal(r.hits, 4); assert.equal(r.push, 5); assert.equal(r.bpm, 120);
+  const fast = beatTiming([0, 0.45, 0.9, 1.35, 1.8], 0, 0.5, 5);
+  assert.ok(fast.bpm > 130 && fast.push < 0, 'rushing shows as a faster tempo and an early push');
+  console.log('beat timing ok');
+}

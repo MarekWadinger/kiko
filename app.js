@@ -3,7 +3,7 @@ import './mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
-import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP } from './game.js';
+import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, beatTiming } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
@@ -392,6 +392,7 @@ async function doStep(g, kind, label) {
 const NAMES = { breath: 'Breath', siren: 'Sirens', hum: 'Hum' };
 for (const kind of REPEATABLE) $(`#ex-${kind}`).onclick = () => run((g) => doStep(g, kind, t(NAMES[kind])));
 $('#ex-steady').onclick = () => run(steadyTone);
+$('#ex-beat').onclick = () => run(keepBeat);
 $('#ex-relative').onclick = () => run(relativeSteps);
 
 // ---------- steady tone ----------
@@ -435,6 +436,56 @@ async function steadyTone(g) {
     persist();
   }
   if ((await g(buttons(t('Try again'), t('Done')))) === 0) return steadyTone(g);
+  closeAct();
+}
+
+// ---------- keep the beat ----------
+// Four clicks set the tempo, four more you sing along with, then the clicks stop and you keep going alone:
+// holding a tempo without help is what lets you stay in time in a song.
+const BEATS_WITH = 4, BEATS_ALONE = 8;
+async function keepBeat(g) {
+  const title = t('Keep the beat');
+  act({ title, text: t('Sing a short "ta" on every click. After 8 clicks they stop: keep singing "ta" at the same speed for 8 more beats.') });
+  const pick = h('select', { id: 'beatPick' }, ...[60, 72, 84, 96, 108, 120].map((b) => h('option', { value: b, selected: (settings.beatBpm ?? 72) === b }, `${b} BPM`)));
+  $('#actQuiz').append(h('div', { className: 'karaoke-opts' }, h('label', {}, `${t('Tempo')} `, pick)));
+  await g(buttons(t('Start')));
+  settings.beatBpm = +pick.value;
+  const beat = 60 / settings.beatBpm, n = BEATS_WITH + BEATS_ALONE;
+  act({ title, stage: true, text: t('Listen: one, two, three, four…') });
+  await g(micReady());
+  const t0 = now() + 0.3 + 4 * beat; // the first sung beat, after a bar of count-in
+  for (let k = -4; k < BEATS_WITH; k++) tone(k % 4 === 0 ? 96 : 91, t0 + k * beat, 0.04, 0.5);
+  const onsets = [];
+  let voiced = false;
+  const stop = watch(() => {
+    const on = eng.raw !== null && eng.raw !== undefined;
+    if (on && !voiced) onsets.push(clock() - 0.05); // ponytail: fixed 50 ms pitch-detection delay, measure per device if timing reads late
+    voiced = on;
+    const k = Math.floor((clock() - t0) / beat);
+    $('#actBig').textContent = k < 0 ? String(4 + k + 1) : k < n ? `${k + 1} / ${n}` : '';
+    $('#actText').textContent = k < 0 ? t('Get ready…') : k < BEATS_WITH ? t('Sing "ta" with the clicks') : t('Keep going on your own!');
+  });
+  while (now() < t0 + n * beat + 0.8) await g(sleep(0.1)); // 0.8 s covers the sound delay (at most 0.5 s)
+  stop();
+  // Onsets near a click while it plays may be the click itself: only the solo part needs to be clean,
+  // so the score comes from the beats sung alone.
+  const r = beatTiming(onsets.filter((o) => o > t0 + BEATS_WITH * beat - beat / 2), t0 + BEATS_WITH * beat, beat, BEATS_ALONE);
+  act({ title, progress: 1, text: '' });
+  if (r.hits < 3) {
+    $('#actText').textContent = t('I heard too few beats. Sing a clear, short "ta" on each beat, a little louder.');
+  } else {
+    const drift = r.bpm - settings.beatBpm;
+    $('#actBig').textContent = `${r.miss} ms`;
+    const pace = Math.abs(drift) <= 3 ? t('You held the tempo steady.') : t(drift > 0 ? 'You sped up to {n} BPM: relax and wait for each beat.' : 'You slowed down to {n} BPM: keep the beat moving forward.', { n: r.bpm });
+    const lean = Math.abs(r.push) < 30 ? '' : ` ${t(r.push < 0 ? 'You sang ahead of the beat by {n} ms on average.' : 'You sang behind the beat by {n} ms on average.', { n: Math.abs(r.push) })}`;
+    $('#actText').textContent = `${t('Beats sung alone: {hits} of {n}, typically {ms} ms off.', { hits: r.hits, n: BEATS_ALONE, ms: r.miss })} ${pace}${lean}`;
+    $('#actResult').append(h('div', { className: 'beatdots' }, ...r.errs.map((e) => h('span', {
+      className: e === null ? 'miss' : Math.abs(e) < 60 ? 'good' : 'off', title: e === null ? '' : `${e > 0 ? '+' : ''}${e} ms` }))));
+    tally('beat');
+    $('#actResult').append(h('p', { className: 'xp' }, `+${gain(r.miss < 60 && r.hits === BEATS_ALONE ? 20 : 10)} XP`));
+    persist();
+  }
+  if ((await g(buttons(t('Try again'), t('Done')))) === 0) return keepBeat(g);
   closeAct();
 }
 
@@ -704,7 +755,7 @@ async function songIntro(g, sg) {
   $('#actQuiz').append(h('div', { className: 'karaoke-opts' },
     h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
     h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Piano accompaniment')}`),
-    h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
+    h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.5', 'Very slow'], ['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
       h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name)))))));
   const labels = [t('Start: {tier}', { tier: t(TIER_NAME[next]) }), ...(next < 4 ? [t('Skip to sing')] : [])];
   const tier = await g(Promise.race([picked, buttons(...labels).then((i) => (i ? 4 : next))]));

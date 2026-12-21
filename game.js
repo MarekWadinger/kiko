@@ -130,3 +130,22 @@ export function dailyQuests(dateIso) {
   return out;
 }
 export const questsDone = (qs, d) => qs.every((q) => q.of(d) >= q.goal);
+
+// Matches sung onsets (seconds) to the beats t0 + k*beat, k < n. An onset counts for the nearest beat
+// within half a beat. Returns per-beat errors in ms (null = missed), the average push or drag, the
+// typical miss, and the tempo you actually sang: the median gap between onsets, which keeps working after
+// a singer has drifted so far that onsets land nearer the wrong beat.
+export function beatTiming(onsets, t0, beat, n) {
+  const errs = [];
+  for (let k = 0; k < n; k++) {
+    const want = t0 + k * beat;
+    const near = onsets.reduce((b, o) => (Math.abs(o - want) < Math.abs(b - want) ? o : b), Infinity);
+    if (Math.abs(near - want) <= beat / 2) { errs.push(Math.round((near - want) * 1000)); }
+    else errs.push(null);
+  }
+  const got = errs.filter((e) => e !== null), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const gaps = onsets.slice(1).map((o, i) => o - onsets[i]).filter((d) => d > beat / 2 && d < beat * 1.5).sort((a, b) => a - b);
+  const bpm = gaps.length >= 2 ? Math.round(60 / gaps[gaps.length >> 1]) : null;
+  return { errs, hits: got.length, push: got.length ? Math.round(mean(got)) : 0,
+    miss: got.length ? Math.round(mean(got.map(Math.abs))) : 0, bpm };
+}

@@ -311,6 +311,21 @@ const SK = {
 
   // ---------- steady tone ----------
   'Steady tone': 'Stabilný tón',
+  'Keep the beat': 'Udrž rytmus',
+  'Very slow': 'Veľmi pomaly',
+  'Tempo': 'Tempo',
+  'Sing a short "ta" on every click. After 8 clicks they stop: keep singing "ta" at the same speed for 8 more beats.': 'Na každé ťuknutie zaspievaj krátke „ta“. Po 8 ťuknutiach prestanú: spievaj „ta“ ďalej rovnakou rýchlosťou ešte 8 dôb.',
+  'Listen: one, two, three, four…': 'Počúvaj: raz, dva, tri, štyri…',
+  'Get ready…': 'Priprav sa…',
+  'Sing "ta" with the clicks': 'Spievaj „ta“ s ťuknutiami',
+  'Keep going on your own!': 'Pokračuj sám!',
+  'I heard too few beats. Sing a clear, short "ta" on each beat, a little louder.': 'Počul som príliš málo dôb. Spievaj zreteľné krátke „ta“ na každú dobu, trochu hlasnejšie.',
+  'You held the tempo steady.': 'Tempo si udržal stabilné.',
+  'You sped up to {n} BPM: relax and wait for each beat.': 'Zrýchlil si na {n} BPM: uvoľni sa a počkaj na každú dobu.',
+  'You slowed down to {n} BPM: keep the beat moving forward.': 'Spomalil si na {n} BPM: drž rytmus v pohybe.',
+  'You sang ahead of the beat by {n} ms on average.': 'Spieval si v priemere o {n} ms pred dobou.',
+  'You sang behind the beat by {n} ms on average.': 'Spieval si v priemere o {n} ms za dobou.',
+  'Beats sung alone: {hits} of {n}, typically {ms} ms off.': 'Doby spievané samostatne: {hits} z {n}, zvyčajne o {ms} ms vedľa.',
   'Straight tone, steady within ±{n}¢.': 'Rovný tón, stabilný v rozpätí ±{n} ¢.',
   "A solid base. Vibrato comes by itself once breath and throat are relaxed; don't force it.":
     'Pevný základ. Vibrato príde samo, keď sa uvoľní dych aj hrdlo, nenúťte ho.',
