@@ -85,11 +85,15 @@ const MODES = {
 const openMic = () => navigator.mediaDevices.getUserMedia({ audio: MODES[eng.micMode] });
 
 export async function setMicMode(mode) {
+  const live = micStream?.getAudioTracks().some((t) => t.readyState === 'live');
+  if (mode === eng.micMode && live) return;
   eng.micMode = mode;
-  micStream?.getTracks().forEach((t) => t.stop());
-  micStream = null;
+  // Open the new mic before stopping the old one: Safari hands back a silent track when a capture
+  // is reopened right after it was stopped (the mic check's raw take read -82 dB that way).
+  const old = micStream;
   try {
     connectMic(await openMic());
+    if (old !== micStream) old?.getTracks().forEach((t) => t.stop());
   } catch (e) {
     eng.mic = false;
     eng.error = `${e.name}: ${e.message}`;
