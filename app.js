@@ -166,6 +166,7 @@ function showResult(res) {
   );
   if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
   pipSays($('#actPip'), res.stars ? 'happy' : 'sad', res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!");
+  if (res.stars) $('#actPip').play(res.stars === 3 ? 'cheer' : 'hop');
 }
 
 async function singLesson(g, lesson) {
@@ -207,6 +208,7 @@ async function quizLesson(g, lesson, count) {
     }));
     const right = pick === q.answer;
     $('#actPip').setAttribute('mood', right ? 'happy' : 'sad');
+    $('#actPip').play(right ? 'nod' : 'shake');
     ok += right;
     stats.ear[0] += right;
     stats.ear[1]++;
@@ -1031,3 +1033,5 @@ eng.tol = tolFor(25);
 renderKeys();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+$('#startPip').play('fly-in');

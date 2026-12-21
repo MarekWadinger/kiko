@@ -10,40 +10,64 @@
   h1 { font-size: 20px; margin: 0 0 4px; }
   p { color: var(--dim); margin: 0 0 20px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 40px 12px 14px; display: grid; justify-items: center; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 48px 12px 14px; display: grid; justify-items: center; gap: 10px; }
   .card code { color: var(--dim); font-size: 13px; }
-  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 20px 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 20px 0; }
   button { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 650; cursor: pointer; }
-  .sizes { display: flex; gap: 24px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 50px 20px 16px; }
+  button.ghost { background: var(--surface); border: 1px solid var(--line); }
+  .sizes { display: flex; gap: 24px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 60px 20px 16px; }
+
+  /* ?reel: one big bird on a stage with a caption, for recording */
+  body.reel { display: grid; place-items: center; height: 100vh; padding: 0; overflow: hidden; }
+  body.reel > :not(.stage) { display: none; }
+  .stage { display: none; }
+  body.reel .stage { display: grid; justify-items: center; gap: 26px; }
+  .stage .caption { font-size: 30px; font-weight: 750; letter-spacing: -.02em; min-height: 2.3em; text-align: center; }
+  .stage .caption small { display: block; color: var(--dim); font-size: 17px; font-weight: 500; font-family: ui-monospace, Menlo, monospace; }
 </style>
 </head>
 <body>
   <h1>Pip the robin</h1>
-  <p>Every mood of <code>&lt;sing-bird&gt;</code>. The level slider drives the singing beak.</p>
+  <p>Every mood of <code>&lt;sing-bird&gt;</code>. The level slider drives the singing beak; the buttons play one-shot actions on every bird.
+    <a href="?reel" style="color:var(--accent)">Showreel</a></p>
 
   <div class="controls">
     <label>level <input id="level" type="range" min="0" max="1" step="0.01" value="0"></label>
     <label><input id="festive" type="checkbox"> festive</label>
-    <button id="say">say()</button>
+    <button id="say" class="ghost">say()</button>
   </div>
+  <div class="controls" id="actions"></div>
 
   <div class="grid" id="grid"></div>
 
   <h1 style="margin-top:28px">Sizes</h1>
   <div class="sizes" id="sizes">
-    <sing-bird size="48"></sing-bird>
-    <sing-bird size="80" mood="sing"></sing-bird>
-    <sing-bird size="160" mood="happy"></sing-bird>
-    <sing-bird size="160" mood="wave" bubble="left"></sing-bird>
+    <sing-bird size="52"></sing-bird>
+    <sing-bird size="92" mood="sing"></sing-bird>
+    <sing-bird size="150" mood="happy"></sing-bird>
+    <sing-bird size="150" mood="wave" bubble="left"></sing-bird>
+    <sing-bird size="300"></sing-bird>
+  </div>
+
+  <div class="stage">
+    <sing-bird id="star" size="300"></sing-bird>
+    <div class="caption" id="caption"></div>
   </div>
 
 <script type="module">
-  import './mascot.js';
+  import { SingBird } from './mascot.js';
+  const params = new URLSearchParams(location.search);
   const grid = document.getElementById('grid');
   for (const mood of ['idle', 'sing', 'happy', 'sad', 'think', 'wave']) {
     grid.insertAdjacentHTML('beforeend', `<div class="card"><sing-bird mood="${mood}" size="140"></sing-bird><code>mood="${mood}"</code></div>`);
   }
   const birds = () => document.querySelectorAll('sing-bird');
+  for (const name of SingBird.ACTIONS) {
+    const b = document.createElement('button');
+    b.textContent = `play('${name}')`;
+    b.onclick = () => birds().forEach((bird) => bird.play(name));
+    document.getElementById('actions').append(b);
+  }
   const level = document.getElementById('level');
   // The element treats a level older than 400 ms as "no mic", so a held slider is re-sent every frame.
   let dragging = false;
@@ -56,10 +80,47 @@
   pump();
   document.getElementById('festive').addEventListener('change', e => birds().forEach(b => b.toggleAttribute('festive', e.target.checked)));
   document.getElementById('say').addEventListener('click', () => {
-    document.querySelector('sing-bird[mood="wave"]').say('Hi! I’m Pip. Ready to sing?');
-    document.querySelector('sing-bird[mood="happy"]').say('+20 XP!', 2000);
+    document.querySelector('#sizes sing-bird[mood="wave"]').say('Hi! I’m Pip. Ready to sing?');
+    document.querySelector('#sizes sing-bird[mood="happy"]').say('+20 XP!', 2000);
   });
-  if (new URLSearchParams(location.search).has('festive')) document.getElementById('festive').click();
+  if (params.has('festive')) document.getElementById('festive').click();
+
+  // ?reel plays every mood and action in turn; ?reel=hop (or =sad) shows just that one.
+  if (params.has('reel')) {
+    document.body.classList.add('reel');
+    const star = document.getElementById('star');
+    const caption = document.getElementById('caption');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const label = (title, code) => { caption.innerHTML = `${title}<small>${code}</small>`; };
+    const mood = async (m, ms, title) => {
+      star.setAttribute('mood', m); label(title, `mood="${m}"`);
+      if (m !== 'sing') return wait(ms);
+      // Fake a voice so the beak opens and closes as it does with a real singer.
+      const t0 = performance.now();
+      const id = setInterval(() => { star.level = Math.max(0, Math.sin((performance.now() - t0) / 170)) * 0.9; }, 16);
+      await wait(ms); clearInterval(id);
+    };
+    const act = async (a, title, times = 1) => {
+      star.setAttribute('mood', 'idle'); label(title, `play('${a}')`);
+      await wait(450);
+      for (let i = 0; i < times; i++) { await star.play(a); await wait(450); }
+    };
+    const MOOD_TITLES = { idle: 'Idle', sing: 'Singing along', happy: 'Happy', sad: 'Sad', think: 'Thinking', wave: 'Waving hello' };
+    const ACT_TITLES = { hop: 'Hop', flap: 'Flap', wave: 'Wave', cheer: 'Cheer', spin: 'Flip', nod: 'Nod yes', shake: 'Shake no', dance: 'Dance', 'fly-in': 'Fly in' };
+    const only = params.get('reel');
+    star.toggleAttribute('festive', params.has('festive'));
+    await wait(400);
+    if (only in MOOD_TITLES) await mood(only, 5000, MOOD_TITLES[only]);
+    else if (only in ACT_TITLES) await act(only, ACT_TITLES[only], 2);
+    else {
+      label('Pip the robin', '&lt;sing-bird&gt;'); await star.play('fly-in'); await wait(700);
+      for (const m of Object.keys(MOOD_TITLES)) await mood(m, m === 'idle' ? 3200 : 2700, MOOD_TITLES[m]);
+      for (const a of ['hop', 'flap', 'wave', 'cheer', 'spin', 'nod', 'shake', 'dance']) await act(a, ACT_TITLES[a]);
+      star.setAttribute('festive', ''); star.setAttribute('mood', 'happy'); label('Festive', 'festive');
+      await wait(2600); star.setAttribute('mood', 'idle'); await star.play('cheer'); await wait(900);
+    }
+    document.title = 'done';
+  }
 </script>
 </body>
 </html>
