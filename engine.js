@@ -3,6 +3,7 @@ import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
 
 const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
 const BLACK = new Set([1, 3, 6, 8, 10]);
+const READ_LAG = 0.08; // seconds
 export const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
 export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
@@ -143,7 +144,7 @@ export async function phrase(notes, beat, { listen = true, cue: playCue = true }
   const sing0 = t0 + cue.length * cueBeat + 0.7;
   const sing = notes.map((m, i) => ({ t0: sing0 + i * beat, t1: sing0 + (i + 0.92) * beat, midi: m, hit: 0, n: 0, dev: 0, dn: 0 }));
   targets.push(...sing);
-  await sleepUntil(sing0 + notes.length * beat);
+  await sleepUntil(sing0 + notes.length * beat + READ_LAG);
   return sing.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
 }
 
@@ -201,8 +202,10 @@ function loop() {
 
   for (const s of targets) {
     if (s.listen) continue;
-    const grace = Math.min(0.2, (s.t1 - s.t0) * 0.4); // time to find the note, and for the detector window to catch up
-    if (t > s.t0 + grace && t < s.t1) {
+    // The reading trails the voice by about half the 4096-sample window plus the 5-frame median,
+    // so a note is scored over its own time shifted by that lag, not into the next note.
+    const tt = t - READ_LAG, grace = Math.min(0.15, (s.t1 - s.t0) * 0.3);
+    if (tt > s.t0 + grace && tt < s.t1) {
       s.n++;
       if (mine !== null) {
         const d = Math.abs(mine - s.midi);
@@ -210,7 +213,7 @@ function loop() {
         s.dn++;
         if (d * 100 <= eng.tol) s.hit++;
       }
-    } else if (t >= s.t1 && s.score === undefined) {
+    } else if (tt >= s.t1 && s.score === undefined) {
       s.score = s.n ? s.hit / s.n : 0;
       eng.onNote?.(s);
     }
