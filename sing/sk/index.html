@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<script>
+  // Home-screen installs open the app itself, not this page.
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('../app.html');
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kiko Sing — bezplatný tréner spevu, ktorý počuje každý tón</title>
+<meta name="description" content="Zistite svoj hlasový typ, naučte sa spievať čisto a spievajte 29 vianočných piesní posunutých do vášho rozsahu. Zadarmo, offline, súkromne. Na iPhone aj Mac bez App Store.">
+<meta name="theme-color" content="#0b0d12">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sk_SK">
+<meta property="og:title" content="Kiko Sing — bezplatný tréner spevu, ktorý počuje každý tón">
+<meta property="og:description" content="Zistite svoj hlasový typ, naučte sa spievať čisto a spievajte vianočné piesne vo vlastnom rozsahu. Zadarmo, offline, súkromne.">
+<meta property="og:url" content="https://marekwadinger.github.io/kiko/sing/sk/">
+<meta property="og:image" content="https://marekwadinger.github.io/kiko/sing/landing/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/kiko/sing/">
+<link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/kiko/sing/sk/">
+<link rel="icon" href="../icon-192-plain.png" data-festive="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180-plain.png" data-festive="../icon-180.png">
+<script>
+  // Kiko wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
+  (() => {
+    const d = new Date();
+    if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
+    const swap = () => document.querySelectorAll('[data-festive]').forEach((e) => { e[e.tagName === 'IMG' ? 'src' : 'href'] = e.dataset.festive; });
+    swap();
+    document.addEventListener('DOMContentLoaded', swap);
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
+    --fg: #eef0f5; --dim: #a3a9ba; --faint: #8a91a5;
+    --accent: #7c7cff; --accent-2: #a78bfa; --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%);
+    --green: #3ddc84; --gold: #ffcf5c; --gold-2: #e8a93a; --red: #ff6b6b;
+    --r: 18px; --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden;
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; height: auto; display: block; }
+  a { color: inherit; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
+  section { padding: 88px 0; position: relative; scroll-margin-top: 80px; }
+  h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; }
+  h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  .kicker { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 14px; }
+  .lead { color: var(--dim); font-size: 19px; max-width: 620px; margin-top: 16px; }
+  .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .goldtext { background: linear-gradient(100deg, #ffe39a, var(--gold) 45%, var(--gold-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+
+  /* Snow sits behind content at low opacity so it reads as atmosphere, not decoration. */
+  .snow { position: fixed; inset: -100vh 0 0; pointer-events: none; z-index: 0; opacity: .5; }
+  .snow i { position: absolute; inset: 0; background-repeat: repeat; animation: fall linear infinite; }
+  .snow i:nth-child(1) { background-image: radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1px 1px at 140px 90px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 230px 170px, #fff 50%, transparent 51%);
+    background-size: 300px 220px; animation-duration: 40s; opacity: .45; }
+  .snow i:nth-child(2) { background-image: radial-gradient(2px 2px at 60px 50px, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 310px 260px, #fff 50%, transparent 51%);
+    background-size: 420px 340px; animation-duration: 28s; opacity: .35; }
+  .snow i:nth-child(3) { background-image: radial-gradient(3px 3px at 120px 140px, #fff 50%, transparent 51%);
+    background-size: 560px 480px; animation-duration: 20s; opacity: .25; filter: blur(.5px); }
+  @keyframes fall { to { transform: translateY(100vh); } }
+  @media (prefers-reduced-motion: reduce) { .snow i { animation: none; } html { scroll-behavior: auto; } }
+  main, header, footer { position: relative; z-index: 1; }
+
+  /* nav */
+  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 78%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  .nav nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
+  .nav nav a { color: var(--dim); text-decoration: none; }
+  .nav nav a:hover { color: var(--fg); }
+  /* The language link sits outside the section nav so phones, which hide that nav, keep it. */
+  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .lang:hover { color: var(--fg); }
+  @media (max-width: 760px) { .nav nav { display: none; } .nav .wrap { gap: 12px; } .nav .lang { margin-left: auto; } }
+  .on-wide { display: none; }
+  @media (min-width: 761px) { .on-wide { display: inline; } .on-narrow { display: none; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px;
+    font-weight: 700; font-size: 17px; text-decoration: none; border: 1px solid transparent; transition: transform .15s, box-shadow .15s; white-space: nowrap; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 10px 30px -10px #7c7cffaa; }
+  .btn-ghost { background: var(--surface); border-color: var(--line-2); color: var(--fg); }
+  .btn-sm { padding: 9px 16px; font-size: 15px; border-radius: 11px; }
+  .btn-coffee { background: #FFDD00; color: #1a1300; box-shadow: 0 10px 30px -12px #ffdd0099; }
+
+  /* hero */
+  .hero { padding: 64px 0 40px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1;
+    background: radial-gradient(600px 400px at 75% 30%, #7c7cff33, transparent 70%), radial-gradient(500px 360px at 15% 10%, #ffcf5c14, transparent 70%); }
+  .hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    background: #ffcf5c14; border: 1px solid #ffcf5c44; color: #ffe39a; margin-bottom: 22px; }
+  .hero h1 { font-size: clamp(42px, 5.4vw, 66px); font-weight: 850; letter-spacing: -0.035em; }
+  .hero .lead { font-size: clamp(18px, 1.6vw, 21px); }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 26px; color: var(--dim); font-size: 15px; list-style: none; padding: 0; }
+  .facts li::before { content: "✓ "; color: var(--green); font-weight: 700; }
+  .hero-phones { position: relative; height: 600px; }
+  .hero-phones .phone { position: absolute; width: 270px; }
+  .hero-phones .p1 { left: 50%; top: 0; transform: translateX(-30%); z-index: 2; }
+  .hero-phones .p2 { left: 50%; top: 60px; transform: translateX(-100%) rotate(-6deg); opacity: .8; }
+  @media (max-width: 900px) {
+    .hero { padding-top: 40px; }
+    .hero .wrap { grid-template-columns: 1fr; gap: 36px; }
+    .hero-phones { height: 480px; }
+    .hero-phones .phone { width: 210px; }
+    .hero-phones .p1 { transform: translateX(-20%); }
+    .hero-phones .p2 { top: 44px; transform: translateX(-88%) rotate(-6deg); }
+  }
+  @media (max-width: 480px) { .ctas .btn { flex: 1 1 100%; } }
+
+  /* phone frame */
+  .phone { border-radius: 40px; padding: 9px; background: linear-gradient(160deg, #2b3140, #12151c); border: 1px solid #3a4152;
+    box-shadow: 0 40px 80px -30px #000, 0 0 0 1px #0007 inset; }
+  .phone img { border-radius: 32px; width: 100%; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; background: var(--bg); }
+
+  /* screens */
+  .screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 56px; }
+  .screens figure { margin: 0; }
+  .screens figcaption { text-align: center; margin-top: 16px; color: var(--dim); font-size: 15px; }
+  .screens figcaption b { display: block; color: var(--fg); font-size: 16px; }
+  @media (max-width: 900px) { .screens { grid-template-columns: repeat(2, 1fr); gap: 28px 16px; } .screens .phone { border-radius: 30px; padding: 7px; } .screens .phone img { border-radius: 24px; } }
+
+  /* cards */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 26px; }
+  .card .ico { font-size: 28px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); margin-bottom: 18px; }
+  .card p { color: var(--dim); margin-top: 8px; font-size: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) {
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    /* Icon beside the text keeps nine features from becoming a very long scroll on phones. */
+    .grid .card { display: grid; grid-template-columns: 44px 1fr; column-gap: 16px; padding: 20px; }
+    .grid .card .ico { grid-row: span 2; width: 44px; height: 44px; font-size: 22px; margin: 0; }
+    .grid .card p { margin-top: 4px; }
+  }
+
+  /* carols */
+  .carols { background: radial-gradient(800px 420px at 50% 0%, #ffcf5c12, transparent 70%), linear-gradient(#0e1118, var(--bg)); border-block: 1px solid #ffcf5c22; }
+  .carols .wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: center; }
+  .carols .kicker { color: var(--gold); }
+  .carol-list { list-style: none; padding: 0; margin: 28px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .carol-list li { padding: 8px 14px; border-radius: 999px; background: #ffcf5c0d; border: 1px solid #ffcf5c33; color: #f6e7c4; font-size: 15px; }
+  .carol-note { color: var(--dim); font-size: 15px; margin-top: 18px; }
+  .carol-phone { max-width: 300px; margin: 0 auto; position: relative; }
+  .carol-phone::after { content: ""; position: absolute; inset: 10% -30%; z-index: -1; background: radial-gradient(closest-side, #ffcf5c26, transparent); }
+  .ticks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 10px; }
+  .ticks li { display: flex; gap: 12px; color: var(--dim); }
+  .ticks li span { color: var(--gold); }
+  @media (max-width: 900px) { .carols .wrap { grid-template-columns: 1fr; gap: 40px; } .carol-phone { max-width: 240px; } }
+
+  /* steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px; counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--grad); font-weight: 800; margin-bottom: 18px; }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+
+  /* install */
+  .install { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; }
+  .install ol { margin: 14px 0 0; padding-left: 22px; color: var(--dim); display: grid; gap: 8px; }
+  .install ol b { color: var(--fg); }
+  .install .tag { font-size: 13px; color: var(--faint); margin-top: 16px; }
+  .kbd { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: .92em; }
+  @media (max-width: 760px) { .install { grid-template-columns: 1fr; } }
+
+  /* privacy */
+  .privacy { display: flex; gap: 28px; align-items: center; padding: 36px; margin-top: 0; }
+  .privacy .ico { flex: none; font-size: 34px; width: 72px; height: 72px; margin: 0; }
+  .privacy p { font-size: 17px; }
+  @media (max-width: 600px) { .privacy { flex-direction: column; align-items: flex-start; padding: 26px; gap: 4px; } }
+
+  /* faq */
+  .faq { max-width: 760px; margin: 40px auto 0; display: grid; gap: 10px; }
+  .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 22px; }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 650; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--accent-2); font-size: 22px; line-height: 1; }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { color: var(--dim); padding-bottom: 20px; }
+
+  /* support */
+  .support .card { text-align: center; padding: 48px 28px; background: radial-gradient(500px 260px at 50% 0%, #ffdd0014, transparent 70%), var(--surface); }
+  .support .lead { margin-bottom: 28px; }
+
+  /* final cta + footer */
+  .final { text-align: center; padding-bottom: 96px; }
+  .final .ctas { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  footer a { color: var(--dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  footer a:hover { color: var(--fg); }
+  @media (max-width: 600px) { section { padding: 64px 0; } }
+</style>
+</head>
+<body>
+<div class="snow" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="../icon-180-plain.png" data-festive="../icon-180.png" alt="" width="32" height="32">Kiko Sing</a>
+    <nav aria-label="Sekcie">
+      <a href="#features">Funkcie</a>
+      <a href="#carols">Koledy</a>
+      <a href="#install">Inštalácia</a>
+      <a href="#faq">Otázky</a>
+      <a href="#support" data-coffee hidden>Podpora</a>
+    </nav>
+    <a class="lang" href="../" hreflang="en" lang="en" onclick="localStorage.setItem('lang', 'en')">EN</a>
+    <a class="btn btn-primary btn-sm" href="../app.html?lang=sk">Otvoriť aplikáciu</a>
+  </div>
+</header>
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="pill">🎄 Vianočná edícia · 29 kolied vo vašej tónine</span>
+        <h1>Spievajte čisto.<br><span class="grad">Počujte každý tón.</span></h1>
+        <p class="lead">Bezplatný tréner spevu priamo v prehliadači. Počúva vás pri speve, ukazuje, ako blízko ste k tónu, zistí váš hlasový typ a každú koledu posunie do vášho rozsahu.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="../app.html?lang=sk">Začať spievať zadarmo</a>
+          <a class="btn btn-ghost" href="#install"><span class="on-narrow">📱 Inštalovať na iPhone</span><span class="on-wide">💻 Inštalovať na Mac</span></a>
+        </div>
+        <ul class="facts">
+          <li>Bez registrácie</li>
+          <li>Bez App Store</li>
+          <li>Funguje offline</li>
+          <li>Nič neopustí váš telefón</li>
+        </ul>
+      </div>
+      <div class="hero-phones">
+        <div class="phone p2"><img src="../landing/img/voice.jpg" alt="Karta Hlas: hlasový typ barytón, rozsah A2 až A4 na klaviatúre" width="390" height="844"></div>
+        <div class="phone p1"><img src="../landing/img/sing.jpg" alt="Spievanie Tichej noci: text pod posúvajúcimi sa notami a zelená čiara hlasu na každom tóne" width="390" height="844"></div>
+      </div>
+    </div>
+  </section>
+  <section id="screens">
+    <div class="wrap center">
+      <p class="kicker">Ukážka aplikácie</p>
+      <h2>Váš hlas, ktorý vidno</h2>
+      <p class="lead">Skutočné obrazovky aplikácie Sing na iPhone. Čiara výšky tónu zozelenie, keď trafíte tón.</p>
+      <div class="screens">
+        <figure><div class="phone"><img src="../landing/img/home.jpg" alt="Karta Dnes: úroveň, XP, séria dní, náročnosť a denný plán" width="390" height="844" loading="lazy"></div>
+          <figcaption><b>Dnes</b>10 minút denne</figcaption></figure>
+        <figure><div class="phone"><img src="../landing/img/voice.jpg" alt="Karta Hlas: hlasový typ, najnižší a najvyšší tón, rozsah na klaviatúre a speváci s podobným rozsahom" width="390" height="844" loading="lazy"></div>
+          <figcaption><b>Hlas</b>Váš typ a rozsah</figcaption></figure>
+        <figure><div class="phone"><img src="../landing/img/sing.jpg" alt="Karaoke Tichej noci s notami, textom a hodnotením naživo" width="390" height="844" loading="lazy"></div>
+          <figcaption><b>Karaoke</b>Text priamo na notách</figcaption></figure>
+        <figure><div class="phone"><img src="../landing/img/course.jpg" alt="Kurz: 28 lekcií v 7 častiach, každá lekcia až za tri hviezdy" width="390" height="844" loading="lazy"></div>
+          <figcaption><b>Kurz</b>28 lekcií, 7 častí</figcaption></figure>
+      </div>
+      <p class="tag">Aplikácia je po slovensky, slovenské piesne v nej majú pôvodný text.</p>
+    </div>
+  </section>
+  <section id="features">
+    <div class="wrap">
+      <p class="kicker">Funkcie</p>
+      <h2>Celý kurz spevu<br>vo vrecku</h2>
+      <div class="grid">
+        <div class="card"><div class="ico">🎯</div><h3>Výška tónu naživo</h3><p>Spievajte a vidíte tón, odchýlku v centoch aj čiaru hlasu oproti cieľu. Stačí vstavaný mikrofón.</p></div>
+        <div class="card"><div class="ico">🎙️</div><h3>Váš hlasový typ</h3><p>Bas, barytón, tenor, alt, mezzosoprán alebo soprán. Rozsah na klaviatúre vedľa bežných rozsahov a slávnych spevákov.</p></div>
+        <div class="card"><div class="ico">🎤</div><h3>Karaoke</h3><p>55 piesní vo verejnej doméne vrátane klasík a slovenských ľudových piesní, každá vo vašom rozsahu. Text ide na notách a každý tón sa hodnotí.</p></div>
+        <div class="card"><div class="ico">🗺️</div><h3>Kurz s 28 lekciami</h3><p>Sedem častí od prvých tónov cez skoky po kontrolu hlasu a pamäť. Za každú lekciu až tri hviezdy.</p></div>
+        <div class="card"><div class="ico">☀️</div><h3>10 minút denne</h3><p>Postoj, dych, sirény, bzučanie, lekcia a cvičenie sluchu. Jedno cvičenie denne udrží vašu sériu.</p></div>
+        <div class="card"><div class="ico">🏆</div><h3>Úrovne a ligy</h3><p>Zbierajte XP a stúpajte od bronzu po diamant. 16 odznakov, série dní a grafy pokroku.</p></div>
+        <div class="card"><div class="ico">🎚️</div><h3>Vaša náročnosť</h3><p>Ľahká, Normálna, Ťažká alebo Pro. Prísnejšie ciele, keď chcete výzvu, miernejšie na začiatok.</p></div>
+        <div class="card"><div class="ico">🎧</div><h3>Naladené na váš hlas</h3><p>Minútové nastavenie pre každé zariadenie: skontroluje presnosť mikrofónu cez reproduktor, vyberie nastavenie, ktoré vás počuje najlepšie, a naučí sa, ako potichu spievate.</p></div>
+        <div class="card"><div class="ico">✈️</div><h3>Funguje offline</h3><p>Po prvom otvorení beží Sing aj bez pripojenia. Cvičte vo vlaku, v lietadle aj u babky.</p></div>
+      </div>
+    </div>
+  </section>
+  <section id="carols" class="carols">
+    <div class="wrap">
+      <div>
+        <p class="kicker">🎄 Tieto Vianoce</p>
+        <h2>Spievajte koledy <span class="goldtext">bez namáhania</span></h2>
+        <p class="lead">Dvadsaťdeväť vianočných piesní, každá posunutá do vášho rozsahu, aby ste nikdy nesiahali po tóne, ktorý nemáte. Pár minút denne a pri štedrovečernom stole budete pripravení.</p>
+        <ul class="carol-list" aria-label="Vianočné piesne v aplikácii">
+          <li>Nesiem vám noviny</li><li>Dobrá novina</li><li>Narodil sa Kristus Pán</li><li>Búvaj, Dieťa krásne</li><li>Do hory, do lesa, valasi</li>
+          <li>Vstávajte, pastieri</li><li>Daj Boh šťastia tomu domu</li><li>Prišiel ten čas veselý</li>
+          <li>Silent Night</li><li>Jingle Bells</li><li>Deck the Halls</li><li>Joy to the World</li>
+          <li>O Tannenbaum</li><li>Hark! The Herald Angels Sing</li><li>Away in a Manger</li><li>We Three Kings</li>
+          <li>Angels We Have Heard on High</li><li>Ding Dong Merrily on High</li><li>The Holly and the Ivy</li>
+          <li>Once in Royal David's City</li><li>Good King Wenceslas</li><li>We Wish You a Merry Christmas</li><li>Auld Lang Syne</li>
+          <li>O Come, All Ye Faithful</li><li>God Rest You Merry, Gentlemen</li><li>O Little Town of Bethlehem</li>
+          <li>Leise rieselt der Schnee</li><li>O du fröhliche</li><li>Kling, Glöckchen, klingelingeling</li>
+        </ul>
+        <p class="carol-note">Navyše klasiky ako Danny Boy a staré melódie, z ktorých vznikli hity Elvisa Presleyho, slovenské ľudové a detské piesne (Pec nám spadla, Kohútik jarabý, Tam okolo Levoči…) a detské pesničky: spolu 55 piesní, všetky vo verejnej doméne.</p>
+      </div>
+      <div class="carol-phone">
+        <div class="phone"><img src="../landing/img/sing.jpg" alt="Karaoke Tichej noci s aktuálnym slovom zvýrazneným v texte" width="390" height="844" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+  <section id="how">
+    <div class="wrap">
+      <p class="kicker">Ako to funguje</p>
+      <h2>Tri kroky k prvej kolede</h2>
+      <ol class="steps">
+        <li class="card"><h3>Otvorte Sing</h3><p>Ťuknite na <b>Začať spievať</b> a povoľte mikrofón. Bez registrácie a bez sťahovania.</p></li>
+        <li class="card"><h3>Zistite svoj rozsah</h3><p>Zaspievajte najnižší a najvyšší tón, ktorý vám je príjemný. Sing určí váš hlasový typ a prispôsobí každú pieseň.</p></li>
+        <li class="card"><h3>Spievajte</h3><p>Vyberte koledu alebo dnešné cvičenie. Sledujte noty, nechajte čiaru zozelenieť a zbierajte XP.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section id="install">
+    <div class="wrap">
+      <p class="kicker">Inštalácia</p>
+      <h2>Na ploche telefónu<br>za 10 sekúnd</h2>
+      <p class="lead">Sing je webová aplikácia. Pridajte si ju raz a otvára sa na celú obrazovku ako každá iná aplikácia, aj offline.</p>
+      <div class="install">
+        <div class="card">
+          <div class="ico">📱</div>
+          <h3>iPhone a iPad</h3>
+          <ol>
+            <li>Otvorte <a href="../app.html?lang=sk">Sing</a> v <b>Safari</b>.</li>
+            <li>Ťuknite na tlačidlo <b>Zdieľať</b> <span class="kbd" aria-hidden="true">⬆︎</span>.</li>
+            <li>Posuňte nižšie a ťuknite na <b>Pridať na plochu</b>.</li>
+            <li>Ťuknite na <b>Pridať</b>. Sing sa objaví medzi ostatnými aplikáciami.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="ico">💻</div>
+          <h3>Mac</h3>
+          <ol>
+            <li>Otvorte <a href="../app.html?lang=sk">Sing</a> v <b>Safari</b>.</li>
+            <li>Zvoľte <b>Súbor</b> → <b>Pridať do Docku</b>.</li>
+            <li>Kliknite na <b>Pridať</b>. Sing bude v Docku aj v Launchpade.</li>
+          </ol>
+          <p class="tag">V Chrome alebo Edge použite ikonu inštalácie v paneli s adresou.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="privacy" style="padding-top:0">
+    <div class="wrap">
+      <div class="card privacy">
+        <div class="ico">🔒</div>
+        <div>
+          <h3>Váš hlas zostáva vo vašom zariadení</h3>
+          <p class="lead" style="margin-top:8px;font-size:17px">Sing analyzuje hlas priamo v prehliadači. Nič sa nenahráva na internet, nepotrebujete účet a váš pokrok sa ukladá len vo vašom zariadení.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="faq" style="padding-top:24px">
+    <div class="wrap center">
+      <p class="kicker">Otázky</p>
+      <h2>Časté otázky</h2>
+      <div class="faq" style="text-align:left">
+        <details><summary>Je to naozaj zadarmo?</summary><p>Áno. Bez reklám, bez predplatného a bez nákupov v aplikácii. Ak sa vám páči, môžete autorovi kúpiť kávu.</p></details>
+        <details><summary>Musím vedieť spievať?</summary><p>Nie. Kurz začína jediným tónom a postupne pridáva. Na začiatok zvoľte ľahkú náročnosť s miernejšími cieľmi.</p></details>
+        <details><summary>Je aplikácia po slovensky?</summary><p>Áno. Aplikácia je po slovensky aj po anglicky, jazyk prepnete dole na karte Pokrok. Piesne spievate s pôvodným textom.</p></details>
+        <details><summary>Funguje na Androide a Windowse?</summary><p>Áno, v každom modernom prehliadači s mikrofónom. Najviac je vyladená a otestovaná na iPhone a v Safari na Macu.</p></details>
+        <details><summary>Potrebujem slúchadlá?</summary><p>Pri karaoke pomáhajú, aby mikrofón počul váš hlas a nie sprievodné tóny, ale nie sú nutné.</p></details>
+        <details><summary>Čo ak je pieseň na mňa príliš vysoko alebo nízko?</summary><p>Sing posunie každú pieseň do rozsahu, ktorý vám nameral, takže melódia sedí tam, kde je vášmu hlasu pohodlne.</p></details>
+      </div>
+    </div>
+  </section>
+  <section id="support" class="support" data-coffee hidden>
+    <div class="wrap">
+      <div class="card">
+        <p class="kicker" style="color:var(--gold)">Podporte Sing</p>
+        <h2>Páči sa vám? Kúpte mi kávu</h2>
+        <p class="lead" style="margin-inline:auto">Sing je zadarmo a robí ho jeden človek vo voľnom čase. Káva pomôže, aby pribúdali nové piesne a lekcie.</p>
+        <a class="btn btn-coffee" data-coffee-link href="#" target="_blank" rel="noopener">☕ Kúpte mi kávu</a>
+      </div>
+    </div>
+  </section>
+  <section class="final">
+    <div class="wrap">
+      <h2>Rozospievajte sa<br><span class="goldtext">ešte pred koledami</span></h2>
+      <p class="lead">Zadarmo, súkromne a pripravené vo vašom prehliadači hneď teraz.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="../app.html?lang=sk">Začať spievať zadarmo</a>
+        <a class="btn btn-coffee" data-coffee data-coffee-link href="#" target="_blank" rel="noopener" hidden>☕ Kúpte mi kávu</a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>© Kiko Sing · Piesne vo verejnej doméne</span>
+    <nav aria-label="Päta">
+      <a href="../app.html?lang=sk">Otvoriť aplikáciu</a>
+      <a href="#install">Inštalácia</a>
+      <a href="#privacy">Súkromie</a>
+      <a href="https://github.com/MarekWadinger/kiko">Zdrojový kód na GitHube</a>
+      <a href="#support" data-coffee hidden>☕ Podpora</a>
+      <a href="../" hreflang="en" lang="en" onclick="localStorage.setItem('lang', 'en')">English</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Set to the Buy Me a Coffee page, e.g. 'https://buymeacoffee.com/yourname'. Empty hides every coffee link.
+  const COFFEE_URL = '';
+  if (COFFEE_URL) {
+    document.querySelectorAll('[data-coffee-link]').forEach((a) => { a.href = COFFEE_URL; });
+    document.querySelectorAll('[data-coffee]').forEach((el) => { el.hidden = false; });
+  }
+</script>
+</body>
+</html>
