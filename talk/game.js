@@ -5,7 +5,7 @@ export const GOAL = 100; // XP a day to keep the streak: about one Today session
 export const iso = (d = new Date()) => d.toLocaleDateString('sv'); // local YYYY-MM-DD
 
 // Fills in fields missing from older saves.
-export const fresh = (s = {}) => ({ xp: 0, days: {}, lessons: {}, badges: {}, words: 0, clean: 0, fast: 0, sessions: 0, ...s });
+export const fresh = (s = {}) => ({ xp: 0, days: {}, lessons: {}, badges: {}, skills: {}, words: 0, clean: 0, fast: 0, sessions: 0, ...s });
 export const day = (s, d = iso()) => (s.days[d] ??= { sec: 0 });
 
 export function addXP(s, n, d) {
@@ -16,8 +16,20 @@ export function addXP(s, n, d) {
 
 // One scored utterance. score 0..1; acc: word accuracy 0..1, or null without speech recognition;
 // rate: syllables a second, or null when too short to tell; hits: words said right.
-export function recordTake(s, { score, acc = null, rate = null, hits = 0 }, d) {
+// skill: the course lesson the take belongs to ("sk:4.1"), booked per day in s.skills for
+// "Sounds to work on"; days older than SKILL_DAYS drop out of that lesson so it stays small.
+export const SKILL_DAYS = 60;
+export function recordTake(s, { score, acc = null, rate = null, hits = 0, skill = null }, d) {
   const x = day(s, d);
+  if (skill) {
+    const dk = d ?? iso(), m = (s.skills ??= {})[skill] ??= {}, e = m[dk] ??= { n: 0, sum: 0 };
+    e.n++;
+    e.sum += score;
+    const old = new Date(`${dk}T12:00`);
+    old.setDate(old.getDate() - SKILL_DAYS);
+    const cut = iso(old);
+    for (const k of Object.keys(m)) if (k < cut) delete m[k];
+  }
   x.n = (x.n ?? 0) + 1;
   x.sum = (x.sum ?? 0) + score;
   if (acc !== null) {
@@ -30,7 +42,7 @@ export function recordTake(s, { score, acc = null, rate = null, hits = 0 }, d) {
   s.words += hits;
 }
 
-const TITLES = ['Mumbler', 'Whisperer', 'Storyteller', 'Announcer', 'Reciter', 'Presenter', 'Speaker', 'Actor', 'Diction master', 'Golden voice'];
+const TITLES = ['Fledgling', 'Whisperer', 'Storyteller', 'Announcer', 'Reciter', 'Presenter', 'Speaker', 'Actor', 'Diction master', 'Golden voice'];
 const need = (level) => 50 * level * (level - 1); // XP to reach a level: 0, 100, 300, 600, 1000…
 export function levelOf(xp) {
   let level = 1;
@@ -168,6 +180,8 @@ export function mergeStats(a, b) {
     xp: Math.round((sumXP(days) + loose) * 1000) / 1000,
     days,
     lessons: mergeMap(a.lessons, b.lessons, (x = {}, y = {}) => mergeMap(x, y, (p, q) => Math.max(p ?? 0, q ?? 0))),
+    // Per lesson and day, the [n, sum] pair with more takes, like the day tallies above.
+    skills: mergeMap(a.skills, b.skills, (x = {}, y = {}) => mergeMap(x, y, (p, q) => { const w = pick(p, q, 'n', 'sum'); return { n: w.n, sum: w.sum }; })),
     // A badge earned on either device stays earned, dated by whichever device got it first.
     badges: mergeMap(a.badges, b.badges, (x, y) => (x && y ? (x < y ? x : y) : x ?? y)),
     words: Math.max(a.words, b.words),
@@ -212,6 +226,13 @@ export function cleanStats(raw) {
   out.lessons = Object.fromEntries(obj(s.lessons ?? {}, MAX).map(([k, l]) => {
     must(/^[\w:.-]{1,80}$/.test(k), 'lesson id');
     return [k, Object.fromEntries(obj(l, 16).map(([f, v]) => { must(/^[a-z]\w{0,15}$/i.test(f) && num(v, 0, 1e7), 'lesson'); return [f, v]; }))];
+  }));
+  out.skills = Object.fromEntries(obj(s.skills ?? {}, MAX).map(([k, m]) => {
+    must(/^[\w:.-]{1,80}$/.test(k), 'skill id');
+    return [k, Object.fromEntries(obj(m, MAX).map(([d, e]) => {
+      must(DATE.test(d) && num(e?.n, 1, 1e6) && num(e?.sum, 0, e.n), 'skill day');
+      return [d, { n: e.n, sum: e.sum }];
+    }))];
   }));
   out.badges = Object.fromEntries(obj(s.badges ?? {}, 256).map(([k, v]) => { must(/^[a-z]{1,16}(:\d)?$/.test(k) && typeof v === 'string' && v.length <= 32, 'badge'); return [k, v]; }));
   for (const k of ['words', 'clean', 'fast', 'sessions']) if (k in s) { must(num(s[k], 0, 1e7), k); out[k] = s[k]; }

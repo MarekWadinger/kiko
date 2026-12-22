@@ -43,10 +43,12 @@ export async function startAudio() {
   requestAnimationFrame(loop);
 }
 
-let micStream = null, micSource = null, analyser = null, proc = null, buf = null, openedAt = -1e9;
-// Measured in Safari on a Mac: a newly opened mic gives about 4 s of near-silence. Takes wait it out.
-const WARM_MS = 4500;
-export const warming = () => performance.now() - openedAt < WARM_MS;
+let micStream = null, micSource = null, analyser = null, proc = null, buf = null, openedAt = -1e9, liveMs = 0, live = false;
+// A newly opened mic can deliver digital silence for a while (about 4 s in Safari on a Mac), so a take
+// waits until the input carries any real signal: 100 ms above -70 dBFS, which even a quiet room's
+// noise reaches. The 4.5 s bound keeps a mic that never shows signal (muted, broken) from blocking.
+const WARM_MS = 4500, LIVE_DB = -70, LIVE_MS = 100;
+export const warming = () => !live && performance.now() - openedAt < WARM_MS;
 export const micReady = async () => { while (warming()) await sleep(0.1); };
 
 // The capture: every block of samples goes to the takes being recorded.
@@ -54,7 +56,7 @@ const takes = new Set();
 function connectMic(stream) {
   micSource?.disconnect();
   proc?.disconnect();
-  if (stream !== micStream) openedAt = performance.now();
+  if (stream !== micStream) { openedAt = performance.now(); live = false; liveMs = 0; }
   micStream = stream;
   analyser = eng.ctx.createAnalyser();
   analyser.fftSize = 2048;
@@ -103,15 +105,18 @@ export async function revive() {
   }
 }
 
-let wakeAt = 0;
+let wakeAt = 0, lastFrame = 0;
 function loop() {
   requestAnimationFrame(loop);
-  if (performance.now() > wakeAt) { wakeAt = performance.now() + 1000; revive(); }
+  const now = performance.now(), dt = Math.min(100, now - lastFrame);
+  lastFrame = now;
+  if (now > wakeAt) { wakeAt = now + 1000; revive(); }
   if (analyser) {
     analyser.getFloatTimeDomainData(buf);
     let ss = 0;
     for (let i = 0; i < buf.length; i++) ss += buf[i] * buf[i];
     eng.rms = Math.sqrt(ss / buf.length);
+    if (!live) { liveMs = levelDb() > LIVE_DB ? liveMs + dt : 0; live = liveMs >= LIVE_MS; }
   }
   eng.onFrame.forEach((f) => f());
 }
@@ -133,6 +138,50 @@ export function record() {
       return { samples, sr: eng.ctx?.sampleRate ?? 48000 };
     },
   };
+}
+
+// ---------- playback ----------
+// Plays recorded samples through the mic's own AudioContext: it already runs in the iPhone's
+// play-and-record session, where WebKit routes output to the loudspeaker, not the earpiece.
+// Resolves when done or when cancel() runs.
+export function playSamples(samples, sr) {
+  return playBuffer((ctx) => {
+    const b = ctx.createBuffer(1, samples.length, sr);
+    b.copyToChannel(samples, 0);
+    return b;
+  });
+}
+// A short soft beep, for a warm-up step that changes while the eyes are off the screen.
+export function beep(freq = 880, sec = 0.15) {
+  return playBuffer((ctx) => {
+    const sr = ctx.sampleRate, n = Math.round(sr * sec), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = 0.25 * Math.sin((2 * Math.PI * freq * i) / sr) * Math.min(1, i / 400, (n - i) / 400);
+    return b;
+  });
+}
+const playing = new Set();
+// Stops playback and the model voice without ending the flow, unlike cancel().
+export function hush() {
+  for (const f of [...playing]) f();
+  try { speechSynthesis?.cancel(); } catch { /* no synthesis */ }
+}
+function playBuffer(make) {
+  const ctx = eng.ctx;
+  if (!ctx) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let src;
+    try {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      src = ctx.createBufferSource();
+      src.buffer = make(ctx);
+      src.connect(ctx.destination);
+    } catch { resolve(false); return; }
+    const stopIt = () => { try { src.stop(); } catch { /* not started */ } };
+    stoppers.add(stopIt);
+    playing.add(stopIt);
+    src.onended = () => { stoppers.delete(stopIt); playing.delete(stopIt); resolve(true); };
+    src.start();
+  });
 }
 
 // ---------- speech recognition ----------
