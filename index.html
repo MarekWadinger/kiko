@@ -13,106 +13,171 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kiko — sing and speak better with a lovebird">
 <meta property="og:description" content="Two free apps with Kiko the lovebird: Kiko Sing trains your singing voice, Kiko Talk your diction. English and Slovak, offline, no account.">
+<meta property="og:url" content="https://marekwadinger.github.io/kiko/">
 <meta property="og:image" content="https://marekwadinger.github.io/kiko/sing/icon-512-plain.png">
 <link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/kiko/">
 <link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/kiko/sk/">
-<link rel="icon" href="sing/icon-192-plain.png">
-<link rel="apple-touch-icon" href="sing/icon-180-plain.png">
+<link rel="icon" href="./sing/icon-192-plain.png">
+<link rel="apple-touch-icon" href="./sing/icon-180-plain.png">
 <style>
   :root { color-scheme: dark; --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
     --fg: #eef0f5; --dim: #a3a9ba; --faint: #8a91a5; --accent: #7c7cff; --accent-2: #a78bfa;
-    --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%); --green: #3ddc84; --gold: #ffcf5c; --yellow: #ffc53d; --red: #ff6b6b; --r: 18px; --max: 1120px; }
+    --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%); --green: #3ddc84; --gold: #ffcf5c; --yellow: #ffc53d; --red: #ff6b6b;
+    --r: 18px; --max: 1120px; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden;
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; height: auto; display: block; }
   a { color: inherit; }
   .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
-  section { padding: 80px 0; scroll-margin-top: 80px; }
+  section { padding: 80px 0; position: relative; scroll-margin-top: 80px; }
   h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; }
-  h3 { font-size: 19px; font-weight: 700; }
+  h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
   p { margin: 0; }
   .kicker { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 14px; }
   .lead { color: var(--dim); font-size: 19px; max-width: 640px; margin-top: 16px; }
   .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
-  .nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em; white-space: nowrap; }
-  @media (max-width: 420px) { .brand { font-size: 17px; } .nav .btn-sm { padding: 8px 12px; } }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+  @media (max-width: 600px) { section { padding: 64px 0; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* Nav: the same on every page. The Kiko brand leads home, the app links switch apps, the section links show on wide screens only. */
+  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 78%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .nav .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+  .crumbs { display: flex; align-items: center; gap: 2px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-right: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
   .brand img { width: 32px; height: 32px; border-radius: 8px; }
-  .nav nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
-  .nav nav a { color: var(--dim); text-decoration: none; }
-  .nav nav a:hover { color: var(--fg); }
-  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .crumbs .sep { color: var(--faint); font-size: 18px; margin: 0 2px 0 0; }
+  .app-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 11px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 650; white-space: nowrap; }
+  .app-link:hover { color: var(--fg); }
+  .app-link[aria-current="page"] { color: var(--fg); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .sections { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
+  .sections a { display: inline-flex; align-items: center; min-height: 44px; color: var(--dim); text-decoration: none; }
+  .sections a:hover { color: var(--fg); }
+  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: auto; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .sections ~ .lang { margin-left: 0; }
+  .lang:hover { color: var(--fg); }
   .lang b { color: var(--fg); }
-  @media (max-width: 760px) { .nav nav { display: none; } .nav .wrap { gap: 12px; } .nav .lang { margin-left: auto; } }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px; font-weight: 700; font-size: 17px; text-decoration: none; border: 1px solid transparent; transition: transform .15s; white-space: nowrap; }
+  .short { display: none; }
+  @media (max-width: 1000px) { .sections { display: none; } .sections ~ .lang { margin-left: auto; } }
+  @media (max-width: 520px) {
+    .nav .wrap { gap: 6px; }
+    .brand { font-size: 18px; margin-right: 4px; }
+    .app-link { padding: 0 8px; }
+    .long { display: none; } .short { display: inline; }
+    .nav .btn-sm { padding: 9px 12px; }
+  }
+  @media (max-width: 380px) { .sub .brand img { display: none; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px;
+    font-weight: 700; font-size: 17px; text-decoration: none; border: 1px solid transparent; transition: transform .15s; white-space: nowrap; }
   .btn:hover { transform: translateY(-1px); }
   .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 10px 30px -10px #7c7cffaa; }
-  .btn-ghost { background: var(--surface); border-color: var(--line-2); }
-  .btn-sm { padding: 9px 16px; font-size: 15px; border-radius: 11px; }
-  .hero { padding: 56px 0 40px; position: relative; overflow: hidden; }
-  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1; background: radial-gradient(600px 400px at 75% 30%, #7c7cff33, transparent 70%), radial-gradient(500px 360px at 15% 10%, #3ddc8414, transparent 70%); }
+  .btn-ghost { background: var(--surface); border-color: var(--line-2); color: var(--fg); }
+  .btn-sm { padding: 9px 16px; font-size: 15px; border-radius: 11px; min-height: 44px; }
+  .btn-coffee { background: #FFDD00; color: #1a1300; box-shadow: 0 10px 30px -12px #ffdd0099; }
+
+  /* hero */
+  .hero { padding: 56px 0 40px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1;
+    background: radial-gradient(600px 400px at 75% 30%, #7c7cff33, transparent 70%), radial-gradient(500px 360px at 15% 10%, #3ddc8414, transparent 70%); }
   .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
-  .pill { display: inline-flex; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; background: #3ddc8414; border: 1px solid #3ddc8444; color: #9ff0c4; margin-bottom: 22px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    background: #3ddc8414; border: 1px solid #3ddc8444; color: #9ff0c4; margin-bottom: 22px; }
   .hero h1 { font-size: clamp(42px, 5.4vw, 66px); font-weight: 850; letter-spacing: -0.035em; }
   .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 26px; color: var(--dim); font-size: 15px; list-style: none; padding: 0; }
   .facts li::before { content: "✓ "; color: var(--green); font-weight: 700; }
-  @media (max-width: 900px) { .hero .wrap { grid-template-columns: 1fr; gap: 28px; } }
+  @media (max-width: 900px) { .hero { padding-top: 32px; } .hero .wrap { grid-template-columns: 1fr; gap: 32px; } }
   @media (max-width: 480px) { .ctas .btn { flex: 1 1 100%; } }
-  .demo { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 22px; box-shadow: 0 40px 80px -30px #000; text-align: center; }
-  .demo kiko-bird { display: block; margin: 0 auto; }
-  .demo .target { font-size: 28px; font-weight: 800; line-height: 1.25; margin: 10px 0 6px; }
-  .demo .hit { color: var(--green); } .demo .near { color: var(--yellow); } .demo .miss { color: var(--red); text-decoration: underline wavy; text-underline-offset: 6px; }
-  .demo .score { font-size: 46px; font-weight: 800; letter-spacing: -.03em; }
-  .demo .stars { color: var(--gold); font-size: 26px; letter-spacing: 4px; }
-  .demo .stars span { color: #2a3040; }
-  .demo .tipline { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px; padding: 10px 12px; text-align: left; font-size: 15px; margin-top: 12px; }
-  .demo .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; font-size: 12px; color: var(--dim); text-align: left; }
-  .demo .parts div { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-  .demo .parts b { display: block; color: var(--fg); font-size: 15px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
+
+  /* The strip under a sub-page hero: what all Kiko apps share lives on the Kiko page. */
+  .family { position: relative; border-block: 1px solid var(--line); background: var(--surface); }
+  .family .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding-block: 8px; }
+  .family p { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 15px; }
+  .family img { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+  .family a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); font-size: 15px; font-weight: 650; text-decoration: none; }
+  .family a:hover { color: var(--accent-2); }
+  .family .links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+  /* cards */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
   .grid.four { grid-template-columns: repeat(4, 1fr); }
   .grid.two { grid-template-columns: 1fr 1fr; }
-  @media (max-width: 900px) { .grid, .grid.four { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .grid, .grid.four, .grid.two { grid-template-columns: 1fr; } }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; }
-  .card .ic { font-size: 30px; margin-bottom: 10px; }
+  .grid + .grid { margin-top: 16px; }
+  @media (max-width: 900px) { .grid, .grid.four { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .grid, .grid.four, .grid.two { grid-template-columns: 1fr; gap: 12px; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; }
+  .card .ico { font-size: 28px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); margin-bottom: 18px; }
   .card p { color: var(--dim); margin-top: 8px; font-size: 16px; }
-  .card small { color: var(--faint); font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .card small { display: block; color: var(--faint); font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+  .card a { color: var(--fg); }
+  /* Icon beside the text keeps a long grid from becoming a very long scroll on phones. */
+  @media (max-width: 600px) {
+    .grid.compact .card { display: grid; grid-template-columns: 44px 1fr; column-gap: 16px; padding: 20px; }
+    .grid.compact .card .ico { grid-column: 1; grid-row: 1 / span 3; width: 44px; height: 44px; font-size: 22px; margin: 0; }
+    .grid.compact .card > :not(.ico) { grid-column: 2; }
+    .grid.compact .card small { margin-bottom: 2px; }
+    .grid.compact .card p { margin-top: 4px; }
+  }
   .band { background: linear-gradient(180deg, #7c7cff0d, transparent); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .faq { max-width: 760px; margin-top: 36px; }
-  .faq details { border-bottom: 1px solid var(--line); padding: 16px 0; }
-  .faq summary { cursor: pointer; font-weight: 700; font-size: 18px; list-style: none; }
+
+  /* faq */
+  .faq { max-width: 760px; margin: 40px auto 0; display: grid; gap: 10px; text-align: left; }
+  .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 22px; scroll-margin-top: 80px; }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 650; display: flex; justify-content: space-between; gap: 16px; }
   .faq summary::-webkit-details-marker { display: none; }
-  .faq summary::before { content: "+ "; color: var(--accent); }
-  .faq details[open] summary::before { content: "– "; }
-  .faq p { color: var(--dim); margin-top: 10px; }
-  .final { text-align: center; }
+  .faq summary::after { content: "+"; color: var(--accent-2); font-size: 22px; line-height: 1; }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { color: var(--dim); padding-bottom: 20px; }
+  .more { color: var(--dim); font-size: 16px; margin-top: 24px; }
+  .more a { color: var(--fg); font-weight: 650; display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* final cta + footer */
+  .final { text-align: center; padding-bottom: 96px; }
   .final .ctas { justify-content: center; }
-  footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
-  footer a { color: var(--dim); }
+  footer { position: relative; border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  footer a { color: var(--dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  footer a:hover, footer a[aria-current="page"] { color: var(--fg); }
 
   .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   @media (max-width: 700px) { .apps { grid-template-columns: 1fr; } }
   .app { display: flex; flex-direction: column; gap: 10px; }
   .app header { display: flex; align-items: center; gap: 14px; }
   .app header img { width: 64px; height: 64px; border-radius: 15px; }
+  .app header small { margin-bottom: 4px; }
   .app p { flex: 1; }
   .app .ctas { margin-top: 8px; }
   .heroBird { display: flex; justify-content: center; }
-  .nav .lang { margin-left: auto; }
   @media (max-width: 900px) { .heroBird { order: -1; } .hero { padding-top: 24px; } }
+  .install ol { margin: 14px 0 0; padding-left: 22px; color: var(--dim); display: grid; gap: 8px; }
+  .install ol b { color: var(--fg); }
+  .kbd { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: .92em; }
+  .note { color: var(--dim); font-size: 15px; margin-top: 20px; max-width: 760px; }
+  .note b { color: var(--fg); }
+  .support .card { text-align: center; padding: 48px 28px; background: radial-gradient(500px 260px at 50% 0%, #ffdd0014, transparent 70%), var(--surface); }
+  .support .lead { margin: 16px auto 28px; }
 </style>
 </head>
 <body>
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="./"><img src="talk/icon-192.png" alt="" width="32" height="32">Kiko</a>
-    <a class="lang" href="sk/" hreflang="sk" onclick="localStorage.setItem('kiko.lang', 'sk')" aria-label="Slovensky"><b>EN</b> | SK</a>
+    <nav class="crumbs" aria-label="Kiko apps">
+      <a class="brand" href="./" aria-current="page"><img src="./talk/icon-192.png" alt="" width="32" height="32">Kiko</a>
+      <a class="app-link" href="sing/">Sing</a>
+      <a class="app-link" href="talk/">Talk</a>
+    </nav>
+    <nav class="sections" aria-label="Sections"><a href="#about">Why Kiko</a><a href="#install">Install</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+    <a class="lang" href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('kiko.lang', 'sk')" aria-label="Slovensky"><span class="long"><b>EN</b> | SK</span><span class="short">SK</span></a>
   </div>
 </header>
 <main>
@@ -127,34 +192,153 @@
       <div class="heroBird"><kiko-bird id="kiko" mood="wave" size="300" bubble="left"></kiko-bird></div>
     </div>
   </section>
-  <section style="padding-top: 0">
+  <section id="apps" style="padding-top: 0">
     <div class="wrap apps">
       <article class="card app">
-        <header><img src="sing/icon-192-plain.png" alt="" width="64" height="64"><div><small>Singing</small><h3>Kiko Sing</h3></div></header>
+        <header><img src="./sing/icon-192-plain.png" alt="" width="64" height="64"><div><small>Singing</small><h3>Kiko Sing</h3></div></header>
         <p>A daily singing workout: find your range, match the pitch, then sing whole songs, carols and Slovak folk songs with a band.</p>
-        <div class="ctas"><a class="btn btn-primary btn-sm" href="sing/app.html">Open the app</a><a class="btn btn-ghost btn-sm" href="sing/">About</a></div>
+        <div class="ctas"><a class="btn btn-primary btn-sm" href="sing/app.html">Open the app</a><a class="btn btn-ghost btn-sm" href="sing/">About Kiko Sing</a></div>
       </article>
       <article class="card app">
-        <header><img src="talk/icon-192.png" alt="" width="64" height="64"><div><small>Diction</small><h3>Kiko Talk</h3></div></header>
+        <header><img src="./talk/icon-192.png" alt="" width="64" height="64"><div><small>Diction</small><h3>Kiko Talk</h3></div></header>
         <p>A daily diction workout: Kiko says a sentence, you say it back, and the app scores how clearly, how fast and how lively you spoke.</p>
-        <div class="ctas"><a class="btn btn-primary btn-sm" href="talk/app.html">Open the app</a><a class="btn btn-ghost btn-sm" href="talk/">About</a></div>
+        <div class="ctas"><a class="btn btn-primary btn-sm" href="talk/app.html?lang=en">Open the app</a><a class="btn btn-ghost btn-sm" href="talk/">About Kiko Talk</a></div>
       </article>
+    </div>
+  </section>
+
+  <section id="about" class="band">
+    <div class="wrap">
+      <p class="kicker">How Kiko works</p>
+      <h2>Free, private and ready offline</h2>
+      <p class="lead">Both apps work the same way. What you read here holds for Kiko Sing and Kiko Talk alike.</p>
+      <div class="grid compact">
+        <div class="card"><div class="ico" aria-hidden="true">🎁</div><h3>Free, for real</h3><p>No ads, no subscription, no in-app purchases and no account. Open an app and start.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">✈️</div><h3>Works offline</h3><p>After the first visit both apps run without a connection. Practise on the train, on a plane, at grandma’s.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">💬</div><h3>English and Slovak</h3><p>Both apps speak English and Slovak. Sing has Slovak songs with their original lyrics, Talk a Slovak diction course.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">📱</div><h3>Any device with a mic</h3><p>iPhone, iPad, Mac, Android or Windows, in any modern browser. Tuned and tested most on iPhone and Mac Safari.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">🔥</div><h3>A few minutes a day</h3><p>A short daily session, XP, levels and a streak, like a language app for your voice.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">🧩</div><h3>Open source</h3><p>The code is on <a href="https://github.com/MarekWadinger/kiko">GitHub</a>. Read it, fork it or report a bug.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <p class="kicker">Install</p>
+      <h2>On your home screen in 10 seconds</h2>
+      <p class="lead">Kiko Sing and Kiko Talk are web apps, and each one installs on its own. Open the app you want from its own page, add it once, and it opens full screen like any other app, even offline.</p>
+      <div class="grid install">
+        <div class="card">
+          <div class="ico" aria-hidden="true">📱</div>
+          <h3>iPhone and iPad</h3>
+          <ol>
+            <li>Open <a href="sing/app.html">Kiko Sing</a> or <a href="talk/app.html?lang=en">Kiko Talk</a> in <b>Safari</b>.</li>
+            <li>Tap the <b>Share</b> button <span class="kbd" aria-hidden="true">⬆︎</span>.</li>
+            <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+            <li>Tap <b>Add</b>. The app appears next to your other apps.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="ico" aria-hidden="true">💻</div>
+          <h3>Mac</h3>
+          <ol>
+            <li>Open the app in <b>Safari</b>.</li>
+            <li>Choose <b>File</b> → <b>Add to Dock</b>.</li>
+            <li>Click <b>Add</b>. The app lives in your Dock and Launchpad.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="ico" aria-hidden="true">🤖</div>
+          <h3>Android and Windows</h3>
+          <ol>
+            <li>Open the app in <b>Chrome</b> or <b>Edge</b>.</li>
+            <li>Choose <b>Install</b> in the menu, or the install icon in the address bar.</li>
+            <li>Confirm. The app opens in its own window.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="note">An app on the Home Screen or in the Dock keeps its progress apart from Safari. If you practised in the browser first, <a href="#sync">move your progress over</a>.</p>
+    </div>
+  </section>
+
+  <section id="privacy" class="band">
+    <div class="wrap">
+      <p class="kicker">Privacy</p>
+      <h2>Your voice stays with you</h2>
+      <div class="grid compact">
+        <div class="card"><div class="ico" aria-hidden="true">🔒</div><h3>Measured on your device</h3><p>Both apps analyse your voice right in the browser. Recordings are never saved or uploaded.</p></div>
+        <div class="card"><div class="ico" aria-hidden="true">🙅</div><h3>No account, no server</h3><p>There is nothing to sign up for. Your progress is saved only in your browser, on your device.</p></div>
+        <div class="card" id="sync"><div class="ico" aria-hidden="true">🔗</div><h3>Move it to another device</h3><p>Carry your progress over with a backup file, and in Kiko Talk also with a sync link sent by AirDrop or Messages. It goes only where you send it.</p></div>
+      </div>
+      <p class="note"><b>One exception you control:</b> to check each word, Kiko Talk can use your browser’s speech recognition. In Safari it may send audio to Apple, in Chrome to Google. One switch turns it off. <a href="talk/#speech">More on Kiko Talk’s page</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap center">
+      <p class="kicker">FAQ</p>
+      <h2>Questions</h2>
+      <div class="faq">
+        <details><summary>Is it really free?</summary><p>Yes. No ads, no subscription, no in-app purchases.<span data-coffee hidden> If you enjoy it, you can buy the maker a coffee.</span></p></details>
+        <details><summary>Do I need an account?</summary><p>No. There is no sign-up and no login. Your progress is saved on your device.</p></details>
+        <details><summary>Does my voice leave my device?</summary><p>No. Your voice is analysed in the browser and recordings are never saved. The one exception is Kiko Talk’s optional word check, which uses your browser’s speech recognition and can be switched off.</p></details>
+        <details><summary>Does it work on Android and Windows?</summary><p>Yes, in any modern browser with a microphone. Both apps are tuned and tested most on iPhone and Mac Safari.</p></details>
+        <details><summary>Does it work offline?</summary><p>Yes. After the first visit each app runs without a connection. Add it to your home screen and it opens like any other app.</p></details>
+        <details><summary>Which languages?</summary><p>English and Slovak. Each app follows the language you pick here or in the app, and the Slovak versions come with Slovak songs and a Slovak diction course.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="support" class="support" data-coffee hidden>
+    <div class="wrap">
+      <div class="card">
+        <p class="kicker" style="color:var(--gold)">Support Kiko</p>
+        <h2>Enjoying it? Buy me a coffee</h2>
+        <p class="lead">Kiko is free and made by one person in their spare time. A coffee keeps new songs, lessons and drills coming.</p>
+        <a class="btn btn-coffee" data-coffee-link href="#" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="final band">
+    <div class="wrap">
+      <h2>Pick a coach</h2>
+      <p class="lead" style="margin:16px auto 0">Both are free and ready in your browser right now.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="sing/app.html">Open Kiko Sing</a>
+        <a class="btn btn-primary" href="talk/app.html?lang=en">Open Kiko Talk</a>
+        <a class="btn btn-coffee" data-coffee data-coffee-link href="#" target="_blank" rel="noopener" hidden>☕ Buy me a coffee</a>
+      </div>
     </div>
   </section>
 </main>
 <footer>
   <div class="wrap">
     <span>© Kiko · Free and open source</span>
-    <nav aria-label="Footer" style="display:flex;gap:20px">
-      <a href="https://github.com/MarekWadinger/kiko">Source on GitHub</a>
+    <nav aria-label="Footer">
+      <a href="./" aria-current="page">Kiko</a>
+      <a href="sing/">Kiko Sing</a>
+      <a href="talk/">Kiko Talk</a>
+      <a href="./#install">Install</a>
+      <a href="./#privacy">Privacy</a>
+      <a href="https://github.com/MarekWadinger/kiko">GitHub</a>
       <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('kiko.lang', 'sk')">Slovensky</a>
     </nav>
   </div>
 </footer>
-<script type="module" src="bird/mascot.js"></script>
+<script type="module" src="./bird/mascot.js"></script>
 <script>
   // A smaller Kiko on phones, so both apps show without scrolling far.
   if (matchMedia('(max-width: 900px)').matches) document.getElementById('kiko').setAttribute('size', '170');
+</script>
+<script>
+  // Set to the Buy Me a Coffee page, e.g. 'https://buymeacoffee.com/yourname'. Empty hides every coffee link.
+  const COFFEE_URL = '';
+  if (COFFEE_URL) {
+    document.querySelectorAll('[data-coffee-link]').forEach((a) => { a.href = COFFEE_URL; });
+    document.querySelectorAll('[data-coffee]').forEach((el) => { el.hidden = false; });
+  }
 </script>
 </body>
 </html>
