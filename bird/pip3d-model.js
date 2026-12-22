@@ -79,8 +79,8 @@ export const MODEL = {
 // ---- colours (sRGB) ----
 // A small flat palette, like a vinyl toy, taken from the real Kiko: green back and wings, the last
 // flight feathers a muted grey-green with pale edges, a lime belly, a yellow breast with an orange
-// throat, one yellow from the nape over the neck to the shoulders, a greenish-olive crown, a round
-// olive-brown patch about each eye, one red beak with a thin line of bare white skin at its base,
+// throat, one yellow over the crown, nape and neck to the shoulders, one round olive-brown mask over
+// the face taking in both eyes and the beak base, one red beak with a thin line of bare white skin at its base,
 // a bare white ring round each eye and a flat seafoam-teal tail. Every region has a hard edge.
 const vec3 C_GREEN = vec3(0.24, 0.70, 0.27);
 const vec3 C_FLIGHT = vec3(0.13, 0.52, 0.25);
@@ -88,7 +88,6 @@ const vec3 C_FLIGHT2 = vec3(0.16, 0.58, 0.27);
 const vec3 C_LIME = vec3(0.70, 0.87, 0.24);
 const vec3 C_YELLOW = vec3(1.0, 0.81, 0.18);
 const vec3 C_ORANGE = vec3(0.98, 0.52, 0.18);
-const vec3 C_CROWN = vec3(0.64, 0.66, 0.22);
 const vec3 C_MASK = vec3(0.56, 0.37, 0.19);
 const vec3 C_TEAL = vec3(0.435, 0.71, 0.647);
 const vec3 C_PRIMARY = vec3(0.42, 0.47, 0.40);
@@ -108,7 +107,11 @@ const vec3 HEAD_R = vec3(0.345, 0.325, 0.33);
 const float EYE_R = 0.088;
 const float RING = 0.052;              // width of the bare white skin round the eye
 const vec3 EYE_L = vec3(0.205, 1.0, 0.3);
-const float MASK_R = 0.215;            // radius of the brown patch round each eye, out to the beak
+// The brown face mask: one ellipsoid over the front of the head taking in both eyes, the forehead
+// between them, the beak base and the chin under it.
+// Centred well forward, so from the front its edge arcs over the forehead and under the chin.
+const vec3 MASK_C = vec3(0.0, 0.97, 0.5);
+const vec3 MASK_R = vec3(0.47, 0.23, 0.48);
 
 // A hard step about edge, about one pixel wide on a mid-sized bird: colour regions never blend.
 float crisp(float edge, float x) { return smoothstep(edge - 0.004, edge + 0.004, x); }
@@ -117,19 +120,18 @@ vec3 eyeCentre(vec3 q) { return vec3(sign(q.x) * EYE_L.x, EYE_L.yz); }
 // Plumage by rest-space position, one design over head and body alike, so the colours run on across
 // the neck without a seam. Down the front: an orange throat under the beak, the yellow breast and the
 // lime belly, the borders curving up towards the sides. Behind: one yellow from the nape over the
-// back of the neck down to the green back between the wings, lime below them to the tail, and a
-// greenish-olive crown on top.
+// back of the neck and over the crown, down to the green back between the wings, lime below them
+// to the tail.
 vec3 plumage(vec3 q) {
   float front = crisp(0.0, q.z + 0.06 - 0.35 * max(0.0, 0.45 - q.y));
   float y = q.y - 0.9 * q.x * q.x;
   vec3 fr = mix(C_LIME, C_YELLOW, crisp(0.46, y + 0.05 * q.z));
-  float throat = 1.0 - crisp(1.0, length((q - vec3(0.0, 0.79, 0.31)) / vec3(0.25, 0.14, 0.28)));
+  float throat = 1.0 - crisp(1.0, length((q - vec3(0.0, 0.76, 0.3)) / vec3(0.27, 0.15, 0.3)));
   fr = mix(fr, C_ORANGE, throat);
   // The back is green only up between the wings; the flanks and rump under them are lime.
   vec3 back = mix(C_LIME, C_GREEN, crisp(0.5, q.y - 0.9 * q.x * q.x));
   back = mix(back, C_YELLOW, crisp(0.78, q.y - 0.8 * q.x * q.x));
-  vec3 c = mix(back, fr, front);
-  return mix(c, C_CROWN, crisp(1.15, q.y + 0.2 * q.z));
+  return mix(back, fr, front);
 }
 // Happy closed eyes: a dark "^" in the eye's own units (u forward, v up), an arc of a circle with
 // round ends, the same thickness all along.
@@ -140,13 +142,17 @@ float joyLine(vec3 r) {
   float d = p.y > 0.47 * length(p) ? abs(length(p) - R) : min(length(p - e), length(p - vec2(-e.x, e.y)));
   return smoothstep(0.25, 0.2, d);
 }
-// The head: the plumage with a round olive-brown patch about each eye reaching to the beak, the white
-// eye-ring inside it and a small blush below. Happy, the ring closes into the patch and the "^" shows.
+// The head: the plumage under one round olive-brown mask over both eyes and the beak base, the white
+// eye-rings inside it and a small blush below each eye. Happy, the rings close and the "^" shows.
 vec3 headPlumage(vec3 q) {
   vec3 c = plumage(q);
+  // (length - 1) times the smallest radius is close to a distance, so the edge stays one pixel wide.
+  // The mask ends just under the beak, above the neck, so no head pose cuts it on the seam.
+  // Over the forehead the top rises in the middle, so from the front the mask reads as one round disc.
+  vec3 mr = MASK_R + vec3(0.0, step(MASK_C.y, q.y) * 0.05 * max(0.0, 1.0 - q.x * q.x / 0.1), 0.0);
+  c = mix(c, C_MASK, 1.0 - crisp(0.0, (length((q - MASK_C) / mr) - 1.0) * 0.24));
   vec3 r = q - eyeCentre(q);
   float dr = length(r);
-  c = mix(c, C_MASK, 1.0 - crisp(MASK_R, dr));
   vec3 a = vec3(abs(q.x), q.y, q.z);
   float blush = 1.0 - crisp(0.045, length((a - vec3(0.25, 0.875, 0.27)) / vec3(1.0, 0.75, 1.0)));
   c = mix(c, C_BLUSH, blush * 0.7);

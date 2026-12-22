@@ -79,7 +79,6 @@ export const MODEL = {
     <linearGradient id="pLime"><stop stop-color="#b3de3d"/></linearGradient>
     <linearGradient id="pYellow"><stop stop-color="#ffcf2e"/></linearGradient>
     <linearGradient id="pOrange"><stop stop-color="#fa852e"/></linearGradient>
-    <linearGradient id="pCrown"><stop stop-color="#9e9e38"/></linearGradient>
     <linearGradient id="pMask"><stop stop-color="#8f5e30"/></linearGradient>
     <linearGradient id="pRing"><stop stop-color="#fcfaf5"/></linearGradient>
     <linearGradient id="pBeak"><stop stop-color="#eb2b33"/></linearGradient>
@@ -103,9 +102,8 @@ export const MODEL = {
     <g class="head">
       <g clip-path="url(#pClipHead)">
         <rect x="0" y="0" width="200" height="200" fill="url(#pYellow)"/>
-        <ellipse cx="88" cy="28" rx="40" ry="18" fill="url(#pCrown)"/>
-        <ellipse cx="54" cy="84" rx="22" ry="12" fill="url(#pOrange)"/>
-        <circle cx="66" cy="54" r="22" fill="url(#pMask)"/>
+        <ellipse cx="54" cy="88" rx="22" ry="12" fill="url(#pOrange)"/>
+        <circle cx="57" cy="58" r="25" fill="url(#pMask)"/>
       </g>
       <ellipse cx="74" cy="70" rx="6" ry="4" fill="#c4614d"/>
       <circle class="ring" cx="66" cy="54" r="14.5" fill="url(#pRing)"/>
