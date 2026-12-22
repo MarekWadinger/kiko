@@ -421,25 +421,27 @@ Object.assign(ACTIONS, {
       'eyes.lid': env(0, 0.22, 1.4, 1.9, 0.15),
     },
   },
-  // Cold: "poof", every feather out at once, a round ball with the head sunk in and eyes wide open; a shiver,
-  // then a quick whole-body shake and the feathers snap flat again.
+  // Cold: a shake fluffs every feather out at once, "poof", a round ball with the head sunk in and eyes
+  // wide open; a shiver, then a second shake snaps the feathers flat again.
   poof: {
-    dur: 2.8, mood: 0,
+    dur: 3.2, mood: 0,
     tracks: {
-      fluff: [[0, 0], [0.14, 1.1, 'out'], [0.24, 1], [1.5, 1], [1.62, 0.9], [2.0, 0, 'out'], [2.8, 0]],
-      'root.sx': [[0, 0], [0.14, 0.17, 'back'], [1.5, 0.16], [2.0, 0, 'out'], [2.8, 0]],
-      'root.sz': [[0, 0], [0.14, 0.17, 'back'], [1.5, 0.16], [2.0, 0, 'out'], [2.8, 0]],
-      'root.sy': [[0, 0], [0.14, 0.05, 'back'], [1.5, 0.04], [2.0, 0, 'out'], [2.8, 0]],
-      'head.ty': [[0, 0], [0.14, -0.09, 'out'], [1.5, -0.09], [1.9, 0, 'out'], [2.8, 0]],
-      'head.sx': env(0, 0.14, 1.5, 2.0, 0.07),
-      'head.sy': env(0, 0.14, 1.5, 2.0, 0.05),
-      'head.sz': env(0, 0.14, 1.5, 2.0, 0.07),
-      'tail.rx': env(0, 0.14, 1.5, 1.9, -12),
+      fluff: [[0, 0], [0.4, 0], [0.55, 1.1, 'out'], [0.65, 1], [1.9, 1], [2.05, 0.9], [2.4, 0, 'out'], [3.2, 0]],
+      'root.sx': [[0, 0], [0.4, 0], [0.55, 0.17, 'back'], [1.9, 0.16], [2.4, 0, 'out'], [3.2, 0]],
+      'root.sz': [[0, 0], [0.4, 0], [0.55, 0.17, 'back'], [1.9, 0.16], [2.4, 0, 'out'], [3.2, 0]],
+      'root.sy': [[0, 0], [0.4, 0], [0.55, 0.05, 'back'], [1.9, 0.04], [2.4, 0, 'out'], [3.2, 0]],
+      'head.ty': [[0, 0], [0.4, 0], [0.55, -0.09, 'out'], [1.9, -0.09], [2.3, 0, 'out'], [3.2, 0]],
+      'head.sx': env(0.4, 0.55, 1.9, 2.4, 0.07),
+      'head.sy': env(0.4, 0.55, 1.9, 2.4, 0.05),
+      'head.sz': env(0.4, 0.55, 1.9, 2.4, 0.07),
+      'tail.rx': env(0.4, 0.55, 1.9, 2.3, -12),
       // The shiver: a fast small rock while puffed.
-      'root.rz': [[0, 0], [0.3, 0], ...Array.from({ length: 9 }, (_, i) => [[0.36 + i * 0.12, 2.2, 'sine'], [0.42 + i * 0.12, -2.2, 'sine']]).flat(), [1.5, 0], [2.8, 0]],
-      // The shake-off, as in the head rub, but harder and with the head whipping a beat behind.
-      'root.ry': [[0, 0], [1.5, 0], [1.6, 16], [1.7, -16], [1.8, 13], [1.9, -10], [2.0, 6], [2.12, -3], [2.3, 0], [2.8, 0]],
-      'head.ry': [[0, 0], [1.55, 0], [1.65, 22], [1.75, -22], [1.85, 18], [1.95, -14], [2.05, 8], [2.2, 0], [2.8, 0]],
+      'root.rz': [[0, 0], [0.65, 0], ...Array.from({ length: 9 }, (_, i) => [[0.71 + i * 0.12, 2.2, 'sine'], [0.77 + i * 0.12, -2.2, 'sine']]).flat(), [1.85, 0], [3.2, 0]],
+      // Two whole-body shakes, the head whipping a beat behind: the first puffs him up, the second flattens him.
+      'root.ry': [[0, 0], [0.08, 14], [0.16, -14], [0.24, 11], [0.32, -8], [0.42, 4], [0.55, 0],
+        [1.9, 0], [1.98, 16], [2.06, -16], [2.14, 13], [2.22, -10], [2.32, 6], [2.44, -3], [2.6, 0], [3.2, 0]],
+      'head.ry': [[0, 0], [0.05, 0], [0.13, 20], [0.21, -20], [0.29, 15], [0.37, -10], [0.5, 0],
+        [1.95, 0], [2.03, 22], [2.11, -22], [2.19, 18], [2.27, -14], [2.37, 8], [2.5, 0], [3.2, 0]],
     },
   },
 });
