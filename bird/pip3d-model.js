@@ -289,11 +289,11 @@ float wingSpread(float lift) { return smoothstep(15.0, 75.0, lift); }
 // wingtips, one flat seafoam teal meeting the rump on a crisp line.
 vec3 tailQ(vec3 q) {
   vec3 s = rotX(q - vec3(0.0, 0.4, -0.26), 0.45);
-  s.y *= 2.0;
-  s.x *= mix(0.8, 1.1, clamp(-s.z / 0.42, 0.0, 1.0));
+  s.y *= 1.5;
+  s.x *= mix(1.0, 0.9, clamp(-s.z / 0.4, 0.0, 1.0));
   return s;
 }
-float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.42), 0.12, 0.055) / 2.0; }
+float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.4), 0.09, 0.066) / 1.5; }
 
 // Zygodactyl feet: two toes forward and two back, curled round the ground like a perch.
 float dLeg(vec3 q, float side) {
@@ -329,7 +329,7 @@ float dHatFur(vec3 q) {
 float map(vec3 p) {
   vec3 qb = JP(J_BODY), qh = JP(J_HEAD);
   float d = smin(dBody(qb), dHead(qh), 0.13);
-  d = smin(d, dTail(JP(J_TAIL)), 0.05);
+  d = smin(d, dTail(JP(J_TAIL)), 0.08);
   d = smin(d, dWing(JP(J_WINGL), 1.0, wingSpread(uWing.x)), 0.035);
   d = smin(d, dWing(JP(J_WINGR), -1.0, wingSpread(uWing.y)), 0.035);
   d = min(d, dBeakUp(qh));
@@ -371,7 +371,7 @@ float mapMat(vec3 p, out vec4 mat) {
   float kind = 0.0;
 
   float dt = dTail(qt);
-  h = sminK(d, dt, 0.05); col = mix(C_TEAL, col, smoothstep(0.42, 0.58, h)); d = mix(dt, d, h) - 0.05 * h * (1.0 - h);
+  h = sminK(d, dt, 0.08); col = mix(C_TEAL, col, smoothstep(0.42, 0.58, h)); d = mix(dt, d, h) - 0.08 * h * (1.0 - h);
 
   // The wing's colours meet the body on a crisp line, so a folded wing does not look see-through.
   float dw = dWing(qwl, 1.0, sl);
