@@ -129,13 +129,28 @@ vec3 eyeCentre(vec3 q) { return vec3(sign(q.x) * EYE_L.x, EYE_L.yz); }
 // The head is olive-brown all round, chin and throat included, with a warmer orange flush on the
 // forehead above the beak, the white eye-rings and a little blush under each eye. Its lower edge is
 // brown wherever it meets the neck, so no head pose shows a stripe of breast colour.
-vec3 headPlumage(vec3 q) {
+vec3 headBase(vec3 q) {
   vec3 c = mix(C_CROWN, C_FOREHEAD, 1.0 - crisp(1.0, length((q - vec3(0.0, 1.02, 0.37)) / vec3(0.13, 0.09, 0.1))));
   vec3 a = vec3(abs(q.x), q.y, q.z);
-  float blush = 1.0 - crisp(0.045, length((a - vec3(0.25, 0.875, 0.27)) / vec3(1.0, 0.75, 1.0)));
-  c = mix(c, C_BLUSH, blush * 0.6);
-  float e = length(q - eyeCentre(q)) - EYE_R - RING;
-  return mix(c, C_RING, smoothstep(0.006, -0.006, e));
+  // Happy, the blush grows and rises with the cheeks.
+  float joy = step(0.5, uJoy);
+  float blush = 1.0 - crisp(0.045 + 0.02 * joy, length((a - vec3(0.25, 0.875 + 0.02 * joy, 0.27)) / vec3(1.0, 0.75, 1.0)));
+  return mix(c, C_BLUSH, blush * (0.6 + 0.25 * joy));
+}
+// Happy "^" eyes, in units of the eye's radius round its centre (u forward, v up): a thick dark
+// arch with a thin white crescent of eye-ring over it, the cheek pushed up below and the brow above.
+float joyArch(vec3 r) { return r.y / EYE_R - (0.35 - 1.0 * (r.z / EYE_R) * (r.z / EYE_R)); }
+// 0 face, 1 white, 2 dark, blended over a soft edge.
+vec3 joyCol(vec3 r, vec3 face) {
+  float a = joyArch(r);
+  vec3 c = mix(face, C_RING, smoothstep(-0.32, -0.26, a) * smoothstep(0.85, 0.79, a));
+  return mix(c, C_EYE, smoothstep(0.3, 0.22, abs(a)));
+}
+vec3 headPlumage(vec3 q) {
+  vec3 c = headBase(q);
+  vec3 r = q - eyeCentre(q);
+  float inRing = smoothstep(0.006, -0.006, length(r) - EYE_R - RING);
+  return mix(c, uJoy > 0.5 ? joyCol(r, c) : C_RING, inRing);
 }
 
 // Puffed feathers: the surface swells into a smooth ball whose outline turns ragged. The shading
@@ -209,7 +224,8 @@ float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.8, 0.41), vec3(0.05, 0
 // as a dark gape when the beak opens wide.
 float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.83, 0.43), vec3(0.042, 0.03, 0.05)); }
 
-float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R; }
+// Happy eyes shut flush with the face, which then draws the "^" (headPlumage), so no bulge shows.
+float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R * (uJoy > 0.5 ? 0.3 : 1.0); }
 
 // ---- wings ----
 // Drawn for the left side in the wing joint's rest space; the right one mirrors x. A rounded
@@ -341,13 +357,10 @@ vec3 eyeMat(vec3 q, out float kind) {
   float edge = EYE_R * (1.05 - 2.2 * clamp(uLid, 0.0, 1.0)) + uTilt * r.z * 1.2;
   kind = 1.0;
   vec3 col = C_EYE;
-  if (uJoy > 0.01) {
-    // Happy: the eye shuts into an upward arc, "^", drawn as a dark line on the white lid.
-    float u = r.z / EYE_R, v = r.y / EYE_R;
-    float arc = abs(v - (0.15 - 0.75 * u * u));
-    vec3 shut = mix(C_RING, C_EYE, smoothstep(0.3, 0.16, arc) * step(abs(u), 0.95));
-    kind = mix(1.0, 0.0, step(0.5, uJoy));
-    return mix(col, shut, step(0.5, uJoy));
+  if (uJoy > 0.5) {
+    // Happy: the eye shuts into a smiling "^": a thick dark arch with the cheek pushed up under it.
+    kind = 0.0;
+    return joyCol(r, headBase(q));
   }
   if (r.y > edge) { kind = 0.0; return mix(C_RING, C_EYE, smoothstep(0.014, 0.004, r.y - edge)); }
   return col;
