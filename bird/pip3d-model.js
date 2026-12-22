@@ -149,7 +149,7 @@ vec3 headPlumage(vec3 q) {
   // (length - 1) times the smallest radius is close to a distance, so the edge stays one pixel wide.
   // The mask ends just under the beak, above the neck, so no head pose cuts it on the seam.
   // Over the forehead the top rises in the middle, so from the front the mask reads as one round disc.
-  vec3 mr = MASK_R + vec3(0.0, step(MASK_C.y, q.y) * 0.05 * max(0.0, 1.0 - q.x * q.x / 0.1), 0.0);
+  vec3 mr = MASK_R + vec3(0.0, step(MASK_C.y, q.y) * (0.06 + 0.05 * max(0.0, 1.0 - q.x * q.x / 0.1)), 0.0);
   c = mix(c, C_MASK, 1.0 - crisp(0.0, (length((q - MASK_C) / mr) - 1.0) * 0.24));
   vec3 r = q - eyeCentre(q);
   float dr = length(r);
