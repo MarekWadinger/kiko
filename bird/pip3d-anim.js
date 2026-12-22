@@ -474,7 +474,7 @@ Object.assign(ACTIONS, {
   },
   // Bath: a dish of water appears, Kiko hops in, dips head and chest, flaps and shakes wildly with
   // the wings half open while drops fly, hops out wet and scruffy (fluff below 0), then a big
-  // shake-off leaves him clean and fluffy. bowl: fade in from, in by, fade out from, gone by; it
+  // shake-off leaves him clean and sleek. bowl: fade in from, in by, fade out from, gone by; it
   // is drawn over the bird, so it is gone before he lands outside it.
   bath: {
     dur: 5.4, mood: 0,
@@ -494,8 +494,8 @@ Object.assign(ACTIONS, {
         [4.0, 0], [4.08, 16], [4.16, -16], [4.24, 14], [4.32, -12], [4.4, 8], [4.5, -4], [4.65, 0], [5.4, 0]],
       'head.ry': [[0, 0], [4.04, 0], [4.12, 24], [4.2, -24], [4.28, 18], [4.36, -14], [4.46, 8], [4.6, 0], [5.4, 0]],
       'tail.rx': [[0, 0], [1.5, 0], ...pulses(1.5, 12, 0.12, -6, 16), [2.95, 0], [5.4, 0]],
-      // Wet from the first dip: slicked, darker and ragged; the shake-off fluffs him up, then he settles.
-      fluff: [[0, 0], [0.85, 0], [1.3, -1], [4.05, -1], [4.5, 0.7, 'out'], [5.4, 0]],
+      // Wet from the first dip: slicked, darker and ragged; the shake-off leaves him sleek again.
+      fluff: [[0, 0], [0.85, 0], [1.3, -1], [4.05, -1], [4.5, 0, 'out'], [5.4, 0]],
       'eyes.lid': [[0, 0], [0.8, 0], [0.9, 0.7], [1.45, 0.7], [1.6, 0.3], [2.95, 0.3], [3.1, 0], [5.4, 0]],
     },
   },

@@ -57,8 +57,6 @@ uniform float uLid, uTilt, uJoy, uHat, uQuality;
 uniform vec2 uWing;    // lift of the left and right wing, degrees
 uniform float uFluff;  // 0 sleek .. 1 feathers puffed out (the poof); below 0 wet and slicked (the bath)
 #define JP(J) ((uJ[J] * vec4(p, 1.0)).xyz)
-// True while shade() takes normals and AO, so a model can keep fine detail on its outline only.
-bool gShading = false;
 
 float sdEllipsoid(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / k1; }
 float sdCapsule(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
@@ -94,7 +92,6 @@ vec3 toSrgb(vec3 c) { return sqrt(max(c, 0.0)); }
 
 vec3 shade(vec3 p, vec3 rd) {
   vec4 m; mapMat(p, m);
-  gShading = true;
   vec3 n = calcNormal(p);
   vec3 v = -rd;
   // Wet feathers read darker; whites (the eye ring) stay white.
