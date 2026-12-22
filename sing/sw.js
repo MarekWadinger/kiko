@@ -1,5 +1,5 @@
 // Network first so updates arrive at once; the cache keeps the app working offline.
-const CACHE = 'sing-v3';
+const CACHE = 'sing-v4';
 
 // Band samples, one file every 3 half steps per instrument, mirroring KIT in band.js.
 const pitched = (dir, lo, hi) => Array.from({ length: (hi - lo) / 3 + 1 }, (_, i) => `samples/${dir}/${lo + 3 * i}.mp3`);
@@ -11,8 +11,9 @@ const SAMPLES = [
 const CORE = [
   'app.html', 'manifest.webmanifest',
   'app.js', 'band.js', 'course.js', 'engine.js', 'game.js', 'harmony.js', 'i18n.js', 'pitch.js', 'songlearn.js',
-  'songs-classic.js', 'songs-sk.js', 'mascot.js', 'mascot2d.js', 'pip-model.js', 'pip3d-anim.js', 'pip3d-model.js',
-  'pip3d-render.js', 'pip3d-rig.js',
+  'songs-classic.js', 'songs-sk.js',
+  '../bird/mascot.js', '../bird/mascot2d.js', '../bird/pip-model.js', '../bird/pip3d-anim.js', '../bird/pip3d-model.js',
+  '../bird/pip3d-render.js', '../bird/pip3d-rig.js',
   'icon-180.png', 'icon-180-plain.png', 'icon-192.png', 'icon-192-plain.png', 'icon-512-plain.png',
 ];
 

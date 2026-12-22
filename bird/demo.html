@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiko the lovebird: mascot demo</title>
+<style>
+  :root { --bg: #0b0d12; --surface: #141821; --line: #252b38; --fg: #eef0f5; --dim: #8b92a5; --accent: #7c7cff; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: var(--dim); margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 48px 12px 14px; display: grid; justify-items: center; gap: 10px; }
+  .card code { color: var(--dim); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 20px 0; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 650; cursor: pointer; }
+  button.ghost { background: var(--surface); border: 1px solid var(--line); }
+  button.on { outline: 2px solid var(--fg); }
+  .sizes { display: flex; gap: 24px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 60px 20px 16px; }
+  .viewer { display: grid; justify-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 150px 20px 30px; margin-bottom: 20px; cursor: grab; touch-action: none; user-select: none; }
+  .viewer:active { cursor: grabbing; }
+
+  /* ?reel: one big bird on a stage with a caption, for recording */
+  body.reel { display: grid; place-items: center; height: 100vh; padding: 0; overflow: hidden; }
+  body.reel > :not(.stage) { display: none; }
+  .stage { display: none; }
+  body.reel .stage { display: grid; justify-items: center; gap: 26px; padding-top: 120px; }
+  .stage .caption { font-size: 30px; font-weight: 750; letter-spacing: -.02em; min-height: 2.3em; text-align: center; }
+  .stage .caption small { display: block; color: var(--dim); font-size: 17px; font-weight: 500; font-family: ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+  <h1>Kiko the lovebird</h1>
+  <p>A live 3D <code>&lt;kiko-bird&gt;</code>: drag the big bird to turn it, or pick a view for every bird.
+    The level slider drives the singing beak; the buttons play one-shot actions on every bird.
+    <a href="?reel" style="color:var(--accent)">Showreel</a> ·
+    <a href="?reel=turntable" style="color:var(--accent)">Turntable</a></p>
+
+  <div class="controls" id="views">
+    <button class="ghost" data-view="front">front</button>
+    <button class="ghost on" data-view="three-quarter">three-quarter</button>
+    <button class="ghost" data-view="side">side</button>
+    <label>yaw <input id="yaw" type="range" min="-180" max="180" step="1" value="52"> <span id="yawOut">52°</span></label>
+    <label><input id="turn" type="checkbox"> turntable</label>
+  </div>
+  <div class="viewer" id="viewer"><kiko-bird id="big" size="260"></kiko-bird></div>
+
+  <div class="controls">
+    <label>level <input id="level" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label><input id="festive" type="checkbox"> festive</label>
+    <button id="say" class="ghost">say()</button>
+  </div>
+  <div class="controls" id="actions"></div>
+
+  <div class="grid" id="grid"></div>
+
+  <h1 style="margin-top:28px">Sizes</h1>
+  <div class="sizes" id="sizes">
+    <kiko-bird size="52"></kiko-bird>
+    <kiko-bird size="92" mood="sing"></kiko-bird>
+    <kiko-bird size="150" mood="happy"></kiko-bird>
+    <kiko-bird size="150" mood="wave" bubble="left"></kiko-bird>
+    <kiko-bird size="300"></kiko-bird>
+  </div>
+
+  <div class="stage">
+    <kiko-bird id="star" size="300"></kiko-bird>
+    <div class="caption" id="caption"></div>
+  </div>
+
+<script type="module">
+  import { KikoBird } from './mascot.js';
+  const params = new URLSearchParams(location.search);
+  const grid = document.getElementById('grid');
+  for (const mood of ['idle', 'sing', 'happy', 'sad', 'think', 'wave']) {
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><kiko-bird mood="${mood}" size="140"></kiko-bird><code>mood="${mood}"</code></div>`);
+  }
+  const birds = () => document.querySelectorAll('kiko-bird');
+  for (const name of KikoBird.ACTIONS) {
+    const b = document.createElement('button');
+    b.textContent = `play('${name}')`;
+    b.onclick = () => birds().forEach((bird) => bird.play(name));
+    document.getElementById('actions').append(b);
+  }
+
+  // Views: the buttons set every bird; the slider and dragging turn them to any yaw.
+  const yaw = document.getElementById('yaw'), yawOut = document.getElementById('yawOut');
+  const YAWS = { front: 0, 'three-quarter': 52, side: 90 };
+  const setView = (v) => {
+    birds().forEach((b) => b.setAttribute('view', v));
+    const deg = v in YAWS ? YAWS[v] : Math.round(v);
+    yaw.value = deg; yawOut.textContent = `${deg}°`;
+    document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  };
+  document.querySelectorAll('#views button').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  yaw.addEventListener('input', () => setView(Number(yaw.value)));
+  document.getElementById('turn').addEventListener('change', (e) => birds().forEach((b) => b.toggleAttribute('turn', e.target.checked)));
+  const viewer = document.getElementById('viewer');
+  let drag = null;
+  viewer.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: Number(yaw.value) }; viewer.setPointerCapture(e.pointerId); });
+  viewer.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    setView(((drag.yaw - (e.clientX - drag.x) * 0.6 + 540) % 360) - 180);
+  });
+  viewer.addEventListener('pointerup', () => { drag = null; });
+
+  const level = document.getElementById('level');
+  // The element treats a level older than 400 ms as "no mic", so a held slider is re-sent every frame.
+  let dragging = false;
+  level.addEventListener('pointerdown', () => { dragging = true; });
+  addEventListener('pointerup', () => { dragging = false; });
+  const pump = () => {
+    if (dragging || Number(level.value) > 0) birds().forEach(b => { b.level = Number(level.value); });
+    requestAnimationFrame(pump);
+  };
+  pump();
+  document.getElementById('festive').addEventListener('change', e => birds().forEach(b => b.toggleAttribute('festive', e.target.checked)));
+  document.getElementById('say').addEventListener('click', () => {
+    document.querySelector('#sizes kiko-bird[mood="wave"]').say('Hi! I’m Kiko. Ready to sing?');
+    document.querySelector('#sizes kiko-bird[mood="happy"]').say('+20 XP!', 2000);
+  });
+  if (params.has('festive')) document.getElementById('festive').click();
+
+  // ?reel plays every mood and action in turn; ?reel=hop (or =sad, =turntable) shows just that one.
+  // &view=front|three-quarter|side|<deg> picks the camera for a single clip; &size=N sets the bird's size.
+  if (params.has('reel')) {
+    document.body.classList.add('reel');
+    const star = document.getElementById('star');
+    const caption = document.getElementById('caption');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const label = (title, code) => { caption.innerHTML = `${title}<small>${code}</small>`; };
+    const view = (v) => star.setAttribute('view', v);
+    const mood = async (m, ms, title, code = '') => {
+      star.setAttribute('mood', m); label(title, `mood="${m}"${code}`);
+      if (m !== 'sing') return wait(ms);
+      // Fake a voice so the beak opens and closes as it does with a real singer.
+      const t0 = performance.now();
+      const id = setInterval(() => { star.level = Math.max(0, Math.sin((performance.now() - t0) / 170)) * 0.9; }, 16);
+      await wait(ms); clearInterval(id);
+    };
+    const act = async (a, title, times = 1, code = '') => {
+      star.setAttribute('mood', 'idle'); label(title, `play('${a}')${code}`);
+      // Fly-in starts out of sight, so it must not stand there first.
+      if (a !== 'fly-in') await wait(450);
+      for (let i = 0; i < times; i++) { await star.play(a); await wait(450); }
+    };
+    const turntable = async (seconds, title, code) => {
+      view(0); star.setAttribute('turn', String(360 / seconds)); label(title, code);
+      await wait(seconds * 1000);
+      star.removeAttribute('turn');
+    };
+    const MOOD_TITLES = { idle: 'Idle', sing: 'Singing along', happy: 'Happy', sad: 'Sad', think: 'Thinking', wave: 'Waving hello' };
+    const ACT_TITLES = { hop: 'Hop', flap: 'Flap', wave: 'Wave', cheer: 'Cheer', spin: 'Spin', nod: 'Nod yes', shake: 'Shake no', dance: 'Dance', 'fly-in': 'Fly in' };
+    const only = params.get('reel');
+    star.toggleAttribute('festive', params.has('festive'));
+    // &size=600 draws the bird natively big for recording, rather than zooming a small canvas.
+    if (params.has('size')) star.setAttribute('size', params.get('size'));
+    view(params.get('view') ?? 'three-quarter');
+    if (!only || only === 'fly-in') star.style.visibility = 'hidden';
+    await wait(400);
+    star.style.visibility = '';
+    // "wave" names both an action and a mood: ?reel=wave plays the action, ?reel=wave-mood the mood.
+    const onlyMood = only?.replace(/-mood$/, '');
+    if (only === 'turntable') await turntable(12, 'Kiko in 3D', 'view = 0° → 360°');
+    else if (only in ACT_TITLES) await act(only, ACT_TITLES[only], 2);
+    else if (onlyMood in MOOD_TITLES) await mood(onlyMood, 5000, MOOD_TITLES[onlyMood]);
+    else {
+      label('Kiko the lovebird', '&lt;kiko-bird&gt;'); await act('fly-in', 'Kiko the lovebird'); await wait(300);
+      await turntable(12, 'A real 3D model', 'turn: 360° in 12 s');
+      view('three-quarter');
+      for (const m of Object.keys(MOOD_TITLES)) await mood(m, m === 'idle' ? 3600 : 2700, MOOD_TITLES[m]);
+      view('front');
+      for (const m of ['sing', 'happy', 'sad', 'think', 'wave']) await mood(m, 2400, MOOD_TITLES[m], ' · view="front"');
+      for (const a of ['nod', 'shake', 'cheer']) await act(a, ACT_TITLES[a], 1, ' · view="front"');
+      view('three-quarter');
+      for (const a of ['hop', 'flap', 'wave', 'spin', 'dance']) await act(a, ACT_TITLES[a]);
+      view('side');
+      for (const a of ['hop', 'nod']) await act(a, ACT_TITLES[a], 1, ' · view="side"');
+      view('three-quarter');
+      star.setAttribute('festive', ''); star.setAttribute('mood', 'happy'); label('Festive', 'festive');
+      await wait(2400);
+      star.setAttribute('mood', 'idle');
+      await turntable(8, 'Festive', 'festive · turn');
+      view('three-quarter'); await star.play('cheer'); await wait(900);
+    }
+    document.title = 'done';
+  }
+</script>
+</body>
+</html>

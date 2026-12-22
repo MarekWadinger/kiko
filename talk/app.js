@@ -1,0 +1,731 @@
+import '../bird/mascot.js';
+import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled } from './engine.js';
+import { measure, compare, scoreTake, syllables, stars as starsOf } from './speech.js';
+import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, READINGS, TW_LEVELS, twKey, twLevel } from './course.js';
+import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
+import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
+
+translatePage();
+document.title = t('Kiko Talk');
+
+const $ = (s) => document.querySelector(s);
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const quote = (s) => (lang === 'sk' ? `„${s}“` : `“${s}”`);
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+
+const COURSE = courseOf(lang);
+// Keys start with "talk.": Kiko Sing shares this origin and keeps its own stats and settings.
+const settings = load('talk.settings', null) ?? {};
+const stats = fresh(load('talk.stats', {}));
+const persist = () => { localStorage.setItem('talk.stats', JSON.stringify(stats)); localStorage.setItem('talk.settings', JSON.stringify(settings)); };
+setInterval(persist, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) persist();
+  else if (eng.ctx) { revive(); wakeLock(); }
+});
+document.addEventListener('pointerdown', revive);
+const wakeLock = () => navigator.wakeLock?.request('screen').catch(() => {});
+// Practice time: every second an exercise is open and the page visible.
+setInterval(() => { if (!$('#act').hidden && !document.hidden) day(stats).sec += 1; }, 1000);
+
+const asrOn = () => asrAvailable() && settings.asr !== false;
+const diff = () => (DIFFICULTY[settings.diff] ? settings.diff : 'normal');
+const lessonTitle = (l) => `${l.id.split(':')[1]} ${l.title}`;
+
+// ---------- feedback ----------
+const tally = (k, n = 1) => { const d = day(stats); d[k] = (d[k] ?? 0) + n; };
+let toastQ = Promise.resolve();
+function toast(text) {
+  toastQ = toastQ.then(() => new Promise((done) => {
+    const el = h('div', { className: 'toast' }, text);
+    $('#toasts').append(el);
+    setTimeout(() => { el.remove(); done(); }, 2200);
+  }));
+}
+function confetti() {
+  for (let i = 0; i < 40; i++) {
+    const c = h('i', { className: 'cf' });
+    c.style.cssText = `left:${Math.random() * 100}vw;background:hsl(${Math.floor(Math.random() * 360)} 90% 60%);animation-delay:${Math.random() * 0.4}s`;
+    document.body.append(c);
+    setTimeout(() => c.remove(), 3000);
+  }
+}
+const badgeName = (b, tier) => `${t(b.name)} · ${t(TIERS[tier - 1].name)}`;
+function checkBadges() {
+  const won = newBadges(stats, { streak: streak(stats), level: levelOf(stats.xp).level });
+  won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
+  return won;
+}
+// Returns the XP actually given: harder difficulties pay more.
+function gain(n) {
+  n = Math.round(n * DIFFICULTY[diff()].xp);
+  const before = levelOf(stats.xp).level;
+  addXP(stats, n);
+  const after = levelOf(stats.xp);
+  if (after.level > before) {
+    const tier = tierOf(after.level);
+    toast(tier.from === after.level ? t('{icon} New tier: {name}!', { icon: tier.icon, name: t(tier.name) }) : t('🎉 Level {level}: {title}', { level: after.level, title: t(after.title) }));
+    confetti();
+  }
+  return n;
+}
+
+// ---------- the activity screen ----------
+// Kiko wears a Santa hat from December to Epiphany.
+const FESTIVE = (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); })();
+document.querySelectorAll('kiko-bird').forEach((b) => b.toggleAttribute('festive', FESTIVE));
+const bird = () => $('#actBird');
+const mood = (m, text, ms = 3200) => { bird().setAttribute('mood', m); if (text) bird().say(text, ms); };
+let listening = false; // while a take records, the beak follows the voice
+eng.onFrame.add(() => { if (listening) bird().level = Math.min(1, eng.rms * 14); });
+
+function act({ title, step = '', text = '', progress = null }) {
+  $('#actTitle').textContent = title;
+  $('#actStep').textContent = step;
+  $('#actText').textContent = text;
+  $('#actBar').style.width = progress === null ? '0' : `${progress * 100}%`;
+  for (const id of ['#actBig', '#actTimer', '#actStage', '#actResult', '#actBtns']) $(id).replaceChildren();
+  bird().setAttribute('mood', 'idle');
+}
+// Shows buttons and resolves with the index of the one tapped.
+const buttons = (...labels) => new Promise((r) => $('#actBtns').replaceChildren(
+  ...labels.map((l, i) => h('button', { className: i ? '' : 'go', onclick: () => r(i) }, l))));
+
+async function run(flow) {
+  cancel();
+  const tok = token();
+  $('#act').hidden = false;
+  $('#act').scrollTop = 0;
+  wakeLock();
+  try {
+    await flow((p) => guard(tok, p));
+  } catch (e) {
+    if (!(e instanceof Cancelled)) throw e;
+  }
+  if (tok === token()) closeAct();
+}
+function closeAct() {
+  cancel();
+  listening = false;
+  $('#act').hidden = true;
+  persist();
+  render();
+}
+$('#actClose').onclick = closeAct;
+
+// ---------- one take ----------
+// The target with each word in a span, so the result can colour them.
+function showTarget(text, reps = 1) {
+  const box = h('div', { className: 'target', lang: COURSE.lang });
+  text.split(/(\s+)/).forEach((part) => box.append(/\S/.test(part) && /[\p{L}\p{N}]/u.test(part) ? h('span', { className: 'w' }, part) : part));
+  $('#actBig').replaceChildren(box, ...(reps > 1 ? [h('div', { className: 'reps' }, tn(reps, '{n} time in a row', '{n} times in a row'))] : []));
+}
+function colourWords(per) {
+  $('#actBig').querySelectorAll('.w').forEach((el, i) => {
+    const v = per[i] ?? 0;
+    el.classList.add(v >= 0.99 ? 'hit' : v >= 0.5 ? 'near' : 'miss');
+  });
+}
+
+// The model: Kiko says it with the device's voice for the course language, if it has one.
+async function model(g, text, rate) {
+  if (!voiceFor(COURSE.tts)) return false;
+  mood('talk');
+  const ok = await g(speak(text, COURSE.tts, rate ? Math.min(1.3, Math.max(0.7, rate / 4.5)) : 0.95));
+  mood('idle');
+  return ok;
+}
+
+// Records one take: stops on Done, at the time limit, or after 1.4 s of quiet once speech was heard.
+async function capture(g, { text = '', reps = 1, maxSec = null }) {
+  const live = h('div', { className: 'live' }), bar = h('i'), said = h('p', {}, t('Microphone warming up…'));
+  live.append(h('div', { className: 'meter' }, bar), said);
+  $('#actStage').replaceChildren(live);
+  if (!eng.mic) said.textContent = t('Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.', { error: eng.error || t('not allowed') });
+  if (warming()) await g(micReady());
+  said.textContent = t('Speak now…');
+  const limit = maxSec ?? Math.min(30, Math.max(5, (syllables(text, COURSE.lang) * reps) / 2 + 4));
+  const rec = record(), asr = asrOn() ? listen(COURSE.asr, (s) => { said.className = 'heard'; said.textContent = s; }) : null;
+  listening = true;
+  bird().setAttribute('mood', 'talk');
+  let stop;
+  const stopped = new Promise((r) => { stop = r; });
+  $('#actBtns').replaceChildren(h('button', { className: 'go', onclick: () => stop() }, t('Done')));
+  const t0 = performance.now();
+  let floor = 0, heard = 0, quiet = 0, last = t0;
+  const watch = () => {
+    const now = performance.now(), dt = (now - last) / 1000, db = levelDb();
+    last = now;
+    floor = floor === 0 ? db : Math.min(floor + dt * 2, db); // slowly rising minimum: the room's noise
+    const loud = db > Math.max(-55, floor + 12);
+    bar.style.width = `${Math.max(0, Math.min(100, ((db + 70) / 60) * 100))}%`;
+    bar.classList.toggle('on', loud);
+    if (loud) { heard += dt; quiet = 0; } else quiet += dt;
+    if ((heard > 0.4 && quiet > 1.4) || now - t0 > limit * 1000) stop();
+  };
+  eng.onFrame.add(watch);
+  try { await g(stopped); } finally { eng.onFrame.delete(watch); listening = false; }
+  bird().setAttribute('mood', 'think');
+  said.className = '';
+  said.textContent = t('Listening back…');
+  const take = rec.stop();
+  const transcript = asr ? await g(asr.stop()) : null;
+  return { ...take, transcript };
+}
+
+const goalFor = (goal) => ({ ...goal, rate: goal.rate ? Math.round(goal.rate * DIFFICULTY[diff()].rate * 10) / 10 : undefined });
+
+// Scores a recorded take and books it.
+function scoreIt(item, goal, { samples, sr, transcript }) {
+  const focus = new Set(goal.focus ?? []);
+  const m = measure(samples, sr, { pitch: true, sib: focus.has('sib') });
+  // An empty transcript with clear sound means the recogniser failed, not the speaker.
+  const cmp = transcript === null || (transcript === '' && m.voiced) ? null : compare(item.text, transcript, { reps: goal.reps ?? 1, alts: item.alts ?? {} });
+  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp });
+  recordTake(stats, { score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? m.rate : null, hits: cmp?.hits ?? 0 });
+  // A tongue twister counts for the speed badge once its words were right.
+  if (goal.need && m.rate && res.stars && (!cmp || cmp.accuracy >= 0.8)) stats.fast = Math.max(stats.fast, Math.floor(m.rate * 10) / 10);
+  return { ...res, m, cmp, transcript };
+}
+
+const tipText = (tip) => (tip.n !== undefined ? tn(tip.n, tip.one, tip.key, { n: num(tip.n, Number.isInteger(tip.n) ? 0 : 1) }) : t(tip.key));
+const starRow = (n, cls = '') => h('div', { className: `stars ${cls}` }, ...[1, 2, 3].map((i) => h('span', { className: i <= n ? 'on' : '', style: `animation-delay:${i * 0.2}s` }, '★')));
+
+function showTake(res, goal, text) {
+  if (res.cmp) colourWords(res.cmp.per);
+  const m = res.m, parts = [];
+  const part = (label, value, ok) => parts.push(h('div', { className: ok ? '' : 'bad' }, label, h('b', {}, value)));
+  if (m.voiced) {
+    if (res.cmp) part(t('Words'), pct(res.cmp.accuracy), res.parts.words >= 0.85);
+    part(t('Syllables'), `${m.syl} / ${syllables(text, COURSE.lang) * (goal.reps ?? 1)}`, res.parts.syl >= 0.85);
+    if (m.rate) part(goal.rate ? t('Tempo (target {n})', { n: num(goal.rate, 1) }) : t('Tempo'), t('{n} syl/s', { n: num(m.rate, 1) }), res.parts.tempo === undefined || res.parts.tempo >= 0.85);
+    part(t('Ending'), m.drop > 1 ? `−${num(m.drop, 0)} dB` : t('steady'), res.parts.end >= 0.85);
+    part(t('Loudness'), `${num(m.db, 0)} dBFS`, res.parts.loud >= 0.85);
+    if (m.pitchSt !== null) part(t('Melody'), t('{n} semitones', { n: num(m.pitchSt, 1) }), res.parts.pitch === undefined || res.parts.pitch >= 0.85);
+    if (m.sib !== null) part(t('Hiss'), pct(m.sib), res.parts.sib === undefined || res.parts.sib >= 0.85);
+    if (m.pauses.length) part(t('Pauses'), String(m.pauses.length), res.parts.pause === undefined || res.parts.pause >= 0.85);
+  }
+  $('#actStage').replaceChildren(
+    ...(res.transcript ? [h('div', { className: 'live' }, h('p', { className: 'heard' }, quote(res.transcript)))] : []),
+  );
+  $('#actResult').replaceChildren(
+    starRow(res.stars, 'sm'),
+    h('div', { className: 'huge' }, pct(res.score)),
+    h('div', { className: 'tipline' }, tipText(res.tip)),
+    h('div', { className: 'parts' }, ...parts),
+    ...(asrOn() ? [] : [h('p', { className: 'small' }, t('Speech recognition is off: the score comes from the measures on this device.'))]),
+  );
+  mood(res.stars >= 2 ? 'happy' : res.stars ? 'idle' : 'sad', t(res.stars === 3 ? 'Crystal clear!' : res.stars ? 'Good, once more?' : "Let's try again!"));
+  if (res.stars === 3) bird().play('cheer');
+}
+
+// One item from start to a kept take: model, speak, result, then go on or try again.
+// Returns the result, or null when skipped.
+async function takeItem(g, item, { title, step, progress, goal = {}, text }) {
+  goal = goalFor(goal);
+  const intro = text ?? (goal.rate ? tn(goal.rate, 'Say it at {n} syllable a second.', 'Say it at {n} syllables a second.', { n: num(goal.rate, Number.isInteger(goal.rate) ? 0 : 1) }) : t('Listen, then say it clearly.'));
+  let modelled = false;
+  for (;;) {
+    act({ title, step, text: intro, progress });
+    showTarget(item.text, goal.reps ?? 1);
+    if (!modelled) { modelled = true; await model(g, item.text, goal.rate); }
+    const voice = !!voiceFor(COURSE.tts);
+    const b = await g(buttons(t('🎙️ Speak'), ...(voice ? [t('▶ Listen')] : []), t('Skip')));
+    if (voice && b === 1) { await model(g, item.text, goal.rate); continue; }
+    if (b > 0) return null;
+    const take = await capture(g, { text: item.text, reps: goal.reps ?? 1 });
+    const res = scoreIt(item, goal, take);
+    showTake(res, goal, item.text);
+    persist();
+    if (await g(buttons(t('Next'), t('Try again'))) === 0) return res;
+  }
+}
+
+// ---------- lessons ----------
+// Books a finished lesson or practice set: best score, stars, plays; XP with a bonus per new star.
+function finish(id, score, { course = false } = {}) {
+  const prev = stats.lessons[id] ?? { best: 0, stars: 0, plays: 0 }, st = starsOf(score);
+  const xp = Math.round(score * 100) + 25 * Math.max(0, st - prev.stars);
+  stats.lessons[id] = { ...prev, best: Math.max(prev.best, score), stars: Math.max(prev.stars, st), plays: prev.plays + 1 };
+  const got = gain(xp);
+  if (course) tally('lessons');
+  persist();
+  return { score, stars: st, xp: got, newBest: prev.plays > 0 && score > prev.best, badges: checkBadges() };
+}
+
+function showResult(title, res, extra = '') {
+  act({ title, progress: 1 });
+  $('#actResult').append(
+    starRow(res.stars),
+    h('div', { className: 'huge' }, pct(res.score)),
+    h('p', {}, [extra, res.stars ? '' : t('55% earns a star. Try again!')].filter(Boolean).join(' ')),
+    h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
+    ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
+  );
+  if (res.stars) confetti();
+  mood(res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nicely spoken!' : "Let's try again!"));
+  if (res.stars) bird().play(res.stars === 3 ? 'cheer' : 'hop');
+}
+
+// A guided warm-up: each step for its time while Kiko shows the move; Next skips ahead.
+async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) {
+  for (const [i, s] of steps.entries()) {
+    act({ title, step: `${i + 1}/${steps.length}`, text: '', progress: progressOf(i) });
+    $('#actBig').replaceChildren(h('div', { className: 'target', lang: COURSE.lang }, s.text));
+    mood('happy');
+    let over = false;
+    const skip = buttons(t('Next'));
+    const timer = (async () => {
+      for (let left = s.sec; left > 0 && !over; left--) {
+        $('#actTimer').textContent = `${left} s`;
+        if (left % 3 === 0 || left === s.sec) bird().play(s.move);
+        await sleep(1);
+      }
+    })();
+    await g(Promise.race([skip, timer]));
+    over = true;
+  }
+  tally('warm');
+}
+
+async function lessonFlow(g, lesson) {
+  if (lesson.kind === 'warm') {
+    await warmSteps(g, lesson.items, lessonTitle(lesson));
+    return finish(lesson.id, 1, { course: true });
+  }
+  const scores = [];
+  for (const [i, item] of lesson.items.entries()) {
+    const r = await takeItem(g, item, { title: lessonTitle(lesson), step: `${i + 1}/${lesson.items.length}`, progress: i / lesson.items.length, goal: lesson.goal });
+    if (r) scores.push(r.score);
+  }
+  if (lesson.kind === 'twister' && scores.length) tally('tw');
+  return scores.length ? finish(lesson.id, mean(scores), { course: true }) : null;
+}
+
+function openLesson(lesson) {
+  run(async (g) => {
+    for (;;) {
+      act({ title: lessonTitle(lesson), text: lesson.desc });
+      if (lesson.kind === 'warm') mood('wave', t('Do what I do!'));
+      await g(buttons(t('Start')));
+      const res = await lessonFlow(g, lesson);
+      if (!res) return;
+      showResult(lessonTitle(lesson), res);
+      const all = lessonsOf(lang), nxt = all[all.indexOf(lesson) + 1];
+      const canNext = nxt && unitOf(nxt) === unitOf(lesson) && unlocked(nxt.id, stats.lessons);
+      const b = await g(buttons(...(canNext ? [t('Next: {title}', { title: nxt.title })] : []), t('Retry'), t('Done')));
+      const choice = canNext ? b : b + 1; // 0 next, 1 retry, 2 done
+      if (choice === 2) return;
+      if (choice === 0) lesson = nxt;
+    }
+  });
+}
+
+// ---------- today's session ----------
+const planName = (s) => (s.kind === 'warm' ? t('Warm-up') : s.kind === 'drill' ? t('Drill: {title}', { title: s.title })
+  : s.kind === 'twister' ? tn(s.rate, 'Tongue twister at {n} syllable a second', 'Tongue twister at {n} syllables a second') : t('Reading: {title}', { title: s.reading.title }));
+
+function todaySession() {
+  run(async (g) => {
+    const plan = dailyPlan(lang, stats.lessons, iso()), scores = [], title = t('Today');
+    const total = plan.reduce((s, p) => s + (p.kind === 'drill' ? p.items.length : 1), 0);
+    let k = 0;
+    const prog = () => k / total;
+    act({ title, text: t('About 8 minutes: a warm-up, two drills, a tongue twister and a reading.') });
+    mood('wave', t('Ready? Let\'s warm up first.'));
+    await g(buttons(t('Start')));
+    let xp = 0;
+    for (const s of plan) {
+      if (s.kind === 'warm') { await warmSteps(g, s.steps, `${title} · ${t('Warm-up')}`, (i) => (k + i / s.steps.length) / total); k++; continue; }
+      const items = s.kind === 'drill' ? s.items : s.kind === 'twister' ? [{ text: s.tw.text, alts: s.tw.alts }] : [{ text: s.reading.text }];
+      const goal = s.kind === 'drill' ? s.lesson.goal : s.kind === 'twister' ? { rate: s.rate, mode: 'min', need: 0.7 } : { rate: s.reading.rate, mode: 'band', focus: ['pause', 'end'] };
+      for (const item of items) {
+        const r = await takeItem(g, item, { title: `${title} · ${planName(s)}`, step: `${k + 1}/${total}`, progress: prog(), goal });
+        k++;
+        if (!r) continue;
+        scores.push(r.score);
+        xp += gain(Math.round(r.score * 15));
+        if (s.kind === 'twister') {
+          tally('tw');
+          const key = twKey(lang, s.tw.id), lv = TW_LEVELS.indexOf(s.rate), rec = stats.lessons[key] ?? {};
+          if (lv >= 0) stats.lessons[key] = { ...rec, [`l${lv}`]: Math.max(rec[`l${lv}`] ?? 0, r.stars) };
+        }
+      }
+    }
+    stats.sessions++;
+    xp += gain(25);
+    persist();
+    const avg = mean(scores) ?? 0, badges = checkBadges();
+    act({ title, progress: 1 });
+    $('#actResult').append(
+      starRow(starsOf(avg)),
+      h('div', { className: 'huge' }, pct(avg)),
+      h('p', {}, t('Session done. See you tomorrow!')),
+      h('p', { className: 'xp' }, `+${xp} XP`),
+      ...badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
+    );
+    confetti();
+    mood('happy', t('Great work today!'));
+    bird().play('dance');
+    await g(buttons(t('Done')));
+  });
+}
+
+// ---------- free practice ----------
+function openTwister(tw, level) {
+  run(async (g) => {
+    for (;;) {
+      const rate = TW_LEVELS[level], goal = { rate, mode: 'min', need: 0.7 };
+      const r = await takeItem(g, { text: tw.text, alts: tw.alts }, { title: t('Tongue twister'), step: tn(rate, '{n} syllable/s', '{n} syllables/s'), goal });
+      if (!r) return;
+      tally('tw');
+      const key = twKey(lang, tw.id), rec = stats.lessons[key] ?? {};
+      stats.lessons[key] = { ...rec, [`l${level}`]: Math.max(rec[`l${level}`] ?? 0, r.stars) };
+      gain(Math.round(r.score * 20));
+      checkBadges();
+      persist();
+      const up = r.stars && level < TW_LEVELS.length - 1;
+      const b = await g(buttons(...(up ? [tn(TW_LEVELS[level + 1], 'Faster: {n} syllable/s', 'Faster: {n} syllables/s')] : []), t('Again'), t('Done')));
+      const c = up ? b : b + 1;
+      if (c === 2) return;
+      if (c === 0) level++;
+    }
+  });
+}
+
+// A practice set: a list of items scored one by one and booked under id.
+function openSet(id, title, items, goal = {}) {
+  run(async (g) => {
+    const scores = [];
+    for (const [i, item] of items.entries()) {
+      const r = await takeItem(g, item, { title, step: `${i + 1}/${items.length}`, progress: i / items.length, goal });
+      if (r) scores.push(r.score);
+    }
+    if (!scores.length) return;
+    showResult(title, finish(id, mean(scores)));
+    await g(buttons(t('Done')));
+  });
+}
+
+function micCheck() {
+  run(async (g) => {
+    act({ title: t('Microphone check'), text: t('Say any sentence, for example your name and where you live.') });
+    await g(buttons(t('🎙️ Speak')));
+    const take = await capture(g, { maxSec: 10 });
+    const m = measure(take.samples, take.sr, { pitch: true, sib: true });
+    const row = (label, v) => h('div', {}, label, h('b', {}, v));
+    $('#actStage').replaceChildren(...(take.transcript ? [h('div', { className: 'live' }, h('p', { className: 'heard' }, quote(take.transcript)))] : []));
+    $('#actResult').replaceChildren(m.voiced
+      ? h('div', { className: 'parts' }, row(t('Loudness'), `${num(m.db, 0)} dBFS`), row(t('Tempo'), m.rate ? t('{n} syl/s', { n: num(m.rate, 1) }) : '–'),
+        row(t('Melody'), m.pitchSt === null ? '–' : t('{n} semitones', { n: num(m.pitchSt, 1) })), row(t('Hiss'), m.sib === null ? '–' : pct(m.sib)),
+        row(t('Recording'), `${num(take.samples.length / take.sr, 1)} s · ${num(take.sr / 1000, 1)} kHz`))
+      : h('p', {}, t('Nothing was heard. Speak up, closer to the microphone.')));
+    mood(m.voiced ? 'happy' : 'sad');
+    await g(buttons(t('Done')));
+  });
+}
+
+// ---------- rendering ----------
+function renderHud() {
+  const lv = levelOf(stats.xp), tier = tierOf(lv.level);
+  $('#hudTier').textContent = tier.icon;
+  $('#hudLvl').textContent = t('Lv {n}', { n: lv.level });
+  $('#hudBar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
+  $('#hudXp').textContent = `${num(stats.xp)} XP`;
+  $('#hudCourse').textContent = lang === 'sk' ? '🇸🇰 SK' : '🇬🇧 EN';
+}
+$('#hudCourse').onclick = () => { goTab('progress'); $('#langPick').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+
+let greeted = false;
+function greet(today, st) {
+  if (greeted) return;
+  greeted = true;
+  const before = new Date(); before.setDate(before.getDate() - 2);
+  const lost = st ? 0 : streak(stats, before);
+  const msg = today >= GOAL ? t('Goal done! A tongue twister just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
+    : lost > 1 ? tn(lost, "Your {n}-day streak ended. Let's start a new one today!", "Your {n}-day streak ended. Let's start a new one today!")
+    : t("Hi, I'm Kiko! Ready to talk?");
+  setTimeout(() => {
+    if (lost > 1) $('#homeBird').setAttribute('mood', 'sad');
+    $('#homeBird').say(msg, 4000); setTimeout(() => $('#homeBird').setAttribute('mood', 'idle'), 4000);
+  }, 700);
+}
+
+function renderHome() {
+  const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats), tier = tierOf(lv.level);
+  $('#lvl').textContent = t('Level {level} · {icon} {tier}', { level: lv.level, icon: tier.icon, tier: t(tier.name) });
+  if ($('#start').hidden) greet(today, st);
+  $('#chip').textContent = `${num(stats.xp)} XP`;
+  $('#title').textContent = t(lv.title);
+  $('#xpbar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
+  $('#xptext').textContent = t('{n} XP to level {level}', { n: num(lv.to - stats.xp), level: lv.level + 1 });
+  $('#flame').textContent = tn(st, '🔥 {n} day', '🔥 {n} days');
+  $('#goalnum').textContent = `${Math.min(today, GOAL)} / ${GOAL}`;
+  $('#goalbar').style.width = `${Math.min(1, today / GOAL) * 100}%`;
+  const qs = dailyQuests(iso()), d = day(stats);
+  $('#quests').replaceChildren(...qs.map((q) => {
+    const v = Math.min(q.of(d), q.goal), ok = v >= q.goal;
+    return h('div', { className: `quest${ok ? ' ok' : ''}` }, h('span', {}, ok ? '✅' : '🎯'),
+      h('div', {}, h('b', {}, t(q.text)), h('div', { className: 'bar' }, h('div', { style: `width:${(v / q.goal) * 100}%` }))),
+      h('small', {}, q.show ? q.show(v) : `${v} / ${q.goal}`));
+  }));
+  $('#chest').replaceChildren(d.chest ? h('p', { className: 'hint' }, t('🎉 Chest opened. New quests tomorrow!'))
+    : questsDone(qs, d) ? h('button', { className: 'go', onclick: () => { d.chest = true; const n = gain(CHEST_XP); toast(t('🎁 +{n} XP from the chest!', { n })); confetti(); persist(); render(); } }, t('🎁 Open your chest'))
+    : h('p', { className: 'hint' }, t('🎁 Finish all three for a chest worth +{n} XP', { n: CHEST_XP })));
+  $('#goaltext').textContent = t(today >= GOAL ? 'Daily goal reached. See you tomorrow!' : 'One session reaches the daily goal and keeps your streak alive.');
+  $('#planList').replaceChildren(...dailyPlan(lang, stats.lessons, iso()).map((s) => h('li', {}, planName(s))));
+  const next = nextLesson(lang, stats.lessons);
+  $('#continueBtn').textContent = t('Course: {title} →', { title: lessonTitle(next) });
+  $('#continueBtn').onclick = () => openLesson(next);
+  $('#asrNotice').hidden = !asrAvailable() || !!settings.asrSeen || !$('#start').hidden;
+  $('#asrNoticeToggle').checked = settings.asr !== false;
+  $('#diffPick').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.diff === diff()));
+  $('#diffAbout').textContent = t(DIFFICULTY[diff()].about);
+}
+$('#diffPick').replaceChildren(...Object.entries(DIFFICULTY).map(([k, d]) => {
+  const b = h('button', { onclick: () => { settings.diff = k; persist(); renderHome(); } }, t(d.name));
+  b.dataset.diff = k;
+  return b;
+}));
+$('#asrNoticeToggle').onchange = (e) => { settings.asr = e.target.checked; persist(); };
+$('#asrNoticeOk').onclick = () => { settings.asrSeen = true; persist(); render(); };
+
+const UNIT_COLORS = ['#7c7cff', '#2bb5a0', '#e0a52b', '#e0607e', '#e07b39', '#3d9be0', '#a06bff', '#3ddc84'];
+const KIND_ICON = { warm: '🤸', say: '🗣️', pairs: '⚖️', twister: '🌀', read: '📖' };
+const SWING = [0, 52, 78, 52, 0, -52, -78, -52]; // the path's sideways offsets, in px
+function renderCourse() {
+  const all = lessonsOf(lang), next = nextLesson(lang, stats.lessons), got = all.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0);
+  $('#courseEyebrow').textContent = `${tn(all.length, '{n} lesson', '{n} lessons')} · ${tn(COURSE.units.length, '{n} unit', '{n} units')} · ★ ${got} / ${all.length * 3}`;
+  $('#courseTitle').textContent = t(lang === 'sk' ? 'Slovak diction' : 'English pronunciation');
+  let k = 0;
+  $('#units').replaceChildren(...COURSE.units.map((u, ui) => {
+    const ustars = u.lessons.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0), color = UNIT_COLORS[ui % UNIT_COLORS.length];
+    return h('div', { className: 'unit' },
+      h('div', { className: 'unit-banner', style: `--uc:${color}` }, h('small', {}, t('Unit {n}', { n: ui + 1 })), h('b', {}, `${u.icon} ${u.title}`), h('span', {}, `★ ${ustars} / ${u.lessons.length * 3}`), h('em', {}, u.about)),
+      h('div', { className: 'path' }, ...u.lessons.map((l) => {
+        const open = unlocked(l.id, stats.lessons), s = stats.lessons[l.id]?.stars ?? 0, x = SWING[k++ % SWING.length];
+        const n = h('button', { className: `node${l === next ? ' next' : ''}${s ? ' done' : ''}${x > 0 ? ' flip' : ''}`, onclick: () => openLesson(l), disabled: !open, title: lessonTitle(l), style: `--x:${x}px;--uc:${color}` },
+          h('span', {}, open ? (s ? '★' : KIND_ICON[l.kind]) : '🔒'), h('em', {}, l.title));
+        if (s) n.append(h('i', {}, '★'.repeat(s)));
+        if (l === next) {
+          const b = h('kiko-bird', {});
+          b.setAttribute('size', '60');
+          b.toggleAttribute('festive', FESTIVE);
+          n.prepend(h('b', { className: 'start' }, t('START')), b);
+        }
+        return n;
+      })));
+  }));
+}
+
+const starsText = (n) => (n ? '★'.repeat(n) : '');
+function renderPractice() {
+  $('#twList').replaceChildren(...TWISTERS[lang].map((tw) => {
+    const lv = twLevel(stats.lessons, lang, tw.id), rec = stats.lessons[twKey(lang, tw.id)] ?? {};
+    const best = TW_LEVELS.map((_, i) => rec[`l${i}`] ?? 0);
+    return h('button', { className: 'pick', onclick: () => openTwister(tw, lv) },
+      h('span', {}, h('b', { lang: COURSE.lang }, tw.text), h('small', {}, tn(TW_LEVELS[lv], 'Next: {n} syllable a second', 'Next: {n} syllables a second'),
+        h('span', { className: `tag${tw.trad ? '' : ' own'}` }, t(tw.trad ? 'traditional' : 'practice sentence')))),
+      h('em', {}, best.map((b, i) => (b ? `${TW_LEVELS[i]}${starsText(b)}` : '')).filter(Boolean).join(' ')));
+  }));
+  $('#pairList').replaceChildren(...PAIRS[lang].map((p) => {
+    const id = `pr:${lang}:${p.id}`;
+    return h('button', { className: 'pick', onclick: () => openSet(id, p.title, p.pairs.map((text) => ({ text }))) },
+      h('span', {}, h('b', { lang: COURSE.lang }, p.title), h('small', { lang: COURSE.lang }, p.pairs.join(' · '))), h('em', {}, starsText(stats.lessons[id]?.stars ?? 0)));
+  }));
+  $('#readList').replaceChildren(...READINGS[lang].map((r) => {
+    const id = `rd:${lang}:${r.id}`;
+    return h('button', { className: 'pick', onclick: () => openSet(id, r.title, [{ text: r.text }], { rate: r.rate, mode: 'band', focus: ['pause', 'end'] }) },
+      h('span', {}, h('b', { lang: COURSE.lang }, r.title), h('small', {}, tn(r.rate, '{n} syllable a second', '{n} syllables a second'))), h('em', {}, starsText(stats.lessons[id]?.stars ?? 0)));
+  }));
+}
+
+// One-series line chart with a hover readout, and its numbers in a table.
+function lineChart(title, pts, fmt, sub) {
+  const box = h('div', { className: 'card chart' });
+  box.append(h('div', { className: 'chart-head' }, h('span', {}, title), h('b', {}, pts.length ? fmt(pts.at(-1).v) : '–')), h('div', { className: 'hint' }, sub));
+  if (pts.length < 2) { box.append(h('p', { className: 'hint' }, t(pts.length ? 'One more day to draw a trend.' : 'No data yet.'))); return box; }
+  const W = 320, H = 120, L = 40, R = 10, T = 8, B = 18, vs = pts.map((p) => p.v);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (hi - lo < 1e-9) { lo -= 0.05; hi += 0.05; }
+  const x = (i) => L + (i * (W - L - R)) / (pts.length - 1), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+    <line x1="${L}" x2="${W - R}" y1="${y(hi)}" y2="${y(hi)}" stroke="#252b38"/><line x1="${L}" x2="${W - R}" y1="${y(lo)}" y2="${y(lo)}" stroke="#252b38"/>
+    <text x="${L - 4}" y="${y(hi) + 3}" text-anchor="end">${esc(fmt(hi))}</text><text x="${L - 4}" y="${y(lo) + 3}" text-anchor="end">${esc(fmt(lo))}</text>
+    <text x="${L}" y="${H - 4}">${esc(pts[0].label)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(pts.at(-1).label)}</text>
+    <path d="${d}" fill="none" stroke="#7c7cff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(pts.length - 1)}" cy="${y(pts.at(-1).v)}" r="4" fill="#7c7cff" stroke="#141821" stroke-width="2"/>
+    <line class="cross" y1="${T}" y2="${H - B}" stroke="#5d6477" visibility="hidden"/>
+    <circle class="hov" r="4" fill="#7c7cff" stroke="#141821" stroke-width="2" visibility="hidden"/>
+    <rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>`);
+  const svg = box.querySelector('svg'), cross = svg.querySelector('.cross'), hov = svg.querySelector('.hov'), tip = h('div', { className: 'tip', hidden: true });
+  box.append(tip);
+  svg.onpointermove = (e) => {
+    const r = svg.getBoundingClientRect(), sx = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round(((sx - L) / (W - L - R)) * (pts.length - 1))));
+    for (const el of [cross, hov]) el.setAttribute('visibility', 'visible');
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
+    hov.setAttribute('cx', x(i)); hov.setAttribute('cy', y(pts[i].v));
+    tip.hidden = false;
+    tip.textContent = `${pts[i].label}: ${fmt(pts[i].v)}`;
+    tip.style.left = `${(x(i) / W) * r.width + svg.offsetLeft}px`;
+    tip.style.top = `${(y(pts[i].v) / H) * r.height + svg.offsetTop}px`;
+  };
+  svg.onpointerleave = () => { for (const el of [cross, hov]) el.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+  box.append(h('details', {}, h('summary', {}, t('Numbers')), h('table', {}, ...pts.map((p) => h('tr', {}, h('td', {}, p.label), h('td', {}, fmt(p.v)))))));
+  return box;
+}
+
+function renderProgress() {
+  const lv = levelOf(stats.xp), all = lessonsOf(lang), totalStars = all.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0);
+  const minutes = Math.floor(Object.values(stats.days).reduce((s, d) => s + (d.sec ?? 0), 0) / 60);
+  const tile = (v, label) => h('div', { className: 'tile' }, h('b', {}, v), h('span', {}, label));
+  const tierNow = tierOf(lv.level);
+  $('#tiers').replaceChildren(...TIERS.map((tier) => h('div', { className: `tier${tier === tierNow ? ' on' : ''}${lv.level < tier.from ? ' locked' : ''}`, style: `--tc:${tier.color}` },
+    h('span', {}, tier.icon), h('b', {}, t(tier.name)), h('small', {}, t('Lv {n}+ · {xp} XP', { n: tier.from, xp: num(levelXP(tier.from)) })))));
+  const st = streak(stats);
+  $('#tiles').replaceChildren(
+    tile(t('Lv {n}', { n: lv.level }), t(lv.title)), tile(num(stats.xp), t('XP in total')),
+    tile(`🔥 ${st}`, tn(st, 'day streak · best {best}', 'day streak · best {best}', { best: bestStreak(stats) })),
+    tile(`★ ${totalStars}`, t('of {n} stars in this course', { n: all.length * 3 })), tile(num(minutes), tn(minutes, 'minute of practice', 'minutes of practice')),
+    tile(num(stats.words), tn(stats.words, 'word said clearly', 'words said clearly')),
+  );
+  const short = (k) => date(k, { day: 'numeric', month: 'short' });
+  const days = Object.entries(stats.days).sort(([a], [b]) => a.localeCompare(b));
+  $('#charts').replaceChildren(
+    lineChart(t('Score'), days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, t("Average score of each day's takes. Higher is better.")),
+    lineChart(t('Words right'), days.filter(([, d]) => d.an).map(([k, d]) => ({ label: short(k), v: d.acc / d.an })), pct, t('Share of words the speech recognition understood.')),
+    lineChart(t('Tempo'), days.filter(([, d]) => d.rn).map(([k, d]) => ({ label: short(k), v: d.rate / d.rn })), (v) => t('{n} syl/s', { n: num(v, 1) }), t('Average syllables a second, without pauses.')),
+  );
+  const facts = { streak: st, level: lv.level };
+  $('#badges').replaceChildren(...BADGES.map((b) => {
+    const k = badgeTier(b, stats, facts), v = b.value(stats, facts), next = b.steps[k], tier = TIERS[k - 1];
+    const from = k ? b.steps[k - 1] : 0, prog = next === undefined ? 1 : Math.max(0, Math.min(1, (v - from) / (next - from)));
+    return h('div', { className: `badge${k ? '' : ' locked'}`, style: tier ? `--tier:${tier.color}` : '' },
+      h('i', {}, b.icon), h('b', {}, k ? badgeName(b, k) : t(b.name)),
+      h('span', { className: 'pips' }, ...TIERS.map((x, j) => h('span', { className: j < k ? 'on' : '', style: `--c:${x.color}` }))),
+      next === undefined ? t('Diamond: the top tier.') : t('{tier}: {goal}', { tier: t(TIERS[k].name), goal: tn(next, b.one, b.desc) }),
+      h('span', { className: 'bar' }, h('span', { style: `width:${prog * 100}%` })));
+  }));
+  $('#asrToggle').checked = asrOn();
+  $('#asrToggle').disabled = !asrAvailable();
+  $('#asrInfo').textContent = asrAvailable()
+    ? t("Your browser's speech recognition checks each word. In Safari it may send audio to Apple, in Chrome to Google. Off: only the measures on this device score you.")
+    : t('This browser has no speech recognition, so the measures on this device score you: tempo, syllables, loudness, endings and melody.');
+  document.querySelectorAll('#langPick button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+}
+$('#asrToggle').onchange = (e) => { settings.asr = e.target.checked; settings.asrSeen = true; persist(); render(); };
+
+// ---------- sync and backup ----------
+function mergeIn(other) {
+  const before = structuredClone(stats);
+  const st = mergeStats(stats, other.stats), se = mergeSettings(settings, other.settings);
+  for (const k of Object.keys(stats)) delete stats[k];
+  for (const k of Object.keys(settings)) delete settings[k];
+  Object.assign(stats, st); Object.assign(settings, se);
+  persist(); render();
+  const m = mergeSummary(before, stats);
+  return m.xp || m.lessons || m.days ? t('Merged: +{xp} XP, lessons: {lessons}, days: {days}.', m) : t('Already in sync: nothing new to merge.');
+}
+async function syncFrom(code) {
+  let msg;
+  try { msg = `${mergeIn(await decodeSync(code))} ${t('Now send your progress back from this device so both match.')}`; }
+  catch { msg = t('That is not a valid Kiko Talk sync link. Nothing was changed.'); }
+  $('#syncMsg').textContent = msg;
+  toast(msg);
+}
+$('#syncSend').onclick = async () => {
+  persist();
+  const url = `${location.origin}${location.pathname}#sync=${await encodeSync(stats, settings)}`;
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try { await navigator.share({ title: t('Kiko Talk'), url }); $('#syncMsg').textContent = t('Open the link on your other device.'); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  let copied = true;
+  try { await navigator.clipboard.writeText(url); } catch { copied = false; }
+  const box = h('input', { className: 'paste', readOnly: true, value: url, onfocus: (e) => e.target.select() });
+  $('#syncMsg').replaceChildren(copied ? t('Link copied. Send it to your other device with Messages or AirDrop and open it there.') : t('Copy this link to your other device:'), box);
+};
+$('#syncMerge').onclick = () => {
+  const v = $('#syncLink').value.trim();
+  $('#syncLink').value = '';
+  syncFrom(v.match(/#sync=([\w-]+)/)?.[1] ?? v);
+};
+function syncFromHash() {
+  const linked = location.hash.match(/^#sync=(.*)$/)?.[1];
+  if (linked === undefined) return;
+  history.replaceState(null, '', location.pathname + location.search); // a reload must not merge again
+  goTab('progress');
+  syncFrom(linked);
+}
+setTimeout(syncFromHash);
+addEventListener('hashchange', syncFromHash);
+
+$('#backupSave').onclick = async () => {
+  persist();
+  const data = JSON.stringify({ app: 'hovor', v: 1, saved: new Date().toISOString(), stats, settings });
+  const name = `kiko-talk-backup-${iso(new Date())}.json`;
+  const file = new File([data], name, { type: 'application/json' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = h('a', { href: URL.createObjectURL(file), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#backupFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let b;
+  try { b = JSON.parse(await f.text()); } catch { b = null; }
+  if (b?.app !== 'hovor' || typeof b.stats !== 'object' || typeof b.settings !== 'object') { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); return; }
+  const merge = () => {
+    try { $('#backupMsg').textContent = mergeIn({ stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }); }
+    catch { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); }
+  };
+  const replace = () => {
+    let clean;
+    try { clean = { stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }; } catch { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); return; }
+    const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in settings).map((k) => [k, settings[k]]));
+    for (const k of Object.keys(stats)) delete stats[k];
+    for (const k of Object.keys(settings)) delete settings[k];
+    Object.assign(stats, clean.stats); Object.assign(settings, clean.settings, device);
+    persist(); location.reload();
+  };
+  $('#backupMsg').replaceChildren(t('Merge it with the progress here, or replace this progress with it?'),
+    h('span', { className: 'row' }, h('button', { onclick: merge }, t('Merge')), h('button', { onclick: replace }, t('Replace'))));
+};
+
+function render() { renderHud(); renderHome(); renderCourse(); renderPractice(); renderProgress(); }
+
+function goTab(tab) {
+  document.querySelectorAll('nav.tabs button').forEach((x) => {
+    x.classList.toggle('on', x.dataset.go === tab);
+    if (x.dataset.go === tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('section[data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== tab));
+  render();
+  scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
+$('#todayBtn').onclick = todaySession;
+$('#micCheck').onclick = micCheck;
+document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { persist(); setLang(b.dataset.lang); }));
+// While the welcome screen shows, the app behind it is out of reach for keyboard and screen readers.
+const behindStart = () => [...document.body.children].filter((el) => el.id !== 'start' && el.tagName !== 'SCRIPT');
+behindStart().forEach((el) => (el.inert = true));
+$('#startBtn').focus();
+$('#startBtn').onclick = async () => {
+  await startAudio();
+  $('#start').hidden = true;
+  behindStart().forEach((el) => (el.inert = false));
+  wakeLock();
+  renderHome(); // greets now that Today is visible
+};
+
+eng.micMode = settings.micMode ?? 'voice';
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+$('#startBird').play?.('fly-in');

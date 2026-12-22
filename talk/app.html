@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kiko Talk">
+<meta name="theme-color" content="#0b0d12">
+<title>Kiko Talk</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
+    --fg: #eef0f5; --dim: #8b92a5; --faint: #7f879b;
+    --accent: #7c7cff; --accent-2: #a78bfa; --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%);
+    --green: #3ddc84; --yellow: #ffc53d; --red: #ff5c5c; --gold: #ffcf5c;
+    --r: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+  #hud { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) max(18px, calc(50vw - 342px)) 8px;
+    background: color-mix(in oklab, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); font-size: 14px; }
+  #hud .bar { flex: 1; height: 6px; margin: 0; }
+  #hud .bar div { height: 100%; border-radius: 3px; }
+  #hudXp { color: var(--dim); font-variant-numeric: tabular-nums; }
+  #hudCourse { min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); border: 1px solid var(--line-2); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .seg button { border: 0; background: none; padding: 10px 4px; border-radius: 10px; font-weight: 650; color: var(--dim); margin: 0; }
+  .seg button.on { background: var(--grad); color: #fff; }
+  .seg.two { grid-template-columns: 1fr 1fr; }
+  .tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
+  .tier { text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; }
+  .tier span { font-size: 26px; display: block; }
+  .tier b { display: block; font-size: 13px; color: var(--tc); }
+  .tier small { color: var(--faint); font-size: 10px; }
+  .tier.on { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc), 0 6px 24px -8px var(--tc); }
+  .tier.locked span { filter: grayscale(1) opacity(.45); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 14px 18px calc(96px + env(safe-area-inset-bottom)); }
+
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 28px 0 10px; }
+  .eyebrow:first-child { margin-top: 4px; }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 6px; }
+  .hero { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin: 6px 0 8px;
+          background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { color: var(--dim); font-size: 16px; margin: 0 0 8px; }
+  .hint { color: var(--dim); font-size: 14px; margin: 4px 0; }
+  .small { color: var(--faint); font-size: 12px; line-height: 1.5; }
+  a { color: var(--accent); }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; margin: 12px 0; }
+  .card h3 { margin: 0 0 4px; font-size: 17px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  input.paste { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 14px; }
+  .split { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 7px 12px; border-radius: 999px; font-size: 14px; }
+  .chips button.on { background: var(--accent); border-color: transparent; color: #fff; }
+
+  button, select, .btnlike { font: inherit; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 16px; }
+  button, .btnlike { cursor: pointer; transition: transform .08s, filter .15s; }
+  button:active { transform: scale(.97); }
+  button.go { background: var(--grad); border: 0; font-weight: 650; color: #fff; box-shadow: 0 6px 24px #6a5cf540; }
+  button.big { width: 100%; font-size: 18px; padding: 17px; margin: 6px 0; }
+  button.ghost { background: none; border-color: var(--line-2); }
+  button:disabled { opacity: .55; }
+  label { color: var(--dim); font-size: 15px; }
+  .switch { display: flex; align-items: center; gap: 12px; color: var(--fg); }
+  .switch input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+  .bar { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > div { height: 100%; background: var(--grad); border-radius: 4px; transition: width .5s; }
+  .bar.goal > div { background: linear-gradient(90deg, #ffb84d, var(--gold)); }
+  .stat { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair .card { margin: 0; }
+
+  ol.plan { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  ol.plan li { counter-increment: step; display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  ol.plan li:first-child { border-top: 0; }
+  ol.plan li::before { content: counter(step); width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--dim);
+                       display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .nudge { border-color: var(--accent); background: linear-gradient(180deg, #7c7cff14, transparent); }
+
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 2px; z-index: 4;
+             background: #0b0d12e6; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+             border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  nav.tabs button { flex: 1; max-width: 140px; background: none; border: 0; border-radius: 12px; color: var(--faint); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; padding: 6px 2px; }
+  nav.tabs button span { font-size: 21px; filter: grayscale(1) opacity(.6); }
+  nav.tabs button.on { color: var(--fg); }
+  nav.tabs button.on span { filter: none; }
+
+  /* course path */
+  .unit-banner { --uc: var(--accent); margin: 28px 0 8px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, color-mix(in oklab, var(--uc) 85%, #fff 15%), var(--uc)); color: #fff; display: grid; grid-template-columns: 1fr auto; box-shadow: 0 4px 0 color-mix(in oklab, var(--uc) 60%, #000); }
+  .unit-banner small { grid-column: 1 / -1; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; opacity: .85; }
+  .unit-banner b { font-size: 19px; }
+  .unit-banner span { font-weight: 700; align-self: end; }
+  .unit-banner em { grid-column: 1 / -1; font-style: normal; font-size: 14px; opacity: .9; }
+  .path { display: flex; flex-direction: column; align-items: center; gap: 36px; padding: 22px 0 8px; }
+  .node { --uc: var(--accent); position: relative; transform: translateX(var(--x)); width: 74px; height: 70px; border-radius: 50%; padding: 0; border: 0; background: var(--uc); box-shadow: 0 7px 0 color-mix(in oklab, var(--uc) 55%, #000); display: grid; place-items: center; transition: transform .1s; margin: 0; }
+  .node:active:not(:disabled) { transform: translateX(var(--x)) translateY(5px); box-shadow: 0 2px 0 color-mix(in oklab, var(--uc) 55%, #000); }
+  .node > span { font-size: 30px; color: #fff; filter: drop-shadow(0 1px 0 #0004); }
+  .node:disabled { background: var(--surface-2); box-shadow: 0 7px 0 #0c0f15; opacity: 1; }
+  .node:disabled > span { filter: grayscale(1) opacity(.5); font-size: 24px; }
+  .node.done { background: linear-gradient(160deg, #ffe08a, var(--gold)); box-shadow: 0 7px 0 #b88a1c; }
+  .node.done > span { color: #7a5200; }
+  .node.next::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 4px solid color-mix(in oklab, var(--uc) 70%, #fff); animation: pulse 1.6s ease-in-out infinite; }
+  .node .start { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); font-size: 13px; letter-spacing: .06em; padding: 6px 12px; border-radius: 10px; animation: bob 1.4s ease-in-out infinite; white-space: nowrap; }
+  .node .start::after { content: ''; position: absolute; bottom: -6px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--fg); }
+  .node em { position: absolute; top: 50%; transform: translateY(-50%); left: calc(100% + 12px); width: max-content; max-width: 130px; font-style: normal; font-size: 13px; color: var(--dim); text-align: left; line-height: 1.2; }
+  .node.flip em { left: auto; right: calc(100% + 12px); text-align: right; }
+  .node i { position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%); font-style: normal; color: var(--gold); font-size: 12px; letter-spacing: 2px; }
+  .node kiko-bird { position: absolute; top: -10px; pointer-events: none; }
+  .node:not(.flip) kiko-bird { right: calc(100% + 18px); transform: scaleX(-1); }
+  .node.flip kiko-bird { left: calc(100% + 18px); }
+  @keyframes pulse { 50% { transform: scale(1.08); opacity: .5; } }
+  @keyframes bob { 50% { transform: translate(-50%, -4px); } }
+  @media (prefers-reduced-motion: reduce) { .node.next::before, .node .start { animation: none; } }
+  .quest { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; }
+  .quest b { font-size: 15px; font-weight: 600; }
+  .quest .bar { height: 8px; margin-top: 6px; }
+  .quest .bar div { height: 100%; background: var(--gold); border-radius: 4px; }
+  .quest small { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .quest.ok b { color: var(--dim); text-decoration: line-through; }
+
+  /* practice lists */
+  .pick { width: 100%; text-align: left; margin: 0 0 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+  .pick span { flex: 1; min-width: 0; }
+  .pick b { display: block; font-size: 16px; }
+  .pick small { color: var(--dim); font-size: 13px; }
+  .pick em { flex: none; font-style: normal; color: var(--gold); letter-spacing: 2px; font-size: 13px; text-align: right; }
+  .tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: 2px; background: #1f3b2c; color: var(--green); }
+  .tag.own { background: #2a2f45; color: var(--accent-2); }
+
+  /* activity screen */
+  .act { position: fixed; inset: 0; background: var(--bg); z-index: 8; overflow-y: auto; }
+  .act .wrap { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .act-head { display: flex; align-items: center; gap: 12px; }
+  .act-head > button { width: 40px; height: 40px; padding: 0; border-radius: 50%; flex: none; }
+  .act-head b { font-size: 17px; }
+  .act-head span { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .coach { display: flex; justify-content: center; margin: 0; padding-top: 34px; min-height: 184px; }
+  #actText { font-size: 18px; line-height: 1.4; min-height: 1.4em; margin: 12px 0; color: var(--dim); }
+  .target { font-size: clamp(26px, 7.5vw, 40px); font-weight: 800; line-height: 1.25; letter-spacing: -.01em; text-align: center; margin: 14px 0; overflow-wrap: anywhere; text-wrap: balance; -webkit-user-select: text; user-select: text; }
+  .target .w { border-radius: 8px; padding: 0 3px; transition: color .2s, background .2s; }
+  .target .w.hit { color: var(--green); }
+  .target .w.near { color: var(--yellow); }
+  .target .w.miss { color: var(--red); text-decoration: underline wavy; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .reps { text-align: center; color: var(--dim); font-size: 15px; margin-top: -6px; }
+  .huge { font-size: 60px; font-weight: 800; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; }
+  #actTimer { text-align: center; color: var(--dim); font-size: 20px; font-variant-numeric: tabular-nums; }
+  #actTimer:empty, #actStage:empty, #actResult:empty, #actBig:empty { display: none; }
+  .live { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin: 10px 0; }
+  .live .meter { position: relative; height: 12px; border-radius: 6px; background: #1c2130; overflow: hidden; }
+  .live .meter i { position: absolute; inset: 0 auto 0 0; background: var(--faint); transition: width .06s; }
+  .live .meter i.on { background: var(--green); }
+  .live p { margin: 8px 0 0; min-height: 1.4em; color: var(--dim); }
+  .live .heard { color: var(--fg); font-style: italic; }
+  #actBtns { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); z-index: 1; }
+  #actBtns:empty { display: none; }
+  #actBtns button { flex: 1; min-width: 120px; padding: 15px; }
+  #actResult { text-align: center; }
+  .stars { font-size: 60px; letter-spacing: 8px; color: #2a3040; }
+  .stars.sm { font-size: 30px; letter-spacing: 4px; }
+  .stars .on { color: var(--gold); display: inline-block; animation: pop .5s both; text-shadow: 0 0 24px #ffcf5c66; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  .xp { color: var(--gold); font-weight: 800; font-size: 19px; }
+  .tipline { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; text-align: left; margin: 12px 0; font-size: 16px; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; text-align: left; }
+  .parts div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; color: var(--dim); }
+  .parts b { display: block; color: var(--fg); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .parts .bad b { color: var(--yellow); }
+
+  /* progress */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .tile b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--dim); font-size: 13px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .chart-head span { font-weight: 650; }
+  .chart-head b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; margin-top: 6px; }
+  .chart svg text { fill: var(--faint); font-size: 10px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--fg); font-size: 13px; padding: 4px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -125%); }
+  .chart { position: relative; }
+  details { margin-top: 8px; font-size: 13px; color: var(--dim); }
+  details table { border-collapse: collapse; margin-top: 4px; }
+  details td { padding: 2px 12px 2px 0; font-variant-numeric: tabular-nums; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .badge { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; font-size: 13px; color: var(--dim); }
+  .badge b { display: block; color: var(--fg); font-size: 14px; margin-top: 4px; }
+  .badge i { font-style: normal; font-size: 28px; }
+  .badge.locked { opacity: .55; }
+  .badge.locked i { filter: grayscale(1); }
+  .badge:not(.locked) { border-color: var(--tier); box-shadow: 0 0 0 1px var(--tier) inset, 0 6px 22px -12px var(--tier); }
+  .badge .pips { display: flex; gap: 4px; margin: 6px 0; }
+  .badge .pips span { width: 14px; height: 6px; border-radius: 3px; background: #ffffff1a; }
+  .badge .pips span.on { background: var(--c); }
+  .badge .bar { display: block; height: 4px; border-radius: 2px; background: #ffffff14; margin-top: 8px; overflow: hidden; }
+  .badge .bar span { display: block; height: 100%; background: var(--tier, #7c7cff); }
+
+  #toasts { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; }
+  .toast { background: var(--surface-2); border: 1px solid var(--gold); padding: 11px 18px; border-radius: 14px; z-index: 20; font-weight: 650; animation: pop .4s both; box-shadow: 0 10px 40px #0008; }
+  .cf { position: fixed; top: -12px; width: 8px; height: 14px; z-index: 19; animation: fall 2.2s ease-in forwards; pointer-events: none; border-radius: 2px; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  @media (prefers-reduced-motion: reduce) { .cf { display: none; } .stars .on, .toast { animation: none; } }
+
+  .overlay { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 0%, #2a2470 0%, var(--bg) 60%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center; z-index: 30; }
+  .overlay .hero { font-size: 56px; }
+  .overlay #startBtn { font-size: 20px; padding: 18px 44px; border-radius: 18px; }
+  .overlay .lang-links button { font-size: 13px; min-height: 44px; padding: 4px 10px; background: none; border: 0; color: var(--dim); text-decoration: underline; }
+  [hidden] { display: none !important; }
+  /* The bubble opens to the left of Kiko and is up to 220px wide: on phones Kiko stands right so it fits. */
+  @media (max-width: 600px) { .coach { justify-content: flex-end; padding-right: 0; margin-right: -8px; } }
+</style>
+</head>
+<body>
+<header id="hud">
+  <span id="hudTier"></span><b id="hudLvl"></b>
+  <div class="bar"><div id="hudBar"></div></div>
+  <span id="hudXp"></span><button id="hudCourse" aria-label="Course language"></button>
+</header>
+<div class="wrap">
+  <section data-tab="home">
+    <div class="split"><div class="eyebrow" id="lvl"></div><div class="eyebrow" id="chip"></div></div>
+    <div class="hero-row"><div class="hero" id="title"></div><kiko-bird id="homeBird" mood="wave" size="96" bubble="left"></kiko-bird></div>
+    <div class="bar"><div id="xpbar"></div></div>
+    <div class="hint" id="xptext"></div>
+
+    <div class="card nudge" id="asrNotice" hidden>
+      <h3>Speech recognition</h3>
+      <p class="hint">To check your words, Kiko Talk uses your browser's speech recognition. In Safari it may send your audio to Apple, in Chrome to Google. Turn it off and only the measures on this device score you: tempo, syllables, loudness, endings and melody.</p>
+      <label class="switch"><input type="checkbox" id="asrNoticeToggle"> Check my words with speech recognition</label>
+      <div class="row"><button id="asrNoticeOk" class="go">OK</button></div>
+    </div>
+
+    <div class="pair" style="margin-top:16px">
+      <div class="card"><div class="small">STREAK</div><div class="stat" id="flame"></div></div>
+      <div class="card"><div class="small">TODAY</div><div class="stat" id="goalnum"></div><div class="bar goal"><div id="goalbar"></div></div></div>
+    </div>
+    <p class="hint" id="goaltext"></p>
+
+    <button id="todayBtn" class="go big">Start today's session</button>
+
+    <div class="eyebrow">Daily quests</div>
+    <div class="card"><div id="quests"></div><div id="chest"></div></div>
+
+    <div class="eyebrow">Today's session · about 8 minutes</div>
+    <div class="card"><ol class="plan" id="planList"></ol></div>
+    <button id="continueBtn" class="big ghost"></button>
+
+    <div class="eyebrow">Difficulty</div>
+    <div id="diffPick" class="seg"></div>
+    <p class="hint" id="diffAbout"></p>
+  </section>
+
+  <section data-tab="course" hidden>
+    <div class="eyebrow" id="courseEyebrow"></div>
+    <h1 id="courseTitle"></h1>
+    <p class="lede">Each lesson earns up to three stars, and one star opens the next.</p>
+    <div id="units"></div>
+  </section>
+
+  <section data-tab="practice" hidden>
+    <div class="eyebrow">Free practice</div>
+    <h1>Exercises</h1>
+    <div class="eyebrow">Tongue twisters</div>
+    <p class="hint">Each one climbs from 3 to 6 syllables a second. A star at one speed opens the next.</p>
+    <div id="twList"></div>
+    <div class="eyebrow">Minimal pairs</div>
+    <p class="hint">Two words that differ in one sound. Make the difference clear.</p>
+    <div id="pairList"></div>
+    <div class="eyebrow">Reading</div>
+    <p class="hint">A short passage at a steady pace, with pauses and full endings.</p>
+    <div id="readList"></div>
+    <div class="eyebrow">Microphone</div>
+    <div class="card">
+      <h3>Microphone check</h3>
+      <p class="hint">Say a sentence and see what the app hears: loudness, tempo and melody.</p>
+      <button id="micCheck">Check the microphone</button>
+    </div>
+  </section>
+
+  <section data-tab="progress" hidden>
+    <div class="eyebrow">Your progress</div>
+    <h1>Progress</h1>
+    <div class="eyebrow">Tiers</div>
+    <div class="tiers" id="tiers"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="eyebrow">Getting better</div>
+    <div id="charts"></div>
+    <div class="eyebrow">Badges</div>
+    <div class="badges" id="badges"></div>
+    <div class="eyebrow">Settings</div>
+    <div class="card">
+      <label class="switch"><input type="checkbox" id="asrToggle"> Check my words with speech recognition</label>
+      <p class="hint" id="asrInfo"></p>
+    </div>
+    <div class="eyebrow">Sync with another device</div>
+    <p class="hint">Send your progress as a link to yourself (AirDrop or Messages) and open it on your other device. It merges, nothing is lost. Then send it back the same way so both devices match. The link goes only where you send it.</p>
+    <div class="row"><button id="syncSend">Send my progress</button></div>
+    <p class="hint">An app on the Home Screen or in the Dock keeps its own progress apart from Safari, so there paste the link instead of opening it.</p>
+    <div class="row"><input id="syncLink" class="paste" autocomplete="off" spellcheck="false" aria-label="Sync link" placeholder="Paste a sync link"><button id="syncMerge">Merge</button></div>
+    <p class="hint" id="syncMsg"></p>
+    <div class="eyebrow">Backup</div>
+    <p class="hint">Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.</p>
+    <div class="row"><button id="backupSave">Save backup</button><label class="btnlike" for="backupFile">Restore backup</label><input type="file" id="backupFile" accept=".json,application/json" hidden></div>
+    <p class="hint" id="backupMsg"></p>
+    <div class="eyebrow">Jazyk · Language</div>
+    <p class="hint">The app and the course follow the language. Each course keeps its own stars; XP, level and streak are shared.</p>
+    <div id="langPick" class="seg two"><button data-lang="sk" lang="sk">Slovenčina</button><button data-lang="en" lang="en">English</button></div>
+  </section>
+</div>
+
+<nav class="tabs">
+  <button data-go="home" class="on"><span aria-hidden="true">☀️</span>Today</button>
+  <button data-go="course"><span aria-hidden="true">🗺️</span>Course</button>
+  <button data-go="practice"><span aria-hidden="true">🗣️</span>Exercises</button>
+  <button data-go="progress"><span aria-hidden="true">📈</span>Progress</button>
+</nav>
+
+<div id="act" class="act" hidden>
+  <div class="wrap">
+    <div class="act-head"><button id="actClose" aria-label="Close">✕</button><b id="actTitle"></b><span id="actStep"></span></div>
+    <div class="bar"><div id="actBar"></div></div>
+    <div class="coach"><kiko-bird id="actBird" size="150" bubble="left"></kiko-bird></div>
+    <p id="actText"></p>
+    <div id="actBig"></div>
+    <div id="actTimer"></div>
+    <div id="actStage"></div>
+    <div id="actResult"></div>
+    <div id="actBtns" class="row"></div>
+  </div>
+</div>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<div id="start" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
+  <kiko-bird id="startBird" mood="wave" size="160"></kiko-bird>
+  <div class="eyebrow">Diction trainer</div>
+  <div class="hero" id="startTitle">Kiko Talk</div>
+  <p class="lede">Speak clearly: diction, pronunciation, tempo and projection,<br>a few minutes a day with Kiko.</p>
+  <button id="startBtn" class="go">Let's talk</button>
+  <p class="small">Uses your microphone. Your recordings stay on this device.</p>
+  <p class="small lang-links"><button data-lang="sk" lang="sk">Slovenčina</button> · <button data-lang="en" lang="en">English</button></p>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

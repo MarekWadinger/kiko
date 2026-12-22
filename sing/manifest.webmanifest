@@ -1,6 +1,6 @@
 {
-  "name": "Sing: voice trainer",
-  "short_name": "Sing",
+  "name": "Kiko Sing: voice trainer",
+  "short_name": "Kiko Sing",
   "start_url": "app.html",
   "display": "standalone",
   "background_color": "#111318",

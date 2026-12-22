@@ -1,5 +1,5 @@
 import { midiName, pitchAdvice } from './pitch.js';
-import './mascot.js';
+import '../bird/mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
@@ -99,26 +99,26 @@ function celebrate() {
   party = null;
   $('#party').hidden = false;
   $('#partyBtn').focus();
-  $('#partyPip').play('cheer');
+  $('#partyKiko').play('cheer');
   confetti();
   fanfare([72, 76, 79, 84, 88]);
 }
 $('#partyBtn').onclick = () => { $('#party').hidden = true; render(); };
 
 // ---------- activity screen ----------
-// Pip wears a Santa hat from December to Epiphany.
+// Kiko wears a Santa hat from December to Epiphany.
 const FESTIVE = (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); })();
-document.querySelectorAll('sing-bird').forEach((b) => b.toggleAttribute('festive', FESTIVE));
+document.querySelectorAll('kiko-bird').forEach((b) => b.toggleAttribute('festive', FESTIVE));
 const pip = (size, mood = 'idle') => {
-  const b = h('sing-bird', {});
+  const b = h('kiko-bird', {});
   b.setAttribute('size', size);
   b.setAttribute('mood', mood);
   b.toggleAttribute('festive', FESTIVE);
   return b;
 };
-// The beak follows your voice while Pip sings along with you.
+// The beak follows your voice while Kiko sings along with you.
 eng.onFrame.add(() => {
-  const b = $('#actPip');
+  const b = $('#actKiko');
   if (b.getAttribute('mood') === 'sing') b.level = eng.current === null ? 0 : Math.min(1, eng.rms * 12);
 });
 function pipSays(b, mood, text) {
@@ -129,7 +129,7 @@ function act({ title, step = '', text = '', stage = false, lyrics = false, words
   $('#act').classList.toggle('lyrics', lyrics); // a smaller graph leaves room for large lyrics
   $('#act').classList.toggle('words', words); // words ride large on their bars, so the graph gets the room
   eng.words = words;
-  $('#actPip').setAttribute('mood', stage ? 'sing' : 'idle');
+  $('#actKiko').setAttribute('mood', stage ? 'sing' : 'idle');
   $('#actTitle').textContent = title;
   $('#actStep').textContent = step;
   $('#actText').textContent = text;
@@ -211,8 +211,8 @@ function showResult(res) {
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
   if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
-  pipSays($('#actPip'), res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!"));
-  if (res.stars) $('#actPip').play(res.stars === 3 ? 'cheer' : 'hop');
+  pipSays($('#actKiko'), res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!"));
+  if (res.stars) $('#actKiko').play(res.stars === 3 ? 'cheer' : 'hop');
 }
 
 async function singLesson(g, lesson) {
@@ -245,7 +245,7 @@ async function quizLesson(g, lesson, count) {
   for (let i = 0; i < count; i++) {
     const q = quizQuestion(lesson);
     act({ title: lessonTitle(lesson), step: `${i + 1}/${count}`, text: t(lesson.quiz === 'hl' ? 'Is the second note higher or lower?' : 'Which interval is it?'), progress: i / count });
-    $('#actPip').setAttribute('mood', 'think');
+    $('#actKiko').setAttribute('mood', 'think');
     playQ(q);
     const box = $('#actQuiz');
     const pick = await g(new Promise((r) => {
@@ -253,8 +253,8 @@ async function quizLesson(g, lesson, count) {
       $('#actBtns').append(h('button', { onclick: () => playQ(q) }, t('↻ Play again')));
     }));
     const right = pick === q.answer;
-    $('#actPip').setAttribute('mood', right ? 'happy' : 'sad');
-    $('#actPip').play(right ? 'nod' : 'shake');
+    $('#actKiko').setAttribute('mood', right ? 'happy' : 'sad');
+    $('#actKiko').play(right ? 'nod' : 'shake');
     ok += right;
     stats.ear[0] += right;
     stats.ear[1]++;
@@ -732,7 +732,7 @@ async function setupVoice(g) {
     soft ? t('Soft singing counts.') : t('Soft singing uses a standard setting.'),
     hiss ? t('Your hiss timer is tuned.') : t('Your hiss timer uses a standard setting.'),
     t('You can run this again any time from Practice.')].join(' ') });
-  $('#actPip').play('cheer');
+  $('#actKiko').play('cheer');
   const copy = () => navigator.clipboard?.writeText(report).then(() => toast(t('Report copied: paste it to me')), () => toast(t('Copy failed: select the text instead')));
   $('#actResult').append(h('details', { className: 'support' }, h('summary', {}, t('Details for support')),
     h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report),
@@ -858,7 +858,7 @@ async function humNotes(g, sg, notes) {
       if (r.cents !== null) cents.push(r.cents);
       eng.learnLog?.push({ tier: 1, step: i, tries, score: r.score });
       if (r.score >= MATCHED) { got.push(1 / tries); break; }
-      $('#actPip').play('shake');
+      $('#actKiko').play('shake');
       // Stuck on a note: offer a way past it every third miss.
       if (tries % 3 === 0 && (await g(buttons(t('↻ Try again'), t('Skip this note'))))) { got.push(0); break; }
     }
@@ -1117,11 +1117,11 @@ function greet(today, st) {
   const msg = frozeNow && st ? tn(st, 'A streak freeze saved your {n}-day streak!', 'A streak freeze saved your {n}-day streak!')
     : today >= GOAL ? t('Goal done! Sing a carol just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
     : lost > 1 ? tn(lost, "Your {n}-day streak ended. Let's start a new one today!", "Your {n}-day streak ended. Let's start a new one today!")
-    : t(FESTIVE ? "Hi, I'm Pip! Let's sing some carols." : "Hi, I'm Pip! Ready to sing?");
+    : t(FESTIVE ? "Hi, I'm Kiko! Let's sing some carols." : "Hi, I'm Kiko! Ready to sing?");
   setTimeout(() => {
-    if (lost > 1) $('#homePip').setAttribute('mood', 'sad');
-    else if (frozeNow) $('#homePip').setAttribute('mood', 'happy');
-    $('#homePip').say(msg, 4000); setTimeout(() => $('#homePip').setAttribute('mood', 'idle'), 4000);
+    if (lost > 1) $('#homeKiko').setAttribute('mood', 'sad');
+    else if (frozeNow) $('#homeKiko').setAttribute('mood', 'happy');
+    $('#homeKiko').say(msg, 4000); setTimeout(() => $('#homeKiko').setAttribute('mood', 'idle'), 4000);
   }, 700);
 }
 function renderHome() {
@@ -1489,4 +1489,4 @@ renderKeys();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
-$('#startPip').play('fly-in');
+$('#startKiko').play('fly-in');
