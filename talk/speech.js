@@ -192,6 +192,19 @@ export function fricatives(samples, sr) {
 
 // Everything at once, for one take. syl and rate count level peaks: only a hint, since plosives and
 // syllabic r and l fool them; scoreTake takes the tempo from the text instead.
+// Live voice detector for a take: true while the frame is speech. The room's floor is learnt only from
+// frames near it, so talking for a long time never raises it into the voice and cuts the speaker off.
+// Assumes a quiet room (-50 dBFS) until it hears one, so a speaker who starts at once isn't the floor.
+export function voiceGate() {
+  let floor = null;
+  return (db, dt) => {
+    if (floor === null) floor = Math.min(db, -50);
+    else if (db < floor) floor = db;
+    else if (db < floor + 6) floor += dt;
+    return db > Math.max(-58, Math.min(floor + 10, -40));
+  };
+}
+
 export function measure(samples, sr, { pitch = true, sib = false } = {}) {
   const env = envelope(samples, sr), seg = segment(env);
   if (!seg.voiced) return { voiced: false, dur: samples.length / sr };

@@ -121,7 +121,7 @@ export function pacer(box, text, rate, lang = 'sk') {
 // lift it; a hiss starts 12 dB over it, lasts while 6 dB over, and survives dips up to 0.3 s.
 export function breathStep(st, db, dt) {
   st = { floor: null, run: 0, gap: 0, best: 0, on: false, ...st };
-  if (st.floor === null) st.floor = db;
+  if (st.floor === null) st.floor = Math.min(db, -50); // a hiss from the first frame must not become the floor
   if (!st.on) {
     st.floor = Math.min(st.floor + dt * 2, db); // slowly rising minimum
     if (db > Math.max(-60, st.floor + 12)) { st.on = true; st.run = 0; st.gap = 0; }
