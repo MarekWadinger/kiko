@@ -1,5 +1,5 @@
 // Audio in and out, the live pitch graph, and sung phrases with scoring.
-import { detectPitch, freqToMidi, midiToFreq, midiName } from './pitch.js';
+import { detectPitch, freqToMidi, midiToFreq, midiName, scoreNote, arrival } from './pitch.js';
 import { t, num } from './i18n.js';
 import { harmonize, accompany } from './harmony.js';
 import { arrange, bandReady, loadBand, playBand } from './band.js';
@@ -9,6 +9,7 @@ const PAST = 4, FUTURE = 2.5; // seconds of graph left and right of the playhead
 const WORDS_PAST = 0.9, WORDS_FUTURE = 2.1;
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const READ_LAG = 0.08; // seconds
+const LATE_MAX = 0.5; // seconds past a note's bar still counted as arriving late, not as missing it
 export const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
 export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
@@ -169,7 +170,8 @@ export async function revive() {
 }
 
 // Call and response: the notes play (grey bars), then the same bars come back for you to sing.
-// listen = false plays only the first note as a cue. Returns per note { score: share in tune, cents: average miss }.
+// listen = false plays only the first note as a cue. Returns per note { score: 0..1 credit for pitch, cents: average miss,
+// m: target MIDI, bias: signed miss, late: seconds to arrive } (see pitch.js::scoreNote).
 // cue: false skips even the first note, for singing from your own pitch memory.
 export async function phrase(notes, beat, { listen = true, cue: playCue = true } = {}) {
   await micReady();
@@ -184,7 +186,14 @@ export async function phrase(notes, beat, { listen = true, cue: playCue = true }
   const sing = notes.map((m, i) => ({ t0: sing0 + i * beat, t1: sing0 + (i + 0.92) * beat, midi: m, hit: 0, n: 0, dev: 0, dn: 0 }));
   targets.push(...sing);
   await sleepUntil(sing0 + notes.length * beat + READ_LAG);
-  return sing.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
+  // A singer who reaches a quick note only after its bar shows up in the next notes' frames: look there, up to
+  // LATE_MAX past the bar, so the lateness is still reported. The score stays as eng.onNote saw it.
+  const all = sing.flatMap((s) => s.frames ?? []);
+  return sing.map((s) => {
+    const r = result(s), a = r.late === null ? arrival(all, s.midi, s.t0, s.t1 + LATE_MAX, eng.tol) : null;
+    if (a) r.late = a.t - s.t0;
+    return r;
+  });
 }
 
 // Loudness of the accompaniment's bass (its chord notes play at half): under the guide melody's 0.12.
@@ -222,7 +231,18 @@ export async function song(notes, beat, { guide = true, backing = false, band = 
   eng.songStart = start;
   const end = start + Math.max(...notes.map((n) => n.b + n.d)) * beat;
   await sleepUntil(end + 0.3);
-  return targets.map((s) => ({ score: s.n ? s.hit / s.n : 0, cents: s.dn ? (s.dev / s.dn) * 100 : null }));
+  return targets.map(result);
+}
+
+// Scores a sung target once, when its bar ends: sets s.score and returns { score, cents, m, bias, late }.
+// hit/n and dev/dn are filled in so that hit/n is the score and dev/dn*100 the miss, for songlearn.js::echo.
+function result(s) {
+  if (!s.res) {
+    s.res = { ...scoreNote(s.frames ?? [], s.midi, s.t0, s.t1, eng.tol), m: s.midi };
+    s.score = s.res.score;
+    Object.assign(s, { hit: s.res.score, n: 1, dev: (s.res.cents ?? 0) / 100, dn: s.res.cents === null ? 0 : 1 });
+  }
+  return s.res;
 }
 
 function loop() {
@@ -267,17 +287,10 @@ function loop() {
     if (s.listen) continue;
     // The reading trails the voice by about half the 4096-sample window plus the 5-frame median,
     // so a note is scored over its own time shifted by that lag, not into the next note.
-    const tt = t - READ_LAG, grace = Math.min(0.15, (s.t1 - s.t0) * 0.3);
-    if (tt > s.t0 + grace && tt < s.t1) {
-      s.n++;
-      if (mine !== null) {
-        const d = Math.abs(mine - s.midi);
-        s.dev += Math.min(d, 2); // cap so one octave slip doesn't swamp the average
-        s.dn++;
-        if (d * 100 <= eng.tol) s.hit++;
-      }
-    } else if (tt >= s.t1 && s.score === undefined) {
-      s.score = s.n ? s.hit / s.n : 0;
+    const tt = t - READ_LAG;
+    if (tt >= s.t0 && tt < s.t1) (s.frames ??= []).push({ t: tt, m: mine });
+    else if (tt >= s.t1 && s.score === undefined) {
+      result(s);
       eng.onNote?.(s);
     }
   }

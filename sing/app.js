@@ -1,4 +1,4 @@
-import { midiName } from './pitch.js';
+import { midiName, pitchAdvice } from './pitch.js';
 import './mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
@@ -187,12 +187,26 @@ function finish(lesson, score, cents) {
   return { lesson, score, cents, stars: st, xp: got, replay, newBest: prev.plays > 0 && score > prev.best, badges: checkBadges() };
 }
 
+// Seconds of average lateness worth mentioning: an on-time singer reads about 0.1 s, from the pitch reading's own lag.
+const LATE_SAY = 0.2;
+
+// Sentences on how the notes went wrong: flat or sharp, on which notes, and coming in late.
+// Falls back to the average miss when the notes lean neither way.
+function advice(notes, cents) {
+  const a = notes?.length ? pitchAdvice(notes) : { bias: null }, n = Math.round(Math.abs(a.bias ?? 0));
+  return [
+    a.bias === null ? (cents !== null ? t('On average {n}¢ off pitch.', { n: Math.round(cents) }) : '') : t(a.bias < 0 ? 'Mostly {n}¢ flat: lift the pitch a little.' : 'Mostly {n}¢ sharp: let the pitch relax down a little.', { n }),
+    a.where ? t(a.where === 'high' ? 'It shows most on the high notes.' : 'It shows most on the low notes.') : '',
+    a.late > LATE_SAY ? t('You came in about {s} s late: start right on the bar.', { s: num(a.late, 1) }) : '',
+  ];
+}
+
 function showResult(res) {
   act({ title: lessonTitle(res.lesson), progress: 1 });
   $('#actResult').append(
     h('div', { className: 'stars' }, ...[1, 2, 3].map((i) => h('span', { className: i <= res.stars ? 'on' : '', style: `animation-delay:${i * 0.25}s` }, '★'))),
     h('div', { className: 'huge' }, pct(res.score)),
-    h('p', {}, [res.cents !== null ? t('On average {n}¢ off pitch.', { n: Math.round(res.cents) }) : '', res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
+    h('p', {}, [...advice(res.notes, res.cents), res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : res.replay ? ` · ${t('Beat your best for full XP.')}` : ''}`),
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
@@ -217,7 +231,7 @@ async function singLesson(g, lesson) {
     const res = await g(phrase(r.notes, r.beat, { listen: r.listen }));
     res.forEach((x, k) => { out.push(x); recordNote(stats, r.notes[k], x.score, x.cents); });
   }
-  return finish(lesson, mean(out.map((x) => x.score)), mean(out.map((x) => x.cents).filter((c) => c !== null)));
+  return { ...finish(lesson, mean(out.map((x) => x.score)), mean(out.map((x) => x.cents).filter((c) => c !== null))), notes: out };
 }
 
 function playQ(q) {
