@@ -117,14 +117,16 @@ vec3 eyeCentre(vec3 q) { return vec3(sign(q.x) * EYE_L.x, EYE_L.yz); }
 // Plumage by rest-space position, one design over head and body alike, so the colours run on across
 // the neck without a seam. Down the front: an orange throat under the beak, the yellow breast and the
 // lime belly, the borders curving up towards the sides. Behind: one yellow from the nape over the
-// back of the neck down to the green back, and a greenish-olive crown on top.
+// back of the neck down to the green back between the wings, lime below them to the tail, and a
+// greenish-olive crown on top.
 vec3 plumage(vec3 q) {
   float front = crisp(0.0, q.z + 0.06 - 0.35 * max(0.0, 0.45 - q.y));
   float y = q.y - 0.9 * q.x * q.x;
   vec3 fr = mix(C_LIME, C_YELLOW, crisp(0.46, y + 0.05 * q.z));
   float throat = 1.0 - crisp(1.0, length((q - vec3(0.0, 0.79, 0.31)) / vec3(0.25, 0.14, 0.28)));
   fr = mix(fr, C_ORANGE, throat);
-  vec3 back = mix(C_LIME, C_GREEN, crisp(0.3, q.y + 0.25 * q.z + 0.12));
+  // The back is green only up between the wings; the flanks and rump under them are lime.
+  vec3 back = mix(C_LIME, C_GREEN, crisp(0.5, q.y - 0.9 * q.x * q.x));
   back = mix(back, C_YELLOW, crisp(0.78, q.y - 0.8 * q.x * q.x));
   vec3 c = mix(back, fr, front);
   return mix(c, C_CROWN, crisp(1.15, q.y + 0.2 * q.z));

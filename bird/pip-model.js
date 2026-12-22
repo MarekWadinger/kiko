@@ -31,11 +31,13 @@
 const TORSO = 'M64 74C90 50 122 52 142 72C158 88 168 108 167 126C166 142 156 152 142 158C124 167 108 170 94 168C70 166 52 154 47 134C42 114 44 96 50 86C54 80 58 76 64 74Z';
 const HEAD = { cx: 80, cy: 60, rx: 36, ry: 34 };
 
-// Feather colours: green over the back, and down the front an orange patch on the front of the
-// neck, a yellow breast and a lime belly, each border curving with the body.
+// Feather colours: lime under the wing to the rump, green only high on the back, and down the front
+// an orange patch on the front of the neck, a yellow breast and a lime belly, each border curving with
+// the body. The yellow runs on up the back of the neck into the nape.
 const FRONT = `
-  <rect x="0" y="0" width="200" height="200" fill="url(#pGreen)"/>
-  <path d="M30 60C70 60 104 80 112 112C118 140 104 168 80 180L20 180Z" fill="url(#pLime)"/>
+  <rect x="0" y="0" width="200" height="200" fill="url(#pLime)"/>
+  <path d="M60 60C90 56 130 60 160 80C150 96 130 104 108 104C90 102 74 92 60 80Z" fill="url(#pGreen)"/>
+  <path d="M40 40C60 40 80 44 100 52C96 66 86 76 72 80L40 80Z" fill="url(#pYellow)"/>
   <path d="M30 60C70 60 104 76 111 114C82 124 56 130 30 136Z" fill="url(#pYellow)"/>
   <ellipse cx="58" cy="84" rx="26" ry="16" fill="url(#pOrange)"/>`;
 
