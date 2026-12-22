@@ -285,14 +285,15 @@ vec3 wingCol(vec3 q, float side, float spread) {
 float wingSpread(float lift) { return smoothstep(15.0, 75.0, lift); }
 
 // ---- tail ----
-// Short and rounded, like a lovebird's: one flat seafoam teal, meeting the rump on a crisp line.
+// Short and narrow, like a lovebird's: a tapering wedge angled down from the rump, mostly under the
+// wingtips, one flat seafoam teal meeting the rump on a crisp line.
 vec3 tailQ(vec3 q) {
-  vec3 s = rotX(q - vec3(0.0, 0.38, -0.32), 0.38);
-  s.y *= 2.4;
-  s.x *= mix(1.0, 0.85, clamp(-s.z / 0.36, 0.0, 1.0));
+  vec3 s = rotX(q - vec3(0.0, 0.4, -0.26), 0.45);
+  s.y *= 2.0;
+  s.x *= mix(0.8, 1.1, clamp(-s.z / 0.42, 0.0, 1.0));
   return s;
 }
-float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.36), 0.12, 0.1) / 2.2; }
+float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.42), 0.12, 0.055) / 2.0; }
 
 // Zygodactyl feet: two toes forward and two back, curled round the ground like a perch.
 float dLeg(vec3 q, float side) {
