@@ -1,6 +1,6 @@
 # Kiko render and record scripts
 
-Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird in [mascot.js](../../mascot.js). Change the model or an animation, rerun the scripts and look.
+Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird in [mascot.js](../../bird/mascot.js). Change the model or an animation, rerun the scripts and look.
 
 - [How the 3D bird is built](#how-the-3d-bird-is-built): the files and what each owns
 - [Moods and actions](#moods-and-actions): what the app can ask for
@@ -11,6 +11,7 @@ Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird i
 - [Videos](#videos): [`record.py`](record.py)
 - [Speed and before/after](#speed-and-beforeafter): [`bench.py`](bench.py) and [`before_after.py`](before_after.py)
 - [App icons](#app-icons): [`icons.py`](icons.py)
+- [Committed pictures](#committed-pictures): [`visuals.py`](visuals.py), [`landing.py`](landing.py) and the pre-commit hook
 - [Output](#output): git-ignored
 
 ## How the 3D bird is built
@@ -21,12 +22,12 @@ Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: gree
 
 | File | Owns |
 | --- | --- |
-| [pip3d-model.js](../../pip3d-model.js) | shapes, colours and the skeleton: joints with pivots, the GLSL distance functions, anchors for effects |
-| [pip3d-anim.js](../../pip3d-anim.js) | every mood and action as keyframe tracks on joint channels |
-| [pip3d-rig.js](../../pip3d-rig.js) | samples clips into a pose and turns it into joint matrices |
-| [pip3d-render.js](../../pip3d-render.js) | one shared WebGL context and shader for all birds on a page, camera and projection |
-| [mascot.js](../../mascot.js) | the element: mood blending, actions, blinking, the voice-driven beak, effects and the speech bubble |
-| [mascot2d.js](../../mascot2d.js) and [pip-model.js](../../pip-model.js) | the flat SVG bird, used when WebGL is missing or the URL has `?pip2d` |
+| [pip3d-model.js](../../bird/pip3d-model.js) | shapes, colours and the skeleton: joints with pivots, the GLSL distance functions, anchors for effects |
+| [pip3d-anim.js](../../bird/pip3d-anim.js) | every mood and action as keyframe tracks on joint channels |
+| [pip3d-rig.js](../../bird/pip3d-rig.js) | samples clips into a pose and turns it into joint matrices |
+| [pip3d-render.js](../../bird/pip3d-render.js) | one shared WebGL context and shader for all birds on a page, camera and projection |
+| [mascot.js](../../bird/mascot.js) | the element: mood blending, actions, blinking, the voice-driven beak, effects and the speech bubble |
+| [mascot2d.js](../../bird/mascot2d.js) and [pip-model.js](../../bird/pip-model.js) | the flat SVG bird, used when WebGL is missing or the URL has `?pip2d` |
 
 Every colour region has a hard edge, and head and body share one colour design so no seam shows at the neck. The file names stay as in Sing so the two apps can share the model. Each bird draws into its own small canvas; birds off screen or on a hidden page are not drawn, and with reduced motion each mood is one still frame. A slow GPU steps down by itself, first dropping ambient occlusion, then rendering at 1.5× instead of 2×; `?pipHQ` in the page URL pins full quality, which the scripts use.
 
@@ -65,11 +66,11 @@ Flying (`flap`, `fly-in`) beats the wings about 10 times a second with whoosh ma
 
 ## Changing the model
 
-The contract is at the top of [pip3d-model.js](../../pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`), the wing lift (`uWing`) and the feather state (`uFluff`: above 0 puffed, below 0 wet), defines `map` and `mapMat` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `hatTop`, `eyeL`, `eyeR`, `centre`, `wingL`, `wingR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
+The contract is at the top of [pip3d-model.js](../../bird/pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`), the wing lift (`uWing`) and the feather state (`uFluff`: above 0 puffed, below 0 wet), defines `map` and `mapMat` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `hatTop`, `eyeL`, `eyeR`, `centre`, `wingL`, `wingR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
 
 ## Changing an animation
 
-Moods loop and actions play once; both live in [pip3d-anim.js](../../pip3d-anim.js) as data:
+Moods loop and actions play once; both live in [pip3d-anim.js](../../bird/pip3d-anim.js) as data:
 
 ```js
 nod: {
@@ -80,7 +81,7 @@ nod: {
 },
 ```
 
-Channels are deltas from the rest pose: `rx ry rz` in degrees, `tx ty tz` in model units, `sx sy sz` as scale - 1, plus `beak`, `eyes.lid|tilt|joy`, `fluff` and `screen.x|y|fade`. `wings.*` and `legs.*` move both sides, mirrored. An action must end at 0 on every track. An action can also bring props that [mascot.js](../../mascot.js) draws from its clock: `seed` (pick-up and eaten times), `bowl` (fade times) and `bits` (thrown husks or drops: launch time and velocity).
+Channels are deltas from the rest pose: `rx ry rz` in degrees, `tx ty tz` in model units, `sx sy sz` as scale - 1, plus `beak`, `eyes.lid|tilt|joy`, `fluff` and `screen.x|y|fade`. `wings.*` and `legs.*` move both sides, mirrored. An action must end at 0 on every track. An action can also bring props that [mascot.js](../../bird/mascot.js) draws from its clock: `seed` (pick-up and eaten times), `bowl` (fade times) and `bits` (thrown husks or drops: launch time and velocity).
 
 ## Requirements
 
@@ -133,10 +134,27 @@ Writes **compare-before-after.png** to **tools/parrot/out/stills/**: the 300 px 
 ## App icons
 
 ```sh
-uv run --with playwright==1.66.1 --with pillow python tools/parrot/icons.py
+uv run --with playwright==1.66.1 --with pillow python tools/parrot/icons.py --app sing
+uv run --with playwright==1.66.1 --with pillow python tools/parrot/icons.py --app talk
 ```
 
-Renders Kiko talking, head and shoulders, on the app's dark indigo into the repo root: `icon-512.png`, `icon-192.png` and `icon-180.png`, without the Santa hat. `--out DIR` writes elsewhere.
+Draws Kiko head and shoulders on dark indigo, at 512, 192 and 180 px. Sing gets Kiko singing in [sing/](../../sing/), as `icon-*.png` with the Santa hat for the festive season and `icon-*-plain.png` without it. Talk gets Kiko talking in [talk/](../../talk/), as `icon-*.png`.
+
+## Committed pictures
+
+Both apps' icons and Sing's landing screenshots in [sing/landing/img/](../../sing/landing/img/) show Kiko, so they go stale whenever the bird changes. One command redraws them all:
+
+```sh
+uv run --with playwright==1.66.1 --with pillow python tools/parrot/visuals.py
+```
+
+It runs [`icons.py`](icons.py) for both apps and [`landing.py`](landing.py), which plays Sing in a phone-sized WebKit with a fake microphone and every sound muted. Then it writes the fingerprint of `bird/*.js` to [visuals.lock](visuals.lock). Stage the pictures and the lock with the change to `bird/`.
+
+The pre-commit hook in [.githooks/pre-commit](../../.githooks/pre-commit) runs `python3 tools/parrot/visuals.py --check` on any commit that touches `bird/*.js`. It fails when the staged lock does not match the staged bird files. Turn it on once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## Output
 
