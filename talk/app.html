@@ -119,6 +119,10 @@
   .node kiko-bird { position: absolute; top: -10px; pointer-events: none; }
   .node:not(.flip) kiko-bird { right: calc(100% + 18px); transform: scaleX(-1); }
   .node.flip kiko-bird { left: calc(100% + 18px); }
+  .unit { position: relative; }
+  .unit > .scene { position: absolute; pointer-events: none; }
+  .unit > .scene[hidden] { display: none; }
+  .unit > .scene.left { transform: scaleX(-1); } /* faces the path */
   @keyframes pulse { 50% { transform: scale(1.08); opacity: .5; } }
   @keyframes bob { 50% { transform: translate(-50%, -4px); } }
   @media (prefers-reduced-motion: reduce) { .node.next::before, .node .start { animation: none; } }

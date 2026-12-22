@@ -499,6 +499,8 @@ function renderCourse() {
   $('#courseEyebrow').textContent = `${tn(all.length, '{n} lesson', '{n} lessons')} · ${tn(COURSE.units.length, '{n} unit', '{n} units')} · ★ ${got} / ${all.length * 3}`;
   $('#courseTitle').textContent = t(lang === 'sk' ? 'Slovak diction' : 'English pronunciation');
   let k = 0;
+  inView.disconnect(); // the old scene birds are about to go
+  acting.clear();
   $('#units').replaceChildren(...COURSE.units.map((u, ui) => {
     const ustars = u.lessons.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0), color = UNIT_COLORS[ui % UNIT_COLORS.length];
     return h('div', { className: 'unit' },
@@ -515,9 +517,83 @@ function renderCourse() {
           n.prepend(h('b', { className: 'start' }, t('START')), b);
         }
         return n;
-      })));
+      })), u.kiko ? scene(u.kiko) : null);
   }));
+  sceneFit.observe($('#units'));
+  fitScenes();
 }
+
+// ---------- the unit scenes: one decorative Kiko per unit, doing its unit's move now and then ----------
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+const acting = new Set(); // scene birds waiting to be on screen
+const inView = new IntersectionObserver((es) => es.forEach((e) => { e.target.inView = e.isIntersecting; e.target.wake?.(); }), { threshold: 0.5 });
+document.addEventListener('visibilitychange', () => acting.forEach((b) => b.wake?.()));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const onStage = (b) => new Promise((r) => {
+  b.wake = () => { if (b.inView && !document.hidden) { b.wake = null; acting.delete(b); r(); } };
+  acting.add(b);
+  b.wake();
+});
+
+function scene([mood, ...steps]) {
+  const b = h('kiko-bird', { className: 'scene' });
+  b.setAttribute('calm', ''); // its unit's move replaces the random habits
+  b.setAttribute('aria-hidden', 'true');
+  b.toggleAttribute('festive', FESTIVE);
+  (async () => {
+    await customElements.whenDefined('kiko-bird');
+    inView.observe(b);
+    // A removed bird stays parked in onStage forever and is collected with its unit.
+    while (!REDUCED.matches) {
+      await onStage(b);
+      await pause(2500 + Math.random() * 4000);
+      if (!b.isConnected) return;
+      if (!b.inView || document.hidden) continue;
+      b.setAttribute('mood', mood);
+      for (const s of steps) await (typeof s === 'number' ? pause(s) : b.play(s));
+      b.setAttribute('mood', 'idle');
+    }
+  })();
+  return b;
+}
+
+// Places each scene bird in the widest gap beside its path, clear of nodes, labels and the START bubble,
+// re-run whenever the course resizes (also when its tab first shows); a bird with no gap hides.
+function fitScenes() {
+  for (const path of document.querySelectorAll('#units .path')) {
+    const b = path.nextElementSibling;
+    if (!b?.classList.contains('scene')) continue;
+    const box = path.getBoundingClientRect();
+    if (!box.width) continue;
+    const pad = 10, mid = box.width / 2;
+    const blocks = [...path.querySelectorAll('.node, .node em, .node i, .node .start, .node kiko-bird')].map((el) => {
+      const r = el.getBoundingClientRect(), grow = pad + (el.matches('.next') ? 13 : 0);
+      return [r.left - box.left - grow, r.top - box.top - grow, r.right - box.left + grow, r.bottom - box.top + grow];
+    });
+    const free = (x, y, s) => blocks.every(([l, t, r, btm]) => x + s <= l || x >= r || y + s <= t || y >= btm);
+    let spot = null;
+    for (const s of box.width >= 560 ? [112, 96] : [96, 84]) {
+      // From the unit's middle outwards, the spot nearest the path that fits.
+      const ys = [];
+      for (let y = 0; y + s <= box.height; y += 6) ys.push(y);
+      ys.sort((a, c) => Math.abs(a + s / 2 - box.height / 2) - Math.abs(c + s / 2 - box.height / 2));
+      for (const y of ys) {
+        for (let d = s / 2 + 40; d <= Math.min(mid - s / 2, 250) && !spot; d += 6) {
+          for (const side of [-1, 1]) if (!spot && free(mid + side * d - s / 2, y, s)) spot = { x: mid + side * d - s / 2, y, s, side };
+        }
+        if (spot) break;
+      }
+      if (spot) break;
+    }
+    b.hidden = !spot;
+    if (!spot) continue;
+    b.setAttribute('size', spot.s);
+    b.style.left = `${spot.x}px`;
+    b.style.top = `${spot.y + path.offsetTop}px`;
+    b.classList.toggle('left', spot.side < 0);
+  }
+}
+const sceneFit = new ResizeObserver(fitScenes);
 
 const starsText = (n) => (n ? '★'.repeat(n) : '');
 function renderPractice() {
