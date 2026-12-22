@@ -178,7 +178,7 @@ const TEMPLATE = `
     <g class="sparks" fill="#ffcf5c">
       <g data-at="headTop" data-dx="-58" data-dy="18"><g class="spark s1">${STAR}</g></g>
       <g data-at="headTop" data-dx="62" data-dy="4"><g class="spark s2">${STAR}</g></g>
-      <g data-at="headTop" data-dx="-40" data-dy="96"><g class="spark s3">${STAR}</g></g>
+      <g data-at="headTop" data-dx="80" data-dy="60"><g class="spark s3">${STAR}</g></g>
     </g>
     <g class="tear"><g data-at="eye" data-dx="0" data-dy="9"><path class="tearDrop" d="M0 0C3 5 5 8 5 10.5A5 5 0 0 1-5 10.5C-5 8-3 5 0 0Z" fill="#8fd3ff"/></g></g>
     <g class="whoosh" fill="none" stroke="#e8ecf5" stroke-width="2.4" stroke-linecap="round">

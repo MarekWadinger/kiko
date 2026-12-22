@@ -144,8 +144,8 @@ float joyLine(vec3 r) {
 }
 // The head: the plumage under one round olive-brown mask over both eyes and the beak base, the white
 // eye-rings inside it and a small blush below each eye. Happy, the rings close and the "^" shows.
-vec3 headPlumage(vec3 q) {
-  vec3 c = plumage(q);
+vec3 headPlumage(vec3 q, vec3 qp) {
+  vec3 c = plumage(qp);
   // (length - 1) times the smallest radius is close to a distance, so the edge stays one pixel wide.
   // The mask ends just under the beak, above the neck, so no head pose cuts it on the seam.
   // Over the forehead the top rises in the middle, so from the front the mask reads as one round disc.
@@ -354,7 +354,7 @@ vec3 eyeMat(vec3 q, out float kind) {
   float edge = EYE_R * (1.05 - 2.2 * clamp(uLid, 0.0, 1.0)) + uTilt * r.z * 1.2;
   kind = 1.0;
   vec3 col = C_EYE;
-  if (uJoy > 0.5) { kind = 0.0; return headPlumage(q); }
+  if (uJoy > 0.5) { kind = 0.0; return headPlumage(q, q); }
   if (r.y > edge) { kind = 0.0; return mix(C_RING, C_EYE, smoothstep(0.014, 0.004, r.y - edge)); }
   return col;
 }
@@ -366,8 +366,10 @@ float mapMat(vec3 p, out vec4 mat) {
   float db = dBody(qb), dh = dHead(qh);
   float h = sminK(db, dh, 0.13);
   float d = mix(dh, db, h) - 0.13 * h * (1.0 - h);
-  // A narrow colour seam at the neck keeps the olive nape from smearing into the green back.
-  vec3 col = mix(headPlumage(qh), plumage(qb), smoothstep(0.46, 0.54, h));
+  // The plumage is looked up at a position that slides from head space to body space across the
+  // neck, so when the head moves the colour borders bend there instead of breaking into a notch.
+  vec3 qn = mix(qh, qb, smoothstep(0.2, 0.8, h));
+  vec3 col = mix(headPlumage(qh, qn), plumage(qn), smoothstep(0.46, 0.54, h));
   // A thin line of bare white skin where the upper beak meets the face, above the gape.
   float du = dBeakUp(qh);
   col = mix(col, C_CERE, smoothstep(0.016, 0.012, du) * step(0.8, qh.y) * (1.0 - smoothstep(0.4, 0.6, h)));
