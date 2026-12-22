@@ -3,7 +3,7 @@ import './mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
-import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
+import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { styleFor } from './band.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
@@ -18,6 +18,7 @@ const lessonTitle = (l) => `${l.id} ${t(l.title)}`;
 
 const settings = load('settings', null) ?? { low: 48, high: 67, tol: 25, fresh: true };
 const stats = fresh(load('stats', {}));
+const frozeNow = useFreezes(stats); // days missed since the last visit that a streak freeze covered
 const persist = () => { localStorage.setItem('stats', JSON.stringify(stats)); localStorage.setItem('settings', JSON.stringify(settings)); };
 setInterval(persist, 5000);
 document.addEventListener('visibilitychange', () => {
@@ -75,8 +76,10 @@ const tolFor = (cents) => scaleTol(cents, diff());
 // Returns the XP actually given: stricter difficulties pay more.
 function gain(n) {
   n = Math.round(n * DIFFICULTY[diff()].xp);
-  const before = levelOf(stats.xp).level;
+  const before = levelOf(stats.xp).level, was = day(stats).xp ?? 0;
   addXP(stats, n);
+  // The goal reached just now: celebrate once the activity ends, so nothing covers a running exercise.
+  if (was < GOAL && was + n >= GOAL) { party = { freeze: earnFreeze(stats) }; if ($('#act').hidden) setTimeout(celebrate); }
   const after = levelOf(stats.xp);
   if (after.level > before) {
     const tier = tierOf(after.level);
@@ -85,6 +88,22 @@ function gain(n) {
   }
   return n;
 }
+
+let party = null;
+function celebrate() {
+  if (!party) return;
+  const next = nextLesson(stats.lessons, (l) => l.kind !== 'quiz'), st = streak(stats);
+  $('#partyTitle').textContent = t('Day {n}!', { n: st });
+  $('#partyText').textContent = [t('Daily goal reached. Your streak is safe!'), party.freeze ? t('🧊 You earned a streak freeze.') : ''].filter(Boolean).join('\n');
+  $('#partyNext').textContent = t('Tomorrow: {title}', { title: lessonTitle(next) });
+  party = null;
+  $('#party').hidden = false;
+  $('#partyBtn').focus();
+  $('#partyPip').play('cheer');
+  confetti();
+  fanfare([72, 76, 79, 84, 88]);
+}
+$('#partyBtn').onclick = () => { $('#party').hidden = true; render(); };
 
 // ---------- activity screen ----------
 // Pip wears a Santa hat from December to Epiphany.
@@ -153,18 +172,19 @@ function closeAct() {
   eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
   persist();
   render();
+  celebrate();
 }
 $('#actClose').onclick = closeAct;
 
 // ---------- lessons ----------
 function finish(lesson, score, cents) {
   const prev = stats.lessons[lesson.id] ?? { best: 0, stars: 0, plays: 0 }, st = stars(score);
-  const xp = Math.round(score * 100) + 25 * Math.max(0, st - prev.stars); // bonus for each new star
+  const xp = lessonXP(prev, score, st), replay = prev.plays > 0 && score <= prev.best && st <= prev.stars;
   stats.lessons[lesson.id] = { best: Math.max(prev.best, score), stars: Math.max(prev.stars, st), plays: prev.plays + 1 };
   const got = gain(xp);
   if (!/^(song|ex):/.test(lesson.id)) tally('lessons');
   persist();
-  return { lesson, score, cents, stars: st, xp: got, newBest: prev.plays > 0 && score > prev.best, badges: checkBadges() };
+  return { lesson, score, cents, stars: st, xp: got, replay, newBest: prev.plays > 0 && score > prev.best, badges: checkBadges() };
 }
 
 function showResult(res) {
@@ -173,7 +193,7 @@ function showResult(res) {
     h('div', { className: 'stars' }, ...[1, 2, 3].map((i) => h('span', { className: i <= res.stars ? 'on' : '', style: `animation-delay:${i * 0.25}s` }, '★'))),
     h('div', { className: 'huge' }, pct(res.score)),
     h('p', {}, [res.cents !== null ? t('On average {n}¢ off pitch.', { n: Math.round(res.cents) }) : '', res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
-    h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
+    h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : res.replay ? ` · ${t('Beat your best for full XP.')}` : ''}`),
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
   if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
@@ -552,7 +572,9 @@ function todaySession() {
       if (res) { showResult(res); $('#actStep').textContent = label; await g(buttons(t('Continue'))); }
     }
     stats.sessions++;
-    gain(50);
+    // At least 50 XP, more if needed to reach the goal: a finished session always keeps the streak.
+    const mult = DIFFICULTY[diff()].xp;
+    gain(Math.max(50, (GOAL - (day(stats).xp ?? 0)) / mult));
     persist();
     const won = checkBadges();
     const st = streak(stats);
@@ -1065,11 +1087,13 @@ function greet(today, st) {
   // A streak that ended yesterday: the one that ran up to the day before.
   const before = new Date(); before.setDate(before.getDate() - 2);
   const lost = st ? 0 : streak(stats, before);
-  const msg = today >= GOAL ? t('Goal done! Sing a carol just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
+  const msg = frozeNow && st ? tn(st, 'A streak freeze saved your {n}-day streak!', 'A streak freeze saved your {n}-day streak!')
+    : today >= GOAL ? t('Goal done! Sing a carol just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
     : lost > 1 ? tn(lost, "Your {n}-day streak ended. Let's start a new one today!", "Your {n}-day streak ended. Let's start a new one today!")
     : t(FESTIVE ? "Hi, I'm Pip! Let's sing some carols." : "Hi, I'm Pip! Ready to sing?");
   setTimeout(() => {
     if (lost > 1) $('#homePip').setAttribute('mood', 'sad');
+    else if (frozeNow) $('#homePip').setAttribute('mood', 'happy');
     $('#homePip').say(msg, 4000); setTimeout(() => $('#homePip').setAttribute('mood', 'idle'), 4000);
   }, 700);
 }
@@ -1082,6 +1106,8 @@ function renderHome() {
   $('#xpbar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
   $('#xptext').textContent = t('{n} XP to level {level}', { n: num(lv.to - stats.xp), level: lv.level + 1 });
   $('#flame').textContent = tn(st, '🔥 {n} day', '🔥 {n} days');
+  const fz = freezes(stats);
+  $('#freezes').textContent = fz ? tn(fz, '🧊 ×{n} streak freeze', '🧊 ×{n} streak freezes') : t('🧊 Earn a streak freeze every 7 days in a row');
   $('#goalnum').textContent = `${Math.min(today, GOAL)} / ${GOAL}`;
   $('#goalbar').style.width = `${Math.min(1, today / GOAL) * 100}%`;
   const qs = dailyQuests(iso()), d = day(stats);
