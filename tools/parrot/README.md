@@ -15,7 +15,7 @@ Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird i
 
 ## How the 3D bird is built
 
-Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green back and wings, lime belly, yellow breast, an orange patch on the front of the neck, a yellow nape and greenish-olive crown, an olive-brown mask round the eyes and down under the beak, a short red hooked beak with a thin line of bare white skin at its base, white eye-rings, the last flight feather grey-green with a pale edge, a short flat seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
+Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green wings and back, lime belly, flanks and rump, yellow breast, an orange throat, one yellow from the nape over the neck to the shoulders, a greenish-olive crown, a round olive-brown patch about each eye, a short red hooked beak with a thin line of bare white skin at its base, white eye-rings, the last flight feather grey-green with a pale edge, a short flat seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
 
 `<kiko-bird>` raymarches a signed distance field in a fragment shader (plain WebGL 1, no libraries). The files split model from animation:
 
@@ -28,7 +28,7 @@ Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: gree
 | [mascot.js](../../mascot.js) | the element: mood blending, actions, blinking, the voice-driven beak, effects and the speech bubble |
 | [mascot2d.js](../../mascot2d.js) and [pip-model.js](../../pip-model.js) | the flat SVG bird, used when WebGL is missing or the URL has `?pip2d` |
 
-The file names stay as in Sing so the two apps can share the model. Each bird draws into its own small canvas; birds off screen or on a hidden page are not drawn, and with reduced motion each mood is one still frame. A slow GPU steps down by itself, first dropping ambient occlusion, then rendering at 1.5× instead of 2×; `?pipHQ` in the page URL pins full quality, which the scripts use.
+Every colour region has a hard edge, and head and body share one colour design so no seam shows at the neck. The file names stay as in Sing so the two apps can share the model. Each bird draws into its own small canvas; birds off screen or on a hidden page are not drawn, and with reduced motion each mood is one still frame. A slow GPU steps down by itself, first dropping ambient occlusion, then rendering at 1.5× instead of 2×; `?pipHQ` in the page URL pins full quality, which the scripts use.
 
 ## Moods and actions
 
@@ -39,7 +39,7 @@ Moods loop (`mood` attribute):
 | `idle` | breathes and blinks; now and then a habit (below) |
 | `talk` | quick small beak syllables with pauses between words, or the voice level in `bird.level` |
 | `sing` | slow wide beak notes, or the voice level |
-| `happy` | bounces and bobs his head up and down, eyes shut in smiling "^" arches |
+| `happy` | bounces and bobs his head up and down, eyes shut in simple "^" arcs |
 | `sad` | slumps, head and tail down |
 | `think` | the curious head tilt with a "?" |
 | `wave` | waves the near wing |

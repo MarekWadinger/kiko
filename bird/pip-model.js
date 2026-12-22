@@ -31,11 +31,13 @@
 const TORSO = 'M64 74C90 50 122 52 142 72C158 88 168 108 167 126C166 142 156 152 142 158C124 167 108 170 94 168C70 166 52 154 47 134C42 114 44 96 50 86C54 80 58 76 64 74Z';
 const HEAD = { cx: 80, cy: 60, rx: 36, ry: 34 };
 
-// Feather colours: green over the back, and down the front an orange patch on the front of the
-// neck, a yellow breast and a lime belly, each border curving with the body.
+// Feather colours: lime under the wing to the rump, green only high on the back, and down the front
+// an orange patch on the front of the neck, a yellow breast and a lime belly, each border curving with
+// the body. The yellow runs on up the back of the neck into the nape.
 const FRONT = `
-  <rect x="0" y="0" width="200" height="200" fill="url(#pGreen)"/>
-  <path d="M30 60C70 60 104 80 112 112C118 140 104 168 80 180L20 180Z" fill="url(#pLime)"/>
+  <rect x="0" y="0" width="200" height="200" fill="url(#pLime)"/>
+  <path d="M60 60C90 56 130 60 160 80C150 96 130 104 108 104C90 102 74 92 60 80Z" fill="url(#pGreen)"/>
+  <path d="M40 40C60 40 80 44 100 52C96 66 86 76 72 80L40 80Z" fill="url(#pYellow)"/>
   <path d="M30 60C70 60 104 76 111 114C82 124 56 130 30 136Z" fill="url(#pYellow)"/>
   <ellipse cx="58" cy="84" rx="26" ry="16" fill="url(#pOrange)"/>`;
 
@@ -77,7 +79,6 @@ export const MODEL = {
     <linearGradient id="pLime"><stop stop-color="#b3de3d"/></linearGradient>
     <linearGradient id="pYellow"><stop stop-color="#ffcf2e"/></linearGradient>
     <linearGradient id="pOrange"><stop stop-color="#fa852e"/></linearGradient>
-    <linearGradient id="pNape"><stop stop-color="#fac733"/></linearGradient>
     <linearGradient id="pCrown"><stop stop-color="#9e9e38"/></linearGradient>
     <linearGradient id="pMask"><stop stop-color="#8f5e30"/></linearGradient>
     <linearGradient id="pRing"><stop stop-color="#fcfaf5"/></linearGradient>
@@ -101,14 +102,13 @@ export const MODEL = {
     <g class="wingNear"><g transform="translate(110 94)">${WING}</g></g>
     <g class="head">
       <g clip-path="url(#pClipHead)">
-        <rect x="0" y="0" width="200" height="200" fill="url(#pNape)"/>
+        <rect x="0" y="0" width="200" height="200" fill="url(#pYellow)"/>
         <ellipse cx="88" cy="28" rx="40" ry="18" fill="url(#pCrown)"/>
         <ellipse cx="54" cy="84" rx="22" ry="12" fill="url(#pOrange)"/>
-        <ellipse cx="60" cy="59" rx="27" ry="23" fill="url(#pMask)"/>
-        <ellipse cx="48" cy="71" rx="16" ry="14" fill="#a3522b"/>
+        <circle cx="66" cy="54" r="22" fill="url(#pMask)"/>
       </g>
       <ellipse cx="74" cy="70" rx="6" ry="4" fill="#c4614d"/>
-      <circle cx="66" cy="54" r="14.5" fill="url(#pRing)"/>
+      <circle class="ring" cx="66" cy="54" r="14.5" fill="url(#pRing)"/>
       <g class="mouth"><path d="M46 62L34 68L46 72Z" fill="#73293a"/></g>
       <path d="M52.5 42V64" stroke="#f7f2eb" stroke-width="2.6" stroke-linecap="round"/>
       <path class="beakLo" d="M50 62C44 62 38 64 35 69C39 74 46 74 50 71Z" fill="url(#pBeak)"/>
