@@ -1,25 +1,30 @@
-// Pip as flat inline SVG: the fallback <sing-bird> that mascot.js defines when WebGL is missing.
+// Kiko as flat inline SVG: the fallback <kiko-bird> that mascot.js defines when WebGL is missing.
 // Same public API as the 3D bird; the drawing lives in pip-model.js.
 //
-//   <sing-bird mood="sing" size="96" festive bubble="left"></sing-bird>
+//   <kiko-bird mood="sing" size="96" festive bubble="left"></kiko-bird>
 //
 // Attributes
-//   mood     idle | sing | happy | sad | think | wave   (looping pose, default idle)
+//   mood     idle | talk | sing | happy | sad | think | wave | cozy | sleep | angry   (looping pose, default idle)
 //            idle  breathes, blinks, now and then glances, tilts its head or flicks its tail
+//            talk  nods on the syllables, beak chattering, the near wing gestures
 //            sing  bobs to the beat, beak raised, notes float from the beak
 //            happy hops on the spot, flaps, eye squeezes shut, sparkles twinkle
 //            sad   droops, wing and tail hang, heavy lid, a tear rolls now and then
 //            think head cocked up, eye up, a "?" bobs above
 //            wave  near wing raised and waving hello
+//            cozy  fluffed up and sleepy, head sunk and tilted, eyes half shut
+//            sleep fluffed, head turned back, eyes shut; fires a 'chirp' event now and then
+//            angry leaning in, wings flared, pecking with an open beak, eyes narrowed
 //   size     edge of the square box in px (default 120); the bird reads from 48 px up
 //   festive  Santa hat
+//   calm     no random idle habits
 //   bubble   "left" puts the speech bubble on the left side
 //
 // Properties and methods
-//   bird.level = 0.7;            // 0..1 mic loudness, opens the beak while mood="sing" (feed ~60×/s)
+//   bird.level = 0.7;            // 0..1 voice loudness, opens the beak while mood is talk or sing (feed ~60×/s)
 //   bird.say('Nice pitch!', 2500);
 //   await bird.play('hop');      // one-shot action on top of the current mood, resolves when done
-//   SingBird.ACTIONS             // hop flap wave cheer spin nod shake dance fly-in
+//   KikoBird.ACTIONS             // hop flap wave cheer spin nod shake dance fly-in (alias flyin)
 //
 // play() cancels an action still running (its promise resolves early). The bird
 // leaves its box during hops and fly-in, so keep ancestors overflow-visible.
@@ -30,19 +35,23 @@
 
 import { MODEL } from './pip-model.js';
 
-const MOODS = ['idle', 'sing', 'happy', 'sad', 'think', 'wave'];
+const MOODS = ['idle', 'talk', 'sing', 'happy', 'sad', 'think', 'wave', 'cozy', 'sleep', 'angry'];
 const LABELS = {
-  idle: 'Pip the robin',
-  sing: 'Pip the robin, singing',
-  happy: 'Pip the robin, cheering',
-  sad: 'Pip the robin, looking sad',
-  think: 'Pip the robin, thinking',
-  wave: 'Pip the robin, waving hello',
+  idle: 'Kiko the lovebird',
+  talk: 'Kiko the lovebird, talking',
+  sing: 'Kiko the lovebird, singing',
+  happy: 'Kiko the lovebird, cheering',
+  sad: 'Kiko the lovebird, looking sad',
+  think: 'Kiko the lovebird, thinking',
+  wave: 'Kiko the lovebird, waving hello',
+  cozy: 'Kiko the lovebird, fluffed up and cozy',
+  sleep: 'Kiko the lovebird, asleep',
+  angry: 'Kiko the lovebird, cross',
 };
 // Length of each one-shot action in ms; must match its CSS keyframes.
-const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900 };
+const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 2800, eat: 3400, bath: 5400 };
 // How open the beak rests in moods that are not driven by the voice.
-const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3 };
+const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.45 };
 // A level older than this means nobody is feeding the mic in, so the beak falls back to its own rhythm.
 const LEVEL_STALE_MS = 400;
 
@@ -88,6 +97,14 @@ const TEMPLATE = `
 
   /* idle: slow breathing; JS adds x-tilt / x-flick now and then */
   .m-idle .rig, .m-think .rig, .m-wave .rig { animation: breathe 3.4s ease-in-out infinite; }
+
+  /* talk: small nods on the syllables, the near wing gestures now and then */
+  .m-talk .rig { animation: breathe 1.6s ease-in-out infinite; }
+  .m-talk .head { animation: talkHead .4s ease-in-out infinite; }
+  .m-talk .wingNear { animation: gesture 3.2s ease-in-out infinite; }
+  .m-talk .tail { animation: wag 1.6s ease-in-out infinite; }
+  @keyframes talkHead { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-2deg) translateY(1px); } }
+  @keyframes gesture { 0%, 15%, 60%, 100% { transform: none; } 24%, 50% { transform: rotate(-30deg); } 37% { transform: rotate(-20deg); } }
   @keyframes breathe { 50% { transform: scale(1.012, 1.03); } }
   .x-tilt .head { transform: rotate(10deg); }
   .x-tilt2 .head { transform: rotate(-9deg) translateX(-2px); }
@@ -151,6 +168,12 @@ const TEMPLATE = `
     85% { opacity: .9; transform: translateY(20px) scale(1); }
     100% { opacity: 0; transform: translateY(26px) scale(.8); }
   }
+
+  /* cozy: fluffed round, head sunk and tilted, eyes half shut, slow breaths */
+  .m-cozy .rig { transform: scale(1.07, .95); animation: none; }
+  .m-cozy .head { transform: translateY(5px) rotate(12deg); }
+  .m-cozy .tail { transform: rotate(8deg); }
+  .m-cozy { --lid: 10px; }
 
   /* think: head cocked up, eye up and back, a question mark bobs, the tail flicks now and then */
   .m-think .head { transform: rotate(14deg); }
@@ -245,7 +268,7 @@ const TEMPLATE = `
   @keyframes aSpin { 0%, 18% { transform: rotate(0); } 72%, 100% { transform: rotate(-360deg); } }
   @keyframes aSpinSh { 46% { transform: scale(.5); opacity: .4; } }
 
-  /* nod: two quick dips of the beak, as a robin bobs */
+  /* nod: two quick dips of the beak */
   svg.a-nod .head { animation: aNod .9s ease-in-out; }
   svg.a-nod .rig { animation: aNodBody .9s ease-in-out; }
   @keyframes aNod { 0%, 50%, 100% { transform: none; } 22%, 72% { transform: translateY(3px) rotate(-16deg); } }
@@ -276,12 +299,60 @@ const TEMPLATE = `
   @keyframes aDanceFar { 0%, 100% { transform: rotate(-60deg); } 50% { transform: rotate(-6deg); } }
 
   /* fly-in: arrives beak first, so from the right for a bird facing left */
-  svg.a-fly-in .actor { animation: aFlyIn 1.9s cubic-bezier(.3,.1,.3,1) both; }
-  svg.a-fly-in .shadow { animation: aFlyInSh 1.9s ease-out both; }
-  svg.a-fly-in .wingNear { animation: flapNear .12s ease-in-out 10 alternate; }
-  svg.a-fly-in .wingFar { animation: flapFar .12s ease-in-out 10 alternate; }
-  svg.a-fly-in .tail { animation: aFlyTail 1.9s ease-out; }
-  svg.a-fly-in .legs { animation: aFlyLegs 1.9s ease-out; }
+  /* sleep: fluffed and leaning back, head turned back into the shoulder, eyes shut */
+  .m-sleep .rig { transform: scale(1.08, .94) rotate(5deg); animation: none; }
+  .m-sleep .head { transform: translate(14px, 8px) rotate(34deg); }
+  .m-sleep .eye { opacity: 0; }
+  .m-sleep .joy { opacity: 1; transform: scaleY(-1); transform-box: fill-box; transform-origin: center; }
+
+  /* angry: leaning in, wings flared and flapping, head forward, eyes narrowed */
+  .m-angry .rig { transform: rotate(-8deg); }
+  .m-angry .head { animation: peck .5s ease-in-out infinite; }
+  .m-angry .wingNear { animation: flapNear .16s ease-in-out infinite alternate; }
+  .m-angry .wingFar { animation: flapFar .16s ease-in-out infinite alternate; }
+  .m-angry { --lid: 6px; --lidTilt: -16deg; }
+  @keyframes peck { 0%, 100% { transform: translateX(-2px); } 40% { transform: translateX(-9px) rotate(-6deg); } }
+
+  /* Kiko's habits: stretch tall, preen the back, tilt, peer down ("let me look"), rub the head */
+  svg.a-bob .head { animation: aBob .22s ease-in-out 7; }
+  @keyframes aBob { 50% { transform: translateY(6px) rotate(-8deg); } }
+  .m-happy .head { animation: aBob .25s ease-in-out infinite; }
+  svg.a-stretch .head { animation: aStretch 2.6s ease-in-out; }
+  svg.a-stretch .wingNear { animation: aLiftNear 2.6s ease-in-out; }
+  @keyframes aStretch { 20%, 70% { transform: translateY(-10px) rotate(14deg); } }
+  svg.a-preen .head { animation: aPreen 3s ease-in-out; }
+  @keyframes aPreen { 20%, 80% { transform: translate(40px, 10px) scaleX(-1) rotate(20deg); } }
+  svg.a-tilt .head { animation: aTilt 1.9s ease-in-out; }
+  @keyframes aTilt { 12%, 40% { transform: rotate(16deg); } 52%, 75% { transform: rotate(-15deg); } }
+  /* poof: puffed round with the head sunk, a shiver, then a shake back to slim */
+  svg.a-poof .rig { animation: aPoof 2.8s ease-out; transform-origin: 50% 90%; }
+  svg.a-poof .head { animation: aPoofHead 2.8s ease-out; }
+  @keyframes aPoof { 5%, 53% { transform: scale(1.18, 1.06); } 20%, 30%, 40% { transform: scale(1.18, 1.06) rotate(2deg); } 25%, 35%, 45% { transform: scale(1.18, 1.06) rotate(-2deg); }
+    57% { transform: skewX(8deg); } 61% { transform: skewX(-8deg); } 65% { transform: skewX(5deg); } 70% { transform: none; } }
+  /* eat: bow to the seed, chew, a happy bob; bath: hop, dip, a wild shake, then the shake-off */
+  svg.a-eat .head { animation: aEat 3.4s ease-in-out; }
+  @keyframes aEat { 12%, 17% { transform: translateY(10px) rotate(20deg); } 30%, 34%, 38%, 42%, 46%, 50%, 54%, 58%, 62% { transform: rotate(-4deg); } 32%, 36%, 40%, 44%, 48%, 52%, 56%, 60% { transform: rotate(3deg); }
+    78%, 86%, 94% { transform: translateY(4px); } 82%, 90% { transform: none; } }
+  svg.a-bath .rig { animation: aBath 5.4s ease-in-out; transform-origin: 50% 90%; }
+  @keyframes aBath { 5% { transform: translateY(-14px); } 11% { transform: translateY(4px); } 16%, 22% { transform: translateY(4px) rotate(14deg); } 19% { transform: translateY(4px); }
+    30%, 38%, 46% { transform: translateY(4px) skewX(10deg); } 34%, 42%, 50% { transform: translateY(4px) skewX(-10deg); } 56% { transform: none; }
+    76% { transform: skewX(9deg); } 79% { transform: skewX(-9deg) scale(1.08); } 82% { transform: skewX(5deg) scale(1.06); } 88% { transform: none; } }
+  @keyframes aPoofHead { 5%, 53% { transform: translateY(6px) scale(1.08); } 68% { transform: none; } }
+  svg.a-look .rig { animation: aLook 2.6s ease-in-out; }
+  svg.a-look .head { animation: aLookHead 2.6s ease-in-out; }
+  @keyframes aLook { 20%, 75% { transform: rotate(-14deg); } }
+  @keyframes aLookHead { 20%, 75% { transform: translate(-8px, 10px) rotate(-24deg); } }
+  svg.a-headrub .rig { animation: aRub 4.4s ease-in-out; }
+  svg.a-headrub .head { animation: aRubHead 4.4s ease-in-out; }
+  @keyframes aRub { 20%, 70% { transform: rotate(-32deg); } }
+  @keyframes aRubHead { 20%, 70% { transform: translate(-6px, 18px) rotate(-50deg); } 30%, 50% { transform: translate(-12px, 18px) rotate(-54deg); } 40%, 60% { transform: translate(-2px, 18px) rotate(-46deg); } }
+
+  svg.a-fly-in .actor, svg.a-flyin .actor { animation: aFlyIn 1.9s cubic-bezier(.3,.1,.3,1) both; }
+  svg.a-fly-in .shadow, svg.a-flyin .shadow { animation: aFlyInSh 1.9s ease-out both; }
+  svg.a-fly-in .wingNear, svg.a-flyin .wingNear { animation: flapNear .12s ease-in-out 10 alternate; }
+  svg.a-fly-in .wingFar, svg.a-flyin .wingFar { animation: flapFar .12s ease-in-out 10 alternate; }
+  svg.a-fly-in .tail, svg.a-flyin .tail { animation: aFlyTail 1.9s ease-out; }
+  svg.a-fly-in .legs, svg.a-flyin .legs { animation: aFlyLegs 1.9s ease-out; }
   @keyframes aFlyIn {
     0% { transform: translate(260px, -170px) rotate(14deg) scale(.7); opacity: 0; }
     10% { opacity: 1; }
@@ -308,6 +379,7 @@ const TEMPLATE = `
   @media (prefers-reduced-motion: reduce) {
     .rig, .actor, .spinner, .shadow, .head, .wingNear, .wingFar, .tail, .legs, .note, .spark, .bit, .tearDrop, .askMark { animation: none !important; }
     .m-sing .head { transform: rotate(9deg); }
+    .m-talk .wingNear { transform: rotate(-24deg); }
     .m-sing .note { opacity: 1; }
     .m-sing .n1 { transform: translate(-16px, -6px); }
     .m-sing .n2 { transform: translate(-30px, -40px); }
@@ -350,8 +422,8 @@ const TEMPLATE = `
 </svg>
 <div class="bubble" role="status" aria-live="polite"></div>`;
 
-class SingBird2D extends HTMLElement {
-  static observedAttributes = ['mood', 'size', 'festive'];
+class KikoBird2D extends HTMLElement {
+  static observedAttributes = ['mood', 'size', 'festive', 'calm'];
   static ACTIONS = Object.keys(ACTIONS);
 
   #svg; #bubble; #raf = 0; #blinkTimer = 0; #sayTimer = 0; #fidgetTimer = 0;
@@ -425,7 +497,7 @@ class SingBird2D extends HTMLElement {
     for (const m of MOODS) cls.toggle(`m-${m}`, m === mood);
     cls.toggle('festive', this.hasAttribute('festive'));
     this.setAttribute('aria-label', LABELS[mood] + (this.hasAttribute('festive') ? ' in a Santa hat' : ''));
-    if (mood === 'sing') {
+    if (mood === 'sing' || mood === 'talk') {
       if (!this.#raf) this.#raf = requestAnimationFrame(t => this.#tick(t));
     } else {
       cancelAnimationFrame(this.#raf); this.#raf = 0;
@@ -438,8 +510,17 @@ class SingBird2D extends HTMLElement {
   #tick(t) {
     const live = t - this.#levelAt < LEVEL_STALE_MS;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const target = live ? this.#level : still ? 0.4 : 0.15 + 0.6 * Math.max(0, Math.sin(t / 1000 * Math.PI * 2.5));
-    this.#open += (target - this.#open) * (target > this.#open ? 0.35 : 0.15);
+    const s = t / 1000;
+    let target;
+    if (this.mood === 'talk') {
+      // Quick small syllables, with a short pause between words.
+      const word = Math.sin(s * Math.PI * 0.9) > -0.55 ? 1 : 0;
+      target = live ? this.#level * 0.75 : still ? 0.45 : word * (0.1 + 0.5 * Math.max(0, Math.sin(s * Math.PI * 9.4)));
+    } else {
+      target = live ? this.#level : still ? 0.4 : 0.15 + 0.6 * Math.max(0, Math.sin(s * Math.PI * 2.5));
+    }
+    const k = this.mood === 'talk' ? 0.55 : 0.35;
+    this.#open += (target - this.#open) * (target > this.#open ? k : k * 0.45);
     this.#svg.style.setProperty('--open', this.#open.toFixed(3));
     this.#raf = requestAnimationFrame(n => this.#tick(n));
   }
@@ -454,12 +535,14 @@ class SingBird2D extends HTMLElement {
       cls.toggle('slowblink', slow);
       cls.add('blink');
       setTimeout(() => cls.remove('blink'), slow ? 600 : 150);
-      if (mood === 'idle' && !this.#action) this.#fidget();
+      if (mood === 'idle' && !this.#action && !this.hasAttribute('calm')) this.#fidget();
+      // Now and then a dream chirp while asleep, for the app to give a sound.
+      if (mood === 'sleep' && Math.random() < 0.3) this.dispatchEvent(new CustomEvent('chirp', { bubbles: true, composed: true }));
       this.#scheduleBlink();
     }, 2200 + Math.random() * 3000);
   }
 
-  // A resting bird that never moves looks frozen, so idle Pip glances, tilts its head or flicks its tail.
+  // A resting bird that never moves looks frozen, so idle Kiko glances, tilts its head or flicks its tail.
   #fidget() {
     const r = Math.random();
     const cls = this.#svg.classList;
@@ -478,4 +561,4 @@ class SingBird2D extends HTMLElement {
   }
 }
 
-export { SingBird2D };
+export { KikoBird2D };

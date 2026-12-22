@@ -4,6 +4,7 @@
 //   '<joint>.rx|ry|rz'   degrees          '<joint>.tx|ty|tz'   model units
 //   '<joint>.sx|sy|sz'   scale - 1        'beak'               0..1 open
 //   'eyes.lid|tilt|joy'  see the model    'screen.x|y'         offset of the whole picture, in box sizes
+//   'fluff'              0..1 feathers puffed out, -1..0 wet and slicked
 // 'wings.*' and 'legs.*' address both sides at once; the model's sign arrays mirror them.
 
 const EASE = {

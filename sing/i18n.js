@@ -76,7 +76,7 @@ export function translatePage(root = document.body) {
     }
 }
 
-// Polite "vy" form, as on the Slovak landing page. Pip speaks in the first person but avoids
+// Polite "vy" form, as on the Slovak landing page. Kiko speaks in the first person but avoids
 // past tenses that would give it a gender ("nepočul/a som"): it says "nebolo počuť" instead.
 // Plural entries list the forms for 1, 2–4 and 5+.
 const SK = {
@@ -483,8 +483,8 @@ const SK = {
   'Tomorrow: {title}': 'Zajtra: {title}',
   'Beat your best for full XP.': 'Plné XP získate, keď prekonáte svoj rekord.',
   "{n}-day streak! Let's keep it going.": ['{n} deň v rade! Pokračujme.', '{n} dni v rade! Pokračujme.', '{n} dní v rade! Pokračujme.'],
-  "Hi, I'm Pip! Let's sing some carols.": 'Vitajte, som Pip! Poďme spievať koledy.',
-  "Hi, I'm Pip! Ready to sing?": 'Vitajte, som Pip! Môžeme spievať?',
+  "Hi, I'm Kiko! Let's sing some carols.": 'Vitajte, som Kiko! Poďme spievať koledy.',
+  "Hi, I'm Kiko! Ready to sing?": 'Vitajte, som Kiko! Môžeme spievať?',
   'Level {level} · {icon} {tier}': 'Úroveň {level} · {icon} {tier}',
   '{n} XP to level {level}': 'Ešte {n} XP do úrovne {level}',
   '🔥 {n} day': ['🔥 {n} deň', '🔥 {n} dni', '🔥 {n} dní'],

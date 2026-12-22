@@ -6,14 +6,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sing">
+<meta name="apple-mobile-web-app-title" content="Kiko Sing">
 <meta name="theme-color" content="#0b0d12">
-<title>Sing</title>
+<title>Kiko Sing</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180-plain.png" data-festive="icon-180.png">
 <link rel="icon" href="icon-180-plain.png" data-festive="icon-180.png">
 <script>
-  // Pip wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
+  // Kiko wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
   (() => {
     const d = new Date();
     if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
@@ -202,10 +202,10 @@
   .act-head > button { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .act-head b { font-size: 17px; }
   .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-  .node sing-bird { position: absolute; top: -10px; pointer-events: none; }
-  /* Pip is drawn facing left: mirror the one standing left of its node so it looks at the lesson. */
-  .node:not(.flip) sing-bird { right: calc(100% + 18px); transform: scaleX(-1); }
-  .node.flip sing-bird { left: calc(100% + 18px); }
+  .node kiko-bird { position: absolute; top: -10px; pointer-events: none; }
+  /* Kiko is drawn facing left: mirror the one standing left of its node so it looks at the lesson. */
+  .node:not(.flip) kiko-bird { right: calc(100% + 18px); transform: scaleX(-1); }
+  .node.flip kiko-bird { left: calc(100% + 18px); }
   .act-head span { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
   #actText { font-size: 19px; line-height: 1.4; min-height: 1.4em; margin: 16px 0; }
   .huge { font-size: 60px; font-weight: 800; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; }
@@ -369,7 +369,7 @@
 <div class="wrap">
   <section data-tab="home">
     <div class="split"><div class="eyebrow" id="lvl"></div><div class="eyebrow" id="chip"></div></div>
-    <div class="hero-row"><div class="hero" id="title"></div><sing-bird id="homePip" mood="wave" size="92" bubble="left"></sing-bird></div>
+    <div class="hero-row"><div class="hero" id="title"></div><kiko-bird id="homeKiko" mood="wave" size="92" bubble="left"></kiko-bird></div>
     <div class="bar"><div id="xpbar"></div></div>
     <div class="hint" id="xptext"></div>
 
@@ -526,7 +526,7 @@
 
 <div id="act" class="act" hidden>
   <div class="wrap">
-    <div class="act-head"><button id="actClose" aria-label="Close">✕</button><b id="actTitle"></b><span id="actStep"></span><sing-bird id="actPip" size="52" bubble="left"></sing-bird></div>
+    <div class="act-head"><button id="actClose" aria-label="Close">✕</button><b id="actTitle"></b><span id="actStep"></span><kiko-bird id="actKiko" size="52" bubble="left"></kiko-bird></div>
     <div class="bar"><div id="actBar"></div></div>
     <p id="actText"></p>
     <div id="actBig" class="huge"></div>
@@ -541,7 +541,7 @@
 <div id="toasts" role="status" aria-live="polite"></div>
 
 <div id="party" class="overlay party" role="dialog" aria-modal="true" aria-labelledby="partyTitle" hidden>
-  <sing-bird id="partyPip" mood="happy" size="120"></sing-bird>
+  <kiko-bird id="partyKiko" mood="happy" size="120"></kiko-bird>
   <div class="flame" aria-hidden="true">🔥</div>
   <div class="hero" id="partyTitle"></div>
   <p class="lede" id="partyText"></p>
@@ -550,7 +550,7 @@
 </div>
 
 <div id="start" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
-  <sing-bird id="startPip" mood="wave" size="150"></sing-bird>
+  <kiko-bird id="startKiko" mood="wave" size="150"></kiko-bird>
   <div class="eyebrow">Voice trainer</div>
   <div class="hero" id="startTitle">Sing</div>
   <p class="lede">Find your voice type, train your pitch,<br>and watch yourself get better every day.</p>

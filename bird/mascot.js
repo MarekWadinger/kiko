@@ -1,48 +1,77 @@
-// <sing-bird>: Pip, the robin mascot, as a live 3D model (WebGL), with the flat SVG bird
+// <kiko-bird>: Kiko, the lovebird mascot, as a live 3D model (WebGL), with the flat SVG bird
 // from mascot2d.js as the fallback when WebGL is missing (or the page URL has ?pip2d).
 //
-//   <sing-bird mood="sing" size="96" festive bubble="left" view="front"></sing-bird>
+//   <kiko-bird mood="sing" size="96" festive bubble="left" view="front"></kiko-bird>
 //
 // Attributes
-//   mood     idle | sing | happy | sad | think | wave   (looping pose, default idle)
+//   mood     idle | talk | sing | happy | sad | think | wave | cozy | sleep | angry   (looping pose, default idle)
 //   size     edge of the square box in px (default 120); the bird reads from 48 px up
 //   festive  Santa hat
+//   calm     no random idle habits (head tilt, look, preen, stretch, head rub, poof, seed, bath)
 //   bubble   "left" puts the speech bubble on the left side
 //   view     front | three-quarter (default) | side | a yaw in degrees (0 = front, 90 = side)
 //   turn     slow turntable; the value is degrees per second (default 30)
 //
 // Properties and methods
-//   bird.level = 0.7;            // 0..1 mic loudness, opens the beak while mood="sing" (feed ~60×/s)
+//   bird.level = 0.7;            // 0..1 voice loudness, opens the beak while mood is talk or sing (feed ~60×/s)
 //   bird.say('Nice pitch!', 2500);
 //   await bird.play('hop');      // one-shot action on top of the current mood, resolves when done
-//   SingBird.ACTIONS             // hop flap wave cheer spin nod shake dance fly-in
+//   KikoBird.ACTIONS             // hop flap wave cheer spin nod shake dance fly-in (alias flyin) stretch preen tilt look headrub bob poof eat bath
+//   bird.addEventListener('chirp', ...)  // a dream chirp while asleep, every 8-20 s; play a sound here if wanted
 //
 // play() cancels an action still running (its promise resolves early). The bird draws past its
 // box during hops and fly-in, so keep ancestors overflow-visible. With prefers-reduced-motion
-// every mood is one still frame and play() resolves at once. Birds off screen or on a hidden
+// every mood is one still frame, play() resolves at once and idle and sleep stay still. Birds off screen or on a hidden
 // page are not drawn.
 //
 // The shapes live in pip3d-model.js and the moves in pip3d-anim.js; this file only plays clips
 // on the joints the model contract names, so either can be swapped without touching the other.
 
-import { SingBird2D } from './mascot2d.js';
+import { KikoBird2D } from './mascot2d.js';
 import { MODEL } from './pip3d-model.js';
 import { MOODS, ACTIONS } from './pip3d-anim.js';
 import { addClip, solve, anchor, apply } from './pip3d-rig.js';
 import { getRenderer, camera, project, viewYaw, FRAME } from './pip3d-render.js';
 
 const LABELS = {
-  idle: 'Pip the robin',
-  sing: 'Pip the robin, singing',
-  happy: 'Pip the robin, cheering',
-  sad: 'Pip the robin, looking sad',
-  think: 'Pip the robin, thinking',
-  wave: 'Pip the robin, waving hello',
+  idle: 'Kiko the lovebird',
+  talk: 'Kiko the lovebird, talking',
+  sing: 'Kiko the lovebird, singing',
+  happy: 'Kiko the lovebird, cheering',
+  sad: 'Kiko the lovebird, looking sad',
+  think: 'Kiko the lovebird, thinking',
+  wave: 'Kiko the lovebird, waving hello',
+  cozy: 'Kiko the lovebird, fluffed up and cozy',
+  sleep: 'Kiko the lovebird, asleep',
+  angry: 'Kiko the lovebird, cross',
 };
 // A level older than this means nobody is feeding the mic in, so the beak falls back to its own rhythm.
 const LEVEL_STALE_MS = 400;
 const MOOD_BLEND_MS = 350;
 const ACTION_FADE_MS = 140;
+// Idle Kiko does one of its habits every so often; a dream chirp comes every so often in sleep.
+const FIDGET_MS = [9000, 22000];
+const CHIRP_MS = [8000, 20000];
+const FIDGETS = ['tilt', 'tilt', 'tilt', 'look', 'look', 'preen', 'stretch', 'headrub', 'poof', 'eat', 'bath'];
+const DREAM_MS = 1800;
+const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
+// Seeds Kiko eats, one at random per treat, and the colours of their husks.
+const SEEDS = { sunflower: ['#2f2f33', '#e4e1d8'], linseed: ['#8a5a2b', '#a8743e'], pumpkin: ['#e9e4c4', '#c9d9a0'] };
+const HUSK = 'M-2.8-1.2L2.8-.5L2 1.4L-2.2 1Z';
+const DROP = 'M0-4.5C2-1.5 3.2.6 3.2 2.2A3.2 3.2 0 0 1-3.2 2.2C-3.2.6-2-1.5 0-4.5Z';
+const GRAVITY = 3; // boxes per second squared
+
+// A thrown bit, u seconds after launch from (x, y) at (vx, vy): it arcs out, lands on the ground
+// line with one small bounce and then rests. All in boxes, y down. Returns [x, y, airborne].
+function toss(x, y, vx, vy, ground, u) {
+  const a = GRAVITY / 2;
+  const land = (-vy + Math.sqrt(Math.max(0, vy * vy - 4 * a * (y - ground)))) / (2 * a);
+  if (u < land) return [x + vx * u, y + vy * u + a * u * u, true];
+  const up = -0.3 * (vy + GRAVITY * land), w = u - land, hop = -2 * up / GRAVITY, x1 = x + vx * land;
+  if (w < hop) return [x1 + vx * 0.4 * w, ground + up * w + a * w * w, true];
+  return [x1 + vx * 0.4 * hop, ground, false];
+}
+
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Effects are drawn in an SVG over the canvas, in units of 1/200 of the box.
@@ -59,7 +88,18 @@ const TEMPLATE = `
   .stage { position: absolute; left: ${C.left * 100}%; top: ${C.top * 100}%; width: ${C.width * 100}%; height: ${C.height * 100}%; pointer-events: none; }
   canvas, .fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   .fx { overflow: visible; }
-  .notes, .sparks, .ask, .tear, .burst { opacity: 0; transition: opacity .2s; }
+  .notes, .sparks, .ask, .tear, .burst, .dream, .mad, .whoosh { opacity: 0; transition: opacity .2s; }
+  .fx-whoosh .whoosh { opacity: 1; transition: none; }
+  .fx-whoosh .wh { animation: whoosh .1s steps(2) infinite; }
+  .fx-whoosh .wh2 { animation-delay: .05s; }
+  @keyframes whoosh { 0% { opacity: .9; } 100% { opacity: .15; } }
+  .fx-mad .mad { opacity: 1; }
+  .fx-mad .madMark { animation: mad .4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  @keyframes mad { from { transform: scale(.85) rotate(-8deg); } to { transform: scale(1.1) rotate(8deg); } }
+  .fx-dream .dream { opacity: 1; }
+  .fx-dream .dreamGlyph { animation: dream 1.8s ease-out forwards; }
+  @keyframes dream { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -34px) rotate(12deg) scale(1); } }
+  .dreamGlyph { transform-box: fill-box; transform-origin: center; }
   .fx-notes .notes, .fx-sparkles .sparks, .fx-ask .ask, .fx-tear .tear, .fx-confetti .burst { opacity: 1; }
   .note, .spark, .bit, .tearDrop, .askMark { transform-box: fill-box; transform-origin: center; }
   .note, .spark, .bit { opacity: 0; }
@@ -127,6 +167,25 @@ const TEMPLATE = `
       <g data-at="headTop" data-dx="-40" data-dy="96"><g class="spark s3">${STAR}</g></g>
     </g>
     <g class="tear"><g data-at="eye" data-dx="0" data-dy="9"><path class="tearDrop" d="M0 0C3 5 5 8 5 10.5A5 5 0 0 1-5 10.5C-5 8-3 5 0 0Z" fill="#8fd3ff"/></g></g>
+    <g class="whoosh" fill="none" stroke="#e8ecf5" stroke-width="2.4" stroke-linecap="round">
+      ${['wingL', 'wingR'].map((w) => `<g data-at="${w}" data-dx="0" data-dy="0"><path class="wh" d="M-16-18Q0-28 16-18" opacity=".8"/><path class="wh wh2" d="M-16 20Q0 30 16 20" opacity=".8"/><path class="wh" d="M-10-26Q0-32 10-26" opacity=".5"/><path class="wh wh2" d="M-10 28Q0 34 10 28" opacity=".5"/></g>`).join('')}
+    </g>
+    <g class="mad"><g data-at="madTop" data-dx="34" data-dy="-4"><g class="madMark" fill="none" stroke="#ff6b6b" stroke-width="3.6" stroke-linecap="round">
+      <path d="M-3-9Q-3-3-9-3M3-9Q3-3 9-3M-3 9Q-3 3-9 3M3 9Q3 3 9 3"/>
+    </g></g></g>
+    <g class="dream"><g data-at="headTop" data-dx="-6" data-dy="-6"><g class="dreamGlyph">
+      <g fill="#c9c8ff" stroke="#c9c8ff" transform="scale(.8)">${NOTE}</g>
+      <text x="14" y="-16" fill="#c9c8ff" font-size="15" font-weight="700" font-family="system-ui, sans-serif">z</text>
+    </g></g></g>
+    <g class="props">
+      <g class="bowl" display="none"><path d="M-62-6Q-60 20 0 20Q60 20 62-6Z" fill="#e6ebf4" stroke="#b7c0d1" stroke-width="2"/><ellipse cy="-6" rx="60" ry="8" fill="#9fd8f0" opacity=".8"/><ellipse cx="-22" cy="-7" rx="14" ry="2.2" fill="#e8f7ff" opacity=".8"/></g>
+      <g class="seed" display="none">
+        <g data-kind="sunflower"><ellipse rx="3.4" ry="6.4" fill="#2f2f33"/><path d="M-1.4-5V5M1.4-5V5" stroke="#e4e1d8" stroke-width="1"/></g>
+        <g data-kind="linseed"><ellipse rx="2.1" ry="3.6" fill="#8a5a2b"/><ellipse cx="-.6" cy="-1" rx=".6" ry="1.2" fill="#c08a52"/></g>
+        <g data-kind="pumpkin"><ellipse rx="4" ry="6.2" fill="#c9d9a0" stroke="#eef3d8" stroke-width="1.2"/></g>
+      </g>
+      ${Array.from({ length: 10 }, () => '<path class="crumb" display="none"/>').join('')}
+    </g>
     <g class="burst"><g data-at="headTop" data-dx="0" data-dy="40">${CONFETTI.map((c, i) => `<g transform="rotate(${i * 45 - 157.5})"><g transform="translate(0 -30)"><rect class="bit" x="-4" y="-6.5" width="8" height="13" rx="2" fill="${c}"/></g></g>`).join('')}</g></g>
   </svg>
 </div>
@@ -154,13 +213,13 @@ function loop(now) {
 function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(loop); }
 document.addEventListener('visibilitychange', wake);
 
-class SingBird3D extends HTMLElement {
-  static observedAttributes = ['mood', 'size', 'festive', 'view', 'turn'];
+class KikoBird3D extends HTMLElement {
+  static observedAttributes = ['mood', 'size', 'festive', 'view', 'turn', 'calm'];
   static ACTIONS = Object.keys(ACTIONS);
 
   visible = false;
-  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io;
-  #sayTimer = 0; #blinkTimer = 0;
+  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io; #bowl; #seed; #crumbs; #seedKind = 'sunflower';
+  #sayTimer = 0; #blinkTimer = 0; #habitTimer = 0; #chirpAt = -1e9;
   #mood = 'idle'; #moodAt = 0; #prev = null; #prevAt = 0; #switchAt = -1e9;
   #action = null; // { clip, at, timer, resolve }
   #actionEnd = -1e9; #lastActionMood = 1;
@@ -178,6 +237,9 @@ class SingBird3D extends HTMLElement {
     this.#ctx = this.#canvas.getContext('2d');
     this.#stage = root.querySelector('.stage');
     this.#fx = root.querySelector('.fx');
+    this.#bowl = this.#fx.querySelector('.bowl');
+    this.#seed = this.#fx.querySelector('.seed');
+    this.#crumbs = [...this.#fx.querySelectorAll('.crumb')];
     this.#fxNodes = [...this.#fx.querySelectorAll('[data-at]')].map((el) => ({ el, at: el.dataset.at, dx: +el.dataset.dx, dy: +el.dataset.dy }));
     this.#bubble = root.querySelector('.bubble');
   }
@@ -198,12 +260,13 @@ class SingBird3D extends HTMLElement {
     this.#io = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.#dirty = true; wake(); }, { rootMargin: '50%' });
     this.#io.observe(this);
     this.#scheduleBlink();
+    this.#scheduleHabit();
   }
 
   disconnectedCallback() {
     birds.delete(this);
     this.#io?.disconnect();
-    clearTimeout(this.#sayTimer); clearTimeout(this.#blinkTimer);
+    clearTimeout(this.#sayTimer); clearTimeout(this.#blinkTimer); clearTimeout(this.#habitTimer);
     this.#finish();
   }
 
@@ -222,7 +285,13 @@ class SingBird3D extends HTMLElement {
   play(name) {
     this.#finish();
     if (!(name in ACTIONS) || still()) return Promise.resolve();
-    const clip = ACTIONS[name];
+    // Some clips have a variant (the tilt that switches sides) to keep a habit from looking canned.
+    const clip = ACTIONS[name].alt && Math.random() < 0.4 ? ACTIONS[name].alt : ACTIONS[name];
+    if (name === 'eat') {
+      const kinds = Object.keys(SEEDS);
+      this.#seedKind = kinds[Math.floor(Math.random() * kinds.length)];
+      for (const g of this.#seed.children) g.style.display = g.dataset.kind === this.#seedKind ? '' : 'none';
+    }
     return new Promise((resolve) => {
       // A timer, not the frame loop, ends the action, so it resolves even when the bird is off screen.
       this.#action = { clip, at: performance.now(), resolve, timer: setTimeout(() => this.#finish(), clip.dur * 1000) };
@@ -249,10 +318,32 @@ class SingBird3D extends HTMLElement {
       const now = performance.now();
       this.#prev = this.#mood; this.#prevAt = this.#moodAt;
       this.#mood = mood; this.#moodAt = now; this.#switchAt = now;
+      if (this.isConnected) this.#scheduleHabit();
     }
     this.setAttribute('aria-label', LABELS[mood] + (this.hasAttribute('festive') ? ' in a Santa hat' : ''));
     this.#dirty = true;
     wake();
+  }
+
+  // While idle, now and then a habit (tilt, look, preen, stretch, head rub, poof, a seed, a bath); while asleep, now and then a dream
+  // chirp that twitches the beak, floats a note and fires a bubbling 'chirp' event for the app's sound.
+  #scheduleHabit() {
+    clearTimeout(this.#habitTimer);
+    const sleeping = this.#mood === 'sleep';
+    this.#habitTimer = setTimeout(() => {
+      if (!this.isConnected) return;
+      if (!still() && !this.#action) {
+        if (this.#mood === 'sleep') {
+          this.#chirpAt = performance.now();
+          this.#dirty = true;
+          wake();
+          this.dispatchEvent(new CustomEvent('chirp', { bubbles: true, composed: true }));
+        } else if (this.#mood === 'idle' && !this.hasAttribute('calm')) {
+          this.play(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+        }
+      }
+      this.#scheduleHabit();
+    }, between(sleeping ? CHIRP_MS : FIDGET_MS));
   }
 
   #scheduleBlink() {
@@ -290,7 +381,7 @@ class SingBird3D extends HTMLElement {
     getRenderer().draw(this.#ctx, w, h, pxPerBox, {
       inv: solved.inv,
       cam,
-      bound: [...bc, MODEL.bound.r * sMax],
+      bound: [...bc, MODEL.bound.r * sMax + 0.07 * Math.max(0, pose.fluff ?? 0)],
       shadow: [ground[0], ground[2], 0.4 * (1 + lift * 0.8), 1 / (1 + lift * 4)],
       lid: Math.min(1, (pose['eyes.lid'] ?? 0) + this.#blink(now, reduce)),
       tilt: pose['eyes.tilt'] ?? 0,
@@ -298,6 +389,7 @@ class SingBird3D extends HTMLElement {
       hat: this.hasAttribute('festive'),
       quality: level > 0 ? 0 : 1,
       wing: [pose['wingL.rz'] ?? 0, pose['wingR.rz'] ?? 0],
+      fluff: Math.max(-1, Math.min(1.2, pose.fluff ?? 0)),
     });
 
     // Fly-in moves the whole picture, so it can start far outside the canvas.
@@ -326,14 +418,24 @@ class SingBird3D extends HTMLElement {
     addClip(pose, MOODS[this.#mood], moodT(this.#mood, this.#moodAt), moodW * eased, true);
     if (this.#action) addClip(pose, this.#action.clip, (now - this.#action.at) / 1000, 1, false);
 
-    // The voice drives the beak while singing: fast to open, slower to close, so mic noise doesn't flutter it.
+    // The voice drives the beak while talking or singing: fast to open, slower to close, so mic noise
+    // doesn't flutter it. Without a voice the beak keeps its own rhythm: slow wide notes for singing,
+    // quick small syllables with short pauses between words for talking.
     let target = 0;
+    const live = now - this.#levelAt < LEVEL_STALE_MS;
+    const s = now / 1000;
     if (this.#mood === 'sing') {
-      const live = now - this.#levelAt < LEVEL_STALE_MS;
-      target = live ? this.#level : reduce ? 0.4 : 0.15 + 0.6 * Math.max(0, Math.sin((now / 1000) * Math.PI * 2.5));
+      target = live ? this.#level : reduce ? 0.4 : 0.15 + 0.6 * Math.max(0, Math.sin(s * Math.PI * 2.5));
+    } else if (this.#mood === 'talk') {
+      const word = Math.sin(s * Math.PI * 0.9) > -0.55 ? 1 : 0;
+      target = live ? this.#level * 0.75 : reduce ? 0.45 : word * (0.1 + 0.5 * Math.max(0, Math.sin(s * Math.PI * 9.4)) * (0.75 + 0.25 * Math.sin(s * 3.1)));
     }
-    this.#open = reduce ? target : this.#open + (target - this.#open) * (target > this.#open ? 0.35 : 0.15);
-    const beak = Math.max(pose.beak ?? 0, this.#open);
+    const k = this.#mood === 'talk' ? 0.55 : 0.35;
+    this.#open = reduce ? target : this.#open + (target - this.#open) * (target > this.#open ? k : k * 0.6);
+    // A dream chirp: two quick little beak twitches.
+    const chirp = (now - this.#chirpAt) / 420;
+    const twitch = chirp > 0 && chirp < 1 ? 0.3 * Math.abs(Math.sin(chirp * Math.PI * 2)) : 0;
+    const beak = Math.max(pose.beak ?? 0, this.#open, twitch);
     pose['beakLo.rx'] = (pose['beakLo.rx'] ?? 0) + beak * MODEL.beakOpen;
     return pose;
   }
@@ -344,10 +446,55 @@ class SingBird3D extends HTMLElement {
     return u < 0 || u > 1 ? 0 : Math.sin(Math.PI * u);
   }
 
+  // Things the action brings along, placed from the action's clock so recordings stay exact:
+  // the water bowl, the seed (on the ground, then in the beak) and the thrown husks or drops.
+  #props(solved, cam) {
+    const clip = this.#action?.clip;
+    const t = clip ? (performance.now() - this.#action.at) / 1000 : 0;
+    const groundAt = (w) => project(cam, [w[0], 0, w[2]]);
+    const place = (el, p, extra = '') => el.setAttribute('transform', `translate(${(p[0] * FX_BOX).toFixed(1)} ${(p[1] * FX_BOX).toFixed(1)})${extra}`);
+    const root = solved.world.root;
+    const b = clip?.bowl;
+    this.#bowl.setAttribute('display', b ? '' : 'none');
+    if (b) {
+      place(this.#bowl, groundAt(apply(root, [0, 0, 0])));
+      this.#bowl.setAttribute('opacity', String(Math.min(1, Math.max(0, (t - b[0]) / (b[1] - b[0])), Math.max(0, (b[3] - t) / (b[3] - b[2])))));
+    }
+    const sd = clip?.seed;
+    this.#seed.setAttribute('display', sd && t < sd[1] ? '' : 'none');
+    if (sd && t < sd[1]) {
+      // Before the pick-up it lies on the ground in front of the feet, after it sits in the beak.
+      if (t < sd[0]) place(this.#seed, groundAt(apply(root, [0, 0, 0.5])), ' rotate(70) scale(1.3)');
+      else place(this.#seed, project(cam, anchor(MODEL, solved, 'beakTip')), ' rotate(60) scale(1.2)');
+    }
+    const bits = clip?.bits;
+    const tipW = bits && anchor(MODEL, solved, bits.from);
+    const from = bits && project(cam, tipW);
+    const ground = bits && groundAt(bits.from === 'centre' ? apply(root, [0, 0, 0]) : tipW)[1];
+    this.#crumbs.forEach((el, i) => {
+      const spec = bits?.list[i];
+      const u = spec ? t - spec[0] : -1;
+      if (u < 0 || u > 1.9) { el.setAttribute('display', 'none'); return; }
+      const [, vx, vy] = spec;
+      const drop = bits.kind === 'drop';
+      // Drops leave from the bowl's rim on the side they fly to; husks from the beak.
+      const [x, y, flying] = toss(from[0] + (drop ? Math.sign(vx) * 0.25 : 0), drop ? ground - 0.04 : from[1], vx, vy, ground, u);
+      el.setAttribute('display', '');
+      el.setAttribute('d', drop ? DROP : HUSK);
+      el.setAttribute('fill', drop ? '#9fd8f0' : SEEDS[this.#seedKind][i % 2]);
+      el.setAttribute('opacity', String(Math.min(1, Math.max(0, (1.9 - u) / 0.5))));
+      place(el, [x, y], ` rotate(${(drop ? (flying ? Math.atan2(vy + GRAVITY * u, vx) * 57.3 + 90 : 0) : u * 720 * Math.sign(vx)).toFixed(0)})${drop ? (flying ? ' scale(1.3)' : ' scale(1.8 .6)') : ' scale(1.8)'}`);
+    });
+  }
+
   #effects(pose, solved, cam) {
+    this.#props(solved, cam);
     const fx = new Set([...(MOODS[this.#mood].fx ?? []), ...(this.#action?.clip.fx ?? [])]);
     if (this.#action && (this.#action.clip.mood ?? 0) === 0) for (const f of MOODS[this.#mood].fx ?? []) fx.delete(f);
-    for (const f of ['notes', 'sparkles', 'ask', 'tear', 'confetti']) this.#fx.classList.toggle(`fx-${f}`, fx.has(f));
+    if (performance.now() - this.#chirpAt < DREAM_MS) fx.add('dream');
+    // Whoosh marks only while airborne, which the clips show with the feet tucked.
+    if ((pose['legL.rx'] ?? 0) < 20) fx.delete('whoosh');
+    for (const f of ['notes', 'sparkles', 'ask', 'tear', 'confetti', 'dream', 'mad', 'whoosh']) this.#fx.classList.toggle(`fx-${f}`, fx.has(f));
     if (!fx.size) return;
     const at = {};
     const proj = (name) => project(cam, anchor(MODEL, solved, name));
@@ -361,15 +508,22 @@ class SingBird3D extends HTMLElement {
       at.beakTip = len > 0.04 ? [tip[0] + dx * 0.07, tip[1] + dy * 0.07 - 0.03] : [tip[0] - 0.2, tip[1] - 0.14];
       at.flip = dx > 0.2 ? -1 : 1;
     }
-    if (fx.has('sparkles') || fx.has('confetti')) at.headTop = proj('headTop');
+    if (fx.has('sparkles') || fx.has('confetti') || fx.has('dream')) at.headTop = proj('headTop');
     // With the Santa hat on, the "?" floats above the hat's tip instead of over the brim.
     if (fx.has('ask')) at.askTop = proj(this.hasAttribute('festive') ? 'hatTop' : 'headTop');
+    if (fx.has('whoosh')) {
+      // Only a wing on the camera's side of the body gets marks, so they never cross the face.
+      const c = proj('centre')[2];
+      for (const w of ['wingL', 'wingR']) { const q = proj(w); if (q[2] < c + 0.05) at[w] = q; }
+    }
+    if (fx.has('mad')) at.madTop = proj(this.hasAttribute('festive') ? 'hatTop' : 'headTop');
     if (fx.has('tear')) {
       const l = proj('eyeL'), r = proj('eyeR');
       at.eye = l[2] < r[2] ? l : r;
     }
     for (const n of this.#fxNodes) {
       const p = at[n.at];
+      if (n.at === 'wingL' || n.at === 'wingR') n.el.style.display = p ? '' : 'none';
       if (!p) continue;
       const flip = n.at === 'beakTip' ? at.flip : 1;
       n.el.setAttribute('transform', `translate(${(p[0] * FX_BOX + n.dx * flip).toFixed(1)} ${(p[1] * FX_BOX + n.dy).toFixed(1)}) scale(${flip} 1)`);
@@ -378,6 +532,6 @@ class SingBird3D extends HTMLElement {
 }
 
 const flat = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pip2d');
-const SingBird = !flat && getRenderer() ? SingBird3D : SingBird2D;
-if (!customElements.get('sing-bird')) customElements.define('sing-bird', SingBird);
-export { SingBird };
+const KikoBird = !flat && getRenderer() ? KikoBird3D : KikoBird2D;
+if (!customElements.get('kiko-bird')) customElements.define('kiko-bird', KikoBird);
+export { KikoBird };

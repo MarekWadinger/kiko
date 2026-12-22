@@ -1,4 +1,4 @@
-// One WebGL context that raymarches the model's distance field for every <sing-bird> on the page.
+// One WebGL context that raymarches the model's distance field for every <kiko-bird> on the page.
 // Each bird owns a plain 2D canvas; a frame renders into the shared canvas and is copied across
 // at once, so the page needs one GL context and one compiled shader however many birds it shows.
 
@@ -55,6 +55,7 @@ uniform vec4 uBound;   // world centre xyz, radius
 uniform vec4 uShadow;  // ground x, z, radius, strength
 uniform float uLid, uTilt, uJoy, uHat, uQuality;
 uniform vec2 uWing;    // lift of the left and right wing, degrees
+uniform float uFluff;  // 0 sleek .. 1 feathers puffed out (the poof); below 0 wet and slicked (the bath)
 #define JP(J) ((uJ[J] * vec4(p, 1.0)).xyz)
 
 float sdEllipsoid(vec3 p, vec3 r) { float k0 = length(p / r); float k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / k1; }
@@ -93,7 +94,9 @@ vec3 shade(vec3 p, vec3 rd) {
   vec4 m; mapMat(p, m);
   vec3 n = calcNormal(p);
   vec3 v = -rd;
-  vec3 alb = toLin(m.rgb);
+  // Wet feathers read darker; whites (the eye ring) stay white.
+  float wet = max(-uFluff, 0.0) * step(min(min(m.r, m.g), m.b), 0.8);
+  vec3 alb = toLin(m.rgb) * (1.0 - 0.4 * wet);
   float kind = m.a;
   // Lights hang off the camera so the bird is always lit like a product shot, from any angle.
   vec3 key = normalize(-0.4 * uCamR + 0.8 * uCamU - 0.85 * uCamF);
@@ -121,7 +124,7 @@ vec3 shade(vec3 p, vec3 rd) {
     col += vec3(1.0) * smoothstep(0.97, 0.978, dot(r, cl2)) * 1.1;
   } else {
     // Beak and legs: a small crisp highlight.
-    col += vec3(1.0) * smoothstep(0.93, 0.96, dot(n, hv)) * (kind < 2.5 ? 0.25 : 0.1);
+    col += vec3(1.0) * smoothstep(0.93, 0.96, dot(n, hv)) * (kind < 2.5 ? 0.15 : 0.1);
   }
   return toSrgb(col);
 }
@@ -203,12 +206,12 @@ export function getRenderer() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uQuality', 'uWing'])
+    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uQuality', 'uWing', 'uFluff'])
       U[n] = gl.getUniformLocation(prog, n);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     shared = { gl, canvas, U, draw };
   } catch (err) {
-    console.warn('sing-bird: 3D unavailable, using the flat bird.', err);
+    console.warn('kiko-bird: 3D unavailable, using the flat bird.', err);
     shared = null;
   }
   return shared;
@@ -240,6 +243,7 @@ function draw(ctx, w, h, pxPerBox, f) {
   gl.uniform1f(U.uHat, f.hat ? 1 : 0);
   gl.uniform1f(U.uQuality, f.quality);
   gl.uniform2fv(U.uWing, f.wing ?? [0, 0]);
+  gl.uniform1f(U.uFluff, f.fluff ?? 0);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

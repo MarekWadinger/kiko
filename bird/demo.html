@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pip the robin: mascot demo</title>
+<title>Kiko the lovebird: mascot demo</title>
 <style>
   :root { --bg: #0b0d12; --surface: #141821; --line: #252b38; --fg: #eef0f5; --dim: #8b92a5; --accent: #7c7cff; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 24px; }
@@ -30,8 +30,8 @@
 </style>
 </head>
 <body>
-  <h1>Pip the robin</h1>
-  <p>A live 3D <code>&lt;sing-bird&gt;</code>: drag the big bird to turn it, or pick a view for every bird.
+  <h1>Kiko the lovebird</h1>
+  <p>A live 3D <code>&lt;kiko-bird&gt;</code>: drag the big bird to turn it, or pick a view for every bird.
     The level slider drives the singing beak; the buttons play one-shot actions on every bird.
     <a href="?reel" style="color:var(--accent)">Showreel</a> ·
     <a href="?reel=turntable" style="color:var(--accent)">Turntable</a></p>
@@ -43,7 +43,7 @@
     <label>yaw <input id="yaw" type="range" min="-180" max="180" step="1" value="52"> <span id="yawOut">52°</span></label>
     <label><input id="turn" type="checkbox"> turntable</label>
   </div>
-  <div class="viewer" id="viewer"><sing-bird id="big" size="260"></sing-bird></div>
+  <div class="viewer" id="viewer"><kiko-bird id="big" size="260"></kiko-bird></div>
 
   <div class="controls">
     <label>level <input id="level" type="range" min="0" max="1" step="0.01" value="0"></label>
@@ -56,27 +56,27 @@
 
   <h1 style="margin-top:28px">Sizes</h1>
   <div class="sizes" id="sizes">
-    <sing-bird size="52"></sing-bird>
-    <sing-bird size="92" mood="sing"></sing-bird>
-    <sing-bird size="150" mood="happy"></sing-bird>
-    <sing-bird size="150" mood="wave" bubble="left"></sing-bird>
-    <sing-bird size="300"></sing-bird>
+    <kiko-bird size="52"></kiko-bird>
+    <kiko-bird size="92" mood="sing"></kiko-bird>
+    <kiko-bird size="150" mood="happy"></kiko-bird>
+    <kiko-bird size="150" mood="wave" bubble="left"></kiko-bird>
+    <kiko-bird size="300"></kiko-bird>
   </div>
 
   <div class="stage">
-    <sing-bird id="star" size="300"></sing-bird>
+    <kiko-bird id="star" size="300"></kiko-bird>
     <div class="caption" id="caption"></div>
   </div>
 
 <script type="module">
-  import { SingBird } from './mascot.js';
+  import { KikoBird } from './mascot.js';
   const params = new URLSearchParams(location.search);
   const grid = document.getElementById('grid');
   for (const mood of ['idle', 'sing', 'happy', 'sad', 'think', 'wave']) {
-    grid.insertAdjacentHTML('beforeend', `<div class="card"><sing-bird mood="${mood}" size="140"></sing-bird><code>mood="${mood}"</code></div>`);
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><kiko-bird mood="${mood}" size="140"></kiko-bird><code>mood="${mood}"</code></div>`);
   }
-  const birds = () => document.querySelectorAll('sing-bird');
-  for (const name of SingBird.ACTIONS) {
+  const birds = () => document.querySelectorAll('kiko-bird');
+  for (const name of KikoBird.ACTIONS) {
     const b = document.createElement('button');
     b.textContent = `play('${name}')`;
     b.onclick = () => birds().forEach((bird) => bird.play(name));
@@ -116,8 +116,8 @@
   pump();
   document.getElementById('festive').addEventListener('change', e => birds().forEach(b => b.toggleAttribute('festive', e.target.checked)));
   document.getElementById('say').addEventListener('click', () => {
-    document.querySelector('#sizes sing-bird[mood="wave"]').say('Hi! I’m Pip. Ready to sing?');
-    document.querySelector('#sizes sing-bird[mood="happy"]').say('+20 XP!', 2000);
+    document.querySelector('#sizes kiko-bird[mood="wave"]').say('Hi! I’m Kiko. Ready to sing?');
+    document.querySelector('#sizes kiko-bird[mood="happy"]').say('+20 XP!', 2000);
   });
   if (params.has('festive')) document.getElementById('festive').click();
 
@@ -161,11 +161,11 @@
     star.style.visibility = '';
     // "wave" names both an action and a mood: ?reel=wave plays the action, ?reel=wave-mood the mood.
     const onlyMood = only?.replace(/-mood$/, '');
-    if (only === 'turntable') await turntable(12, 'Pip in 3D', 'view = 0° → 360°');
+    if (only === 'turntable') await turntable(12, 'Kiko in 3D', 'view = 0° → 360°');
     else if (only in ACT_TITLES) await act(only, ACT_TITLES[only], 2);
     else if (onlyMood in MOOD_TITLES) await mood(onlyMood, 5000, MOOD_TITLES[onlyMood]);
     else {
-      label('Pip the robin', '&lt;sing-bird&gt;'); await act('fly-in', 'Pip the robin'); await wait(300);
+      label('Kiko the lovebird', '&lt;kiko-bird&gt;'); await act('fly-in', 'Kiko the lovebird'); await wait(300);
       await turntable(12, 'A real 3D model', 'turn: 360° in 12 s');
       view('three-quarter');
       for (const m of Object.keys(MOOD_TITLES)) await mood(m, m === 'idle' ? 3600 : 2700, MOOD_TITLES[m]);

@@ -1,10 +1,12 @@
-// Pip in 3D: a European robin (Erithacus rubecula) built from signed distance fields.
+// Kiko in 3D: a Fischer's lovebird (Agapornis fischeri) shaped like a vinyl toy, built from signed
+// distance fields. Kiko is modelled on a real pet lovebird and is the mascot of the Kiko apps, drawn
+// in the same flat style as Sing's robin Pip so either model drops into the other's animations.
 //
 // Model contract: what pip3d-rig.js, pip3d-render.js and every clip in pip3d-anim.js need
 // from a model. A new bird that keeps this contract reuses all the animations unchanged.
 //
 //   Space     metres-ish model units, y up, the bird faces +z, its left wing is on +x.
-//             It stands on y = 0 at x = z = 0 and is about 1.25 tall without the hat.
+//             It stands on y = 0 at x = z = 0 and is about 1.3 tall without the hat.
 //   joints    the skeleton, parents before children. Every joint the clips move must exist:
 //               root    whole bird; squashes about its pivot on the ground, hops, spins (ry)
 //               body    torso; breathes and leans
@@ -28,10 +30,10 @@
 //             space: JP(J_HEAD) maps a world point into the head's rest space, and so on for each
 //             joint (J_<NAME> upper-cased). The renderer supplies the helpers (sdEllipsoid,
 //             sdRoundCone, sdCapsule, smin, sminK, rotX/Y/Z) and the uniforms uLid, uTilt, uJoy,
-//             uHat, uWing.
+//             uHat, uWing, uFluff.
 //   anchors   { joint, p } points the effects hang on: beakTip, beakBase (notes leave along this
 //             line), headTop ("?", confetti, sparkles), hatTop ("?" when festive), eyeL, eyeR (tear),
-//             centre.
+//             centre, wingL, wingR (whoosh marks of a fast wingbeat).
 //   bound     sphere { c, r } in root space that holds every pose; rays that miss it are skipped.
 
 // The folded wing's frame in the wing joint's rest space: from the shoulder, `along` runs back to
@@ -46,106 +48,161 @@ const W_CHORD = cross(W_ALONG, W_OUT);
 const v3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
 
 export const MODEL = {
-  name: 'Pip, European robin (3D)',
-  beakOpen: 32,
-  bound: { c: [0, 0.68, -0.08], r: 1.1 },
+  name: "Kiko, Fischer's lovebird (3D)",
+  beakOpen: 38,
+  bound: { c: [0, 0.68, -0.08], r: 1.12 },
   joints: [
     { name: 'root', parent: null, pivot: [0, 0, 0] },
     { name: 'body', parent: 'root', pivot: [0, 0.28, 0] },
     { name: 'head', parent: 'body', pivot: [0, 0.76, 0.06] },
-    { name: 'beakLo', parent: 'head', pivot: [0, 0.872, 0.37] },
-    { name: 'hat', parent: 'head', pivot: [0, 1.19, 0.075] },
+    { name: 'beakLo', parent: 'head', pivot: [0, 0.82, 0.4] },
+    { name: 'hat', parent: 'head', pivot: [0, 1.21, 0.075] },
     { name: 'wingL', parent: 'body', pivot: [0.27, 0.74, 0.04], sign: [1, -1, 1] },
     { name: 'wingR', parent: 'body', pivot: [-0.27, 0.74, 0.04], sign: [1, 1, -1] },
-    { name: 'tail', parent: 'body', pivot: [0, 0.36, -0.36] },
+    { name: 'tail', parent: 'body', pivot: [0, 0.38, -0.34] },
     { name: 'legL', parent: 'root', pivot: [0.1, 0.3, 0.03] },
     { name: 'legR', parent: 'root', pivot: [-0.1, 0.3, 0.03] },
   ],
   anchors: {
-    beakTip: { joint: 'head', p: [0, 0.885, 0.575] },
-    beakBase: { joint: 'head', p: [0, 0.9, 0.38] },
-    headTop: { joint: 'head', p: [0, 1.27, 0.1] },
-    hatTop: { joint: 'hat', p: [0, 1.56, 0] },
-    eyeL: { joint: 'head', p: [0.18, 0.975, 0.35] },
-    eyeR: { joint: 'head', p: [-0.18, 0.975, 0.35] },
+    beakTip: { joint: 'head', p: [0, 0.82, 0.6] },
+    beakBase: { joint: 'head', p: [0, 0.86, 0.4] },
+    headTop: { joint: 'head', p: [0, 1.3, 0.1] },
+    hatTop: { joint: 'hat', p: [0, 1.6, 0] },
+    eyeL: { joint: 'head', p: [0.2, 0.985, 0.33] },
+    eyeR: { joint: 'head', p: [-0.2, 0.985, 0.33] },
     centre: { joint: 'body', p: [0, 0.6, 0] },
+    wingL: { joint: 'wingL', p: [0.31, 0.56, -0.24] },
+    wingR: { joint: 'wingR', p: [-0.31, 0.56, -0.24] },
   },
 
   glsl: /* glsl */ `
 // ---- colours (sRGB) ----
-// A small flat palette, like a vinyl toy: each area is one colour and the borders are crisp.
-const vec3 C_ORANGE = vec3(0.96, 0.45, 0.20);
-const vec3 C_BLUSH = vec3(1.0, 0.62, 0.62);
-const vec3 C_BAND = vec3(0.66, 0.71, 0.78);
-const vec3 C_OLIVE = vec3(0.58, 0.48, 0.35);
-const vec3 C_BELLY = vec3(0.99, 0.95, 0.88);
-const vec3 C_FLIGHT = vec3(0.43, 0.34, 0.25);
-const vec3 C_FLIGHT2 = vec3(0.50, 0.40, 0.29);
-const vec3 C_TAIL = vec3(0.45, 0.36, 0.26);
-const vec3 C_BEAK = vec3(0.27, 0.22, 0.20);
-const vec3 C_MOUTH = vec3(0.86, 0.38, 0.40);
-const vec3 C_LEG = vec3(0.86, 0.60, 0.52);
+// A small flat palette, like a vinyl toy, taken from the real Kiko: green back and wings, the
+// wingtips a muted grey-green with pale feather edges, a lime belly, a yellow breast with an orange
+// patch on the front of the neck, an olive-brown head and throat with an orange flush on the forehead,
+// a bright red beak with a pale tip, a bare white ring round each eye and a blue-green tail.
+const vec3 C_GREEN = vec3(0.24, 0.70, 0.27);
+const vec3 C_FLIGHT = vec3(0.13, 0.52, 0.25);
+const vec3 C_FLIGHT2 = vec3(0.16, 0.58, 0.27);
+const vec3 C_LIME = vec3(0.70, 0.87, 0.24);
+const vec3 C_YELLOW = vec3(1.0, 0.81, 0.18);
+const vec3 C_ORANGE = vec3(0.98, 0.52, 0.18);
+const vec3 C_CROWN = vec3(0.56, 0.42, 0.20);
+const vec3 C_FOREHEAD = vec3(0.86, 0.42, 0.20);
+const vec3 C_TEAL = vec3(0.435, 0.71, 0.647);
+const vec3 C_TEALEDGE = vec3(0.54, 0.83, 0.78);
+const vec3 C_PRIMARY = vec3(0.42, 0.47, 0.40);
+const vec3 C_EDGE = vec3(0.84, 0.86, 0.83);
+const vec3 C_RING = vec3(0.99, 0.98, 0.96);
+const vec3 C_BLUSH = vec3(1.0, 0.40, 0.30);
+const vec3 C_BEAK = vec3(0.92, 0.17, 0.20);
+const vec3 C_BEAKTIP = vec3(1.0, 0.80, 0.72);
+const vec3 C_BEAKLO = vec3(0.78, 0.12, 0.17);
+const vec3 C_MOUTH = vec3(0.45, 0.16, 0.20);
+const vec3 C_LEG = vec3(0.64, 0.65, 0.72);
 const vec3 C_EYE = vec3(0.04, 0.03, 0.04);
 const vec3 C_HAT = vec3(0.88, 0.16, 0.20);
 const vec3 C_FUR = vec3(0.98, 0.98, 0.98);
 
-const vec3 HEAD_C = vec3(0.0, 0.965, 0.1);
-const vec3 HEAD_R = vec3(0.335, 0.31, 0.32);
-const float EYE_R = 0.095;
-const vec3 EYE_L = vec3(0.18, 0.985, 0.325);
+const vec3 HEAD_C = vec3(0.0, 0.97, 0.1);
+const vec3 HEAD_R = vec3(0.345, 0.325, 0.33);
+const float EYE_R = 0.088;
+const float RING = 0.052;              // width of the bare white skin round the eye
+const vec3 EYE_L = vec3(0.205, 1.0, 0.3);
 
 // A crisp step about edge, about one pixel wide on a mid-sized bird.
 float crisp(float edge, float x) { return smoothstep(edge - 0.012, edge + 0.012, x); }
 
-// Plumage by rest-space position, shared by head and body so the neck joins without a seam:
-// an orange face-and-breast bib, a grey band round its upper edge, a cream belly, olive above.
-// Every border is a clean line.
+// Plumage by rest-space position. Down the front: an orange patch on the front of the neck only,
+// then the yellow breast, then the lime belly; the sides of the neck stay yellow and the back green.
 vec3 plumage(vec3 q) {
-  vec3 o = (q - vec3(0.0, 0.71, 0.31)) / vec3(0.36, 0.4, 0.33);
-  float e = length(o);
-  float orange = 1.0 - crisp(1.0, e);
-  // The band frames the bib from the forehead down the sides of the neck and stops by the breast.
-  float band = (1.0 - crisp(1.08, e)) * crisp(0.5, q.y);
-  // The belly line runs level under the breast and dips towards the tail.
-  float belly = 1.0 - crisp(0.0, q.y - 0.5 - 0.35 * min(q.z, 0.0));
-  vec3 c = mix(C_OLIVE, C_BELLY, belly);
-  c = mix(c, C_BAND, band);
-  return mix(c, C_ORANGE, orange);
+  float front = crisp(0.0, q.z + 0.06 - 0.35 * max(0.0, 0.45 - q.y));
+  // The borders curve up towards the sides, so from the front they smile instead of striping.
+  float y = q.y - 0.9 * q.x * q.x;
+  vec3 fr = mix(C_LIME, C_YELLOW, crisp(0.46, y + 0.05 * q.z));
+  float bib = 1.0 - crisp(1.0, length((q - vec3(0.0, 0.76, 0.3)) / vec3(0.26, 0.15, 0.3)));
+  fr = mix(fr, C_ORANGE, bib);
+  vec3 back = mix(C_LIME, C_GREEN, crisp(0.3, q.y + 0.25 * q.z + 0.12));
+  return mix(back, fr, front);
 }
-// The head adds a pink blush under each eye. Only the head draws it, so it cannot repeat on the
-// body where the two blend at the neck.
+vec3 eyeCentre(vec3 q) { return vec3(sign(q.x) * EYE_L.x, EYE_L.yz); }
+// The head is olive-brown all round, chin and throat included, with a warmer orange flush on the
+// forehead above the beak, the white eye-rings and a little blush under each eye. Its lower edge is
+// brown wherever it meets the neck, so no head pose shows a stripe of breast colour.
 vec3 headPlumage(vec3 q) {
-  float blush = 1.0 - crisp(0.05, length((vec3(abs(q.x), q.y, q.z) - vec3(0.21, 0.85, 0.3)) / vec3(1.0, 0.75, 1.0)));
-  return mix(plumage(q), C_BLUSH, blush);
+  vec3 c = mix(C_CROWN, C_FOREHEAD, 1.0 - crisp(1.0, length((q - vec3(0.0, 1.02, 0.37)) / vec3(0.13, 0.09, 0.1))));
+  vec3 a = vec3(abs(q.x), q.y, q.z);
+  float blush = 1.0 - crisp(0.045, length((a - vec3(0.25, 0.875, 0.27)) / vec3(1.0, 0.75, 1.0)));
+  c = mix(c, C_BLUSH, blush * 0.6);
+  float e = length(q - eyeCentre(q)) - EYE_R - RING;
+  return mix(c, C_RING, smoothstep(0.006, -0.006, e));
+}
+
+// Puffed feathers: the surface swells and turns ragged. The ragged term is steeper than a true
+// distance, so the result is scaled down to keep the march from stepping through it.
+// w fades it out where it should stay sleek (the face, so the eyes are not buried).
+float fluffed(float d, vec3 q, float w) {
+  if (uFluff <= 0.0) return d;
+  float rag = sin(q.x * 34.0) * sin(q.y * 31.0 + 1.3) * sin(q.z * 37.0 + 0.7);
+  return (d - uFluff * w * (0.045 + 0.016 * rag)) * 0.75;
 }
 
 float dBody(vec3 q) {
   float back = sdEllipsoid(rotX(q - vec3(0.0, 0.5, -0.1), 0.45), vec3(0.37, 0.31, 0.43));
   float breast = sdEllipsoid(q - vec3(0.0, 0.57, 0.1), vec3(0.365, 0.36, 0.33));
   float belly = sdEllipsoid(q - vec3(0.0, 0.41, 0.01), vec3(0.35, 0.27, 0.32));
-  return smin(smin(back, breast, 0.12), belly, 0.1);
+  return fluffed(smin(smin(back, breast, 0.12), belly, 0.1), q, 1.0);
 }
 
 float dHead(vec3 q) {
   float h = sdEllipsoid(q - HEAD_C, HEAD_R);
   // Cheeks puff out a little below the eyes, which reads as soft and round from the front.
-  float cheek = sdEllipsoid(vec3(abs(q.x), q.y, q.z) - vec3(0.1, 0.845, 0.23), vec3(0.16, 0.12, 0.15));
-  return smin(h, cheek, 0.07);
+  float cheek = sdEllipsoid(vec3(abs(q.x), q.y, q.z) - vec3(0.1, 0.85, 0.23), vec3(0.17, 0.13, 0.15));
+  return fluffed(smin(h, cheek, 0.07), q, smoothstep(0.24, 0.06, q.z));
 }
 
-// A short cone, wider than tall, so from the front it is a small wedge rather than a dot.
-// The upper mandible overhangs the lower one, and the gape between them shows as a line.
+// ---- beak ----
+// The upper mandible is an arc over a solid core: thick where it leaves the face, it curves
+// forward and down into a thin hook that tucks back under, the parrot's signature at any size.
+const vec2 BK_C = vec2(0.41, 0.82);   // (z, y) centre of the hook's curve
+const float BK_R = 0.12;
+const float BK_SWEEP = 2.3;            // radians from straight up round to the tip
+// Position along the hook, 0 at the forehead to 1 at the tip, and the distance to its centre line.
+float beakArc(vec3 q, out float t) {
+  vec2 v = vec2(q.z - BK_C.x, q.y - BK_C.y);
+  float th = atan(v.x, v.y);           // 0 up, pi/2 forward, pi down
+  if (th < -1.6) th += 6.2832;         // behind and below the centre belongs to the tip end
+  t = clamp(th / BK_SWEEP, 0.0, 1.0);
+  float a = t * BK_SWEEP;
+  float r = mix(0.07, 0.01, t * t);
+  // Broad at the base and narrowing to the tip, so from the front it is a tapering wedge.
+  return length(vec3(q.x * mix(0.85, 1.6, t), v - vec2(sin(a), cos(a)) * BK_R)) - r;
+}
 float dBeakUp(vec3 q) {
-  vec3 s = q; s.y = 0.902 + (s.y - 0.902) * 1.2;
-  return sdRoundCone(s, vec3(0.0, 0.902, 0.37), vec3(0.0, 0.866, 0.57), 0.047, 0.007) / 1.2;
+  // Far from the beak a sphere round it is enough, and saves the atan on most march steps.
+  float far = length(q - vec3(0.0, 0.83, 0.47)) - 0.19;
+  if (far > 0.05) return far;
+  float t;
+  float arc = beakArc(q, t);
+  // The solid of the upper mandible ends on the cutting edge, a line from the gape down to the
+  // tip, so the hook reads as a point with the lower mandible tucked in behind it.
+  float core = sdEllipsoid(q - vec3(0.0, 0.86, 0.44), vec3(0.075, 0.08, 0.075));
+  float above = dot(vec2(q.z - 0.4, q.y - 0.8), vec2(0.51, 0.86));
+  return smin(arc, max(core, -above), 0.02);
 }
+// The hook's tip is pale, as on the real bird.
+vec3 beakCol(vec3 q) {
+  float t;
+  beakArc(q, t);
+  return mix(C_BEAK, C_BEAKTIP, crisp(0.8, t));
+}
+// The lower mandible: a short deep scoop that sits inside the hook.
 float dBeakLo(vec3 q) {
-  vec3 s = q; s.y = 0.86 + (s.y - 0.86) * 1.35;
-  return sdRoundCone(s, vec3(0.0, 0.86, 0.37), vec3(0.0, 0.858, 0.54), 0.038, 0.007) / 1.35;
+  vec3 s = q; s.y = 0.79 + (s.y - 0.79) * 1.2;
+  return sdRoundCone(s, vec3(0.0, 0.79, 0.395), vec3(0.0, 0.768, 0.47), 0.06, 0.026) / 1.2;
 }
-float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.872, 0.39), vec3(0.03, 0.016, 0.06)); }
+float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.8, 0.41), vec3(0.05, 0.04, 0.055)); }
 
-vec3 eyeCentre(vec3 q) { return vec3(sign(q.x) * EYE_L.x, EYE_L.yz); }
 float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R; }
 
 // ---- wings ----
@@ -199,36 +256,47 @@ float dWing(vec3 q, float side, float spread) { float id, a; return dWingId(q, s
 vec3 wingCol(vec3 q, float side, float spread) {
   float id, across;
   dWingId(q, side, spread, id, across);
-  // Coverts match the back; the flight feathers alternate two browns so each reads on its own.
-  if (id < 0.5) return C_OLIVE;
-  return mod(id, 2.0) < 0.5 ? C_FLIGHT2 : C_FLIGHT;
+  // Green coverts like the back; the flight feathers alternate two darker greens so each reads, and
+  // their tips past the coverts are grey-green with a thin pale edge on each feather.
+  if (id < 0.5) return C_GREEN;
+  vec3 v = vec3(q.x * side, q.yz) - W_SHOULDER;
+  vec3 c = mod(id, 2.0) < 0.5 ? C_FLIGHT2 : C_FLIGHT;
+  c = mix(c, C_PRIMARY, crisp(0.36, dot(v, W_ALONG)));
+  return mix(c, C_EDGE, smoothstep(0.5, 0.62, across) * crisp(0.3, dot(v, W_ALONG)));
 }
 float wingSpread(float lift) { return smoothstep(15.0, 75.0, lift); }
 
-float dTail(vec3 q) {
-  // Flattened top to bottom and widening a little to a square tip.
-  vec3 s = q - vec3(0.0, 0.36, -0.34);
-  s = rotX(s, 0.3);
+// ---- tail ----
+// Short and rounded, like a lovebird's: soft seafoam teal with pale edges, green where it meets the rump.
+vec3 tailQ(vec3 q) {
+  vec3 s = rotX(q - vec3(0.0, 0.38, -0.32), 0.38);
   s.y *= 2.4;
-  s.x *= mix(1.0, 0.75, clamp(-s.z / 0.42, 0.0, 1.0));
-  return sdRoundCone(s, vec3(0.0), vec3(0.0, 0.0, -0.44), 0.11, 0.11) / 2.1;
+  s.x *= mix(1.0, 0.85, clamp(-s.z / 0.36, 0.0, 1.0));
+  return s;
+}
+float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.36), 0.12, 0.1) / 2.2; }
+vec3 tailCol(vec3 q) {
+  vec3 s = tailQ(q);
+  vec3 c = mix(C_GREEN, C_TEAL, crisp(0.14, -s.z));
+  return mix(c, C_TEALEDGE, crisp(0.1, abs(s.x)) * crisp(0.14, -s.z));
 }
 
+// Zygodactyl feet: two toes forward and two back, curled round the ground like a perch.
 float dLeg(vec3 q, float side) {
   q.x *= side;
-  float d = sdCapsule(q, vec3(0.1, 0.3, 0.03), vec3(0.112, 0.03, 0.06), 0.016);
-  vec3 f = vec3(0.112, 0.014, 0.06);
-  d = min(d, sdCapsule(q, f, vec3(0.065, 0.01, 0.15), 0.01));
-  d = min(d, sdCapsule(q, f, vec3(0.118, 0.01, 0.17), 0.01));
-  d = min(d, sdCapsule(q, f, vec3(0.17, 0.01, 0.14), 0.01));
-  d = min(d, sdCapsule(q, f, vec3(0.108, 0.01, -0.04), 0.01));
+  float d = sdCapsule(q, vec3(0.1, 0.3, 0.03), vec3(0.11, 0.05, 0.05), 0.026);
+  vec3 f = vec3(0.11, 0.03, 0.05);
+  d = min(d, sdCapsule(q, f, vec3(0.07, 0.02, 0.16), 0.02));
+  d = min(d, sdCapsule(q, f, vec3(0.15, 0.02, 0.16), 0.02));
+  d = min(d, sdCapsule(q, f, vec3(0.075, 0.02, -0.05), 0.019));
+  d = min(d, sdCapsule(q, f, vec3(0.145, 0.02, -0.05), 0.019));
   return d;
 }
 
 // Hat in head rest space: a floppy red cone that bends back, a fur brim and a pom-pom,
 // modelled for a smaller head and drawn HAT_S times larger.
-const float HAT_S = 1.1;
-vec3 hatQ(vec3 q) { return (q - vec3(0.0, 1.19, 0.075)) / HAT_S + vec3(0.0, 1.12, 0.08); }
+const float HAT_S = 1.16;
+vec3 hatQ(vec3 q) { return (q - vec3(0.0, 1.21, 0.075)) / HAT_S + vec3(0.0, 1.12, 0.08); }
 float dHatRed(vec3 q) {
   q = hatQ(q);
   float c1 = sdRoundCone(q, vec3(0.0, 1.1, 0.07), vec3(0.0, 1.36, -0.08), 0.2, 0.07);
@@ -259,8 +327,7 @@ float map(vec3 p) {
   return d;
 }
 
-// Closed-lid colour over an eye: the orange of the face, with a dark lash line on the lid's edge.
-// The lid is always face orange, even where the eye's top pokes into the grey band.
+// Closed-lid colour over an eye: the white of the eye-ring, with a dark lash line on the lid's edge.
 vec3 eyeMat(vec3 q, out float kind) {
   vec3 r = q - eyeCentre(q);
   // The lid line drops with lid, and tilt slants it down towards the back of the eye (sad).
@@ -268,14 +335,14 @@ vec3 eyeMat(vec3 q, out float kind) {
   kind = 1.0;
   vec3 col = C_EYE;
   if (uJoy > 0.01) {
-    // Happy: the eye shuts into an upward arc, "^", drawn as a dark line on orange.
+    // Happy: the eye shuts into an upward arc, "^", drawn as a dark line on the white lid.
     float u = r.z / EYE_R, v = r.y / EYE_R;
     float arc = abs(v - (0.15 - 0.75 * u * u));
-    vec3 shut = mix(C_ORANGE, C_EYE, smoothstep(0.3, 0.16, arc) * step(abs(u), 0.95));
+    vec3 shut = mix(C_RING, C_EYE, smoothstep(0.3, 0.16, arc) * step(abs(u), 0.95));
     kind = mix(1.0, 0.0, step(0.5, uJoy));
     return mix(col, shut, step(0.5, uJoy));
   }
-  if (r.y > edge) { kind = 0.0; return mix(C_ORANGE, C_EYE, smoothstep(0.014, 0.004, r.y - edge)); }
+  if (r.y > edge) { kind = 0.0; return mix(C_RING, C_EYE, smoothstep(0.014, 0.004, r.y - edge)); }
   return col;
 }
 
@@ -286,25 +353,25 @@ float mapMat(vec3 p, out vec4 mat) {
   float db = dBody(qb), dh = dHead(qh);
   float h = sminK(db, dh, 0.13);
   float d = mix(dh, db, h) - 0.13 * h * (1.0 - h);
-  vec3 col = mix(headPlumage(qh), plumage(qb), h);
+  // A narrow colour seam at the neck keeps the olive nape from smearing into the green back.
+  vec3 col = mix(headPlumage(qh), plumage(qb), smoothstep(0.46, 0.54, h));
   float kind = 0.0;
 
   float dt = dTail(qt);
-  h = sminK(d, dt, 0.05); col = mix(C_TAIL, col, h); d = mix(dt, d, h) - 0.05 * h * (1.0 - h);
+  h = sminK(d, dt, 0.05); col = mix(tailCol(qt), col, h); d = mix(dt, d, h) - 0.05 * h * (1.0 - h);
 
+  // The wing's colours meet the body on a crisp line, so a folded wing does not look see-through.
   float dw = dWing(qwl, 1.0, sl);
-  h = sminK(d, dw, 0.035); col = mix(wingCol(qwl, 1.0, sl), col, h); d = mix(dw, d, h) - 0.035 * h * (1.0 - h);
+  h = sminK(d, dw, 0.035); col = mix(wingCol(qwl, 1.0, sl), col, smoothstep(0.42, 0.58, h)); d = mix(dw, d, h) - 0.035 * h * (1.0 - h);
   dw = dWing(qwr, -1.0, sr);
-  h = sminK(d, dw, 0.035); col = mix(wingCol(qwr, -1.0, sr), col, h); d = mix(dw, d, h) - 0.035 * h * (1.0 - h);
+  h = sminK(d, dw, 0.035); col = mix(wingCol(qwr, -1.0, sr), col, smoothstep(0.42, 0.58, h)); d = mix(dw, d, h) - 0.035 * h * (1.0 - h);
 
   float dl = min(dLeg(qll, 1.0), dLeg(qlr, -1.0));
   h = sminK(d, dl, 0.03); col = mix(C_LEG, col, h); kind = h < 0.5 ? 3.0 : kind; d = mix(dl, d, h) - 0.03 * h * (1.0 - h);
 
   float du = dBeakUp(qh), dlo = dBeakLo(qbl);
-  if (min(du, dlo) < d) {
-    col = C_BEAK;
-    d = min(du, dlo); kind = 2.0;
-  }
+  if (du < d) { d = du; col = beakCol(qh); kind = 2.0; }
+  if (dlo < d) { d = dlo; col = C_BEAKLO; kind = 2.0; }
   float dm = dMouth(qh);
   if (dm < d) { d = dm; col = C_MOUTH; kind = 2.0; }
   float de = dEyes(qh);
