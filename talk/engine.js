@@ -196,6 +196,8 @@ export function listen(lang, onText = () => {}) {
   const R = Recognition();
   if (!R || asrBroken) return { stop: async () => null };
   let finals = '', interim = '', failed = false, ended = false, done;
+  const confs = [];
+  eng.asrConf = null;
   const over = new Promise((r) => { done = r; });
   let rec;
   try {
@@ -208,7 +210,7 @@ export function listen(lang, onText = () => {}) {
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i], text = r[0]?.transcript ?? '';
-        if (r.isFinal) finals += ` ${text}`; else interim += ` ${text}`;
+        if (r.isFinal) { finals += ` ${text}`; if (r[0]?.confidence > 0) confs.push(r[0].confidence); } else interim += ` ${text}`;
       }
       onText(`${finals} ${interim}`.trim());
     };
@@ -230,6 +232,8 @@ export function listen(lang, onText = () => {}) {
       // The last words arrive after stop(); give the recogniser a moment, then go on without it.
       await Promise.race([over, sleep(2)]);
       if (!ended) abort();
+      // How sure the recogniser was: it guesses the expected words, so a low value means unclear speech.
+      eng.asrConf = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : null;
       return failed ? null : `${finals} ${interim}`.trim();
     },
   };

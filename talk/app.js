@@ -246,20 +246,20 @@ async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
   said.textContent = t('Listening back…');
   const take = rec.stop();
   const transcript = asr ? await g(asr.stop()) : null;
-  return { ...take, transcript };
+  return { ...take, transcript, conf: asr ? eng.asrConf : null };
 }
 
 const goalFor = (goal) => ({ ...goal, rate: goal.rate ? Math.round(goal.rate * DIFFICULTY[diff()].rate * 10) / 10 : undefined });
 
 // Scores a recorded take and books it.
-function scoreIt(item, goal, { samples, sr, transcript }) {
+function scoreIt(item, goal, { samples, sr, transcript, conf = null }) {
   const focus = new Set(goal.focus ?? []);
   const m = measure(samples, sr, { pitch: true, sib: focus.has('sib') });
   // An empty transcript with clear sound means the recogniser failed, not the speaker.
   // Nothing voiced: no words to check, so none turn red. An empty transcript with clear sound means
   // the recogniser failed, not the speaker.
   const cmp = !m.voiced || transcript === null || transcript === '' ? null : compare(item.text, transcript, { reps: goal.reps ?? 1, alts: item.alts ?? {} });
-  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp, ctx: { pairTip: item.tip } });
+  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp, ctx: { pairTip: item.tip, conf } });
   recordTake(stats, { score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? res.rate : null, hits: cmp?.hits ?? 0, skill: goal.skill });
   // A tongue twister counts for the speed badge once its words were right.
   if (goal.need && res.rate && res.stars && (!cmp || cmp.accuracy >= 0.8)) stats.fast = Math.max(stats.fast, Math.floor(res.rate * 10) / 10);

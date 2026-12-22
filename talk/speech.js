@@ -424,7 +424,16 @@ export function scoreTake({ text, lang = 'sk', goal = {}, m, cmp = null, ctx = {
   const reps = goal.reps ?? 1, want = (res.want = syllables(text, lang) * reps);
   if (cmp) {
     const of = cmp.per.length, n = cmp.per.filter((x) => x === 1).length;
-    add('words', cmp.accuracy, 0.35, { ok: cmp.accuracy >= 0.85, key: 'Words: {n} of {of} right', vars: { n, of } });
+    // The recogniser guesses the expected words, so badly said words still come back right; its
+    // confidence is the only sign of that. Unknown (0 or missing) counts as sure.
+    const sure = ctx.conf > 0 ? clamp01((ctx.conf - 0.5) / 0.35) : 1;
+    res.unclear = cmp.accuracy >= 0.85 && sure < 0.8;
+    add('words', cmp.accuracy * (0.4 + 0.6 * sure), 0.35, res.unclear
+      ? { ok: false, key: 'Words: recognised, but not clearly ({n} % sure)', vars: { n: Math.round(ctx.conf * 100) } }
+      : { ok: cmp.accuracy >= 0.85, key: 'Words: {n} of {of} right', vars: { n, of } });
+  } else {
+    // Without a transcript nothing here hears the sounds themselves, so the take earns one star at most.
+    add('words', 0, 0, { ok: false, key: 'Pronunciation not checked: the word check gave nothing' });
   }
   if (!cmp || cmp.accuracy >= 0.5) res.rate = want / m.talk;
   if (goal.rate && res.rate !== null) {
@@ -482,6 +491,7 @@ export function scoreTake({ text, lang = 'sk', goal = {}, m, cmp = null, ctx = {
   let score = ws ? total / ws : 0;
   // Tongue twisters: speed counts only once the words are right.
   if (goal.need && cmp && cmp.accuracy < goal.need) score = Math.min(score, 0.6);
+  if (!cmp || res.unclear) score = Math.min(score, 0.6);
   Object.assign(res, { score, stars: stars(score) });
   return { ...res, tip: tipFor({ ...res, m, cmp }, goal, ctx) };
 }
@@ -505,6 +515,7 @@ export function tipFor(res, goal = {}, ctx = {}) {
       return { key: 'Some words got lost. Say every sound and don\'t swallow the endings.', ...extra };
     }
   }
+  if (res.unclear) return { key: 'The words came through, but not clearly. Slow down and open your mouth on every vowel.', ...(ctx.pairTip ? { extra: ctx.pairTip } : {}) };
   const weakest = (keys) => keys.filter((k) => parts[k] < 0.8 && res.weights?.[k] !== 0).sort((a, b) => parts[a] - parts[b])[0];
   const worst = weakest([...focus]) ?? weakest(Object.keys(parts).filter((k) => !focus.has(k) && k !== 'words'));
   const sib = res.sib ?? {};
@@ -521,6 +532,6 @@ export function tipFor(res, goal = {}, ctx = {}) {
       if (sib.kind === 'place') return { key: 'Make {a} and {b} clearly different: tongue forward and a smile for {a}, tongue back and lips pushed out for {b}.', vars: { a: sib.a, b: sib.b }, ...(ctx.pairTip ? { extra: ctx.pairTip } : {}) };
       return { key: 'Your s and sh sounds were weak: teeth together, tongue forward, a sharp stream of air.' };
     case 'pause': return Math.max(0, ...m.pauses.map((p) => p.len)) > 1.6 ? { key: 'The pauses were too long: keep the thread of the sentence.' } : { key: 'Pause briefly at commas and full stops, and take a breath.' };
-    default: return { key: 'Excellent: clear, steady and right on target.' };
+    default: return cmp ? { key: 'Excellent: clear, steady and right on target.' } : { key: "Listen back with ▶ Kiko, then me: without the word check I can't judge your pronunciation." };
   }
 }

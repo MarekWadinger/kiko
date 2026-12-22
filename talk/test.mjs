@@ -385,8 +385,21 @@ await test('a synthetic take runs end to end through measure and score', () => {
   const text = 'Kŕdeľ ďatľov učí koňa ďobať.'; // 10 syllables
   const m = measure(speech({ sec: 2.5, rate: 4 }), SR);
   near(m.syl, 10, 1, 'syllables');
-  const r = scoreTake({ text, goal: { rate: 4, mode: 'min' }, m });
+  const r = scoreTake({ text, goal: { rate: 4, mode: 'min' }, m, cmp: compare(text, text) });
   assert.ok(r.score > 0.8, `score ${r.score}`);
+  // Without the word check nothing hears the sounds, so a take earns one star at most.
+  assert.ok(scoreTake({ text, goal: { rate: 4, mode: 'min' }, m }).stars <= 1);
+});
+
+await test('words the recogniser was unsure of cost points even when they came back right', () => {
+  const text = 'Kŕdeľ ďatľov učí koňa ďobať.';
+  const m = measure(speech({ sec: 2.5, rate: 4 }), SR);
+  const sure = scoreTake({ text, goal: { rate: 4, mode: 'min' }, m, cmp: compare(text, text), ctx: { conf: 0.95 } });
+  const unsure = scoreTake({ text, goal: { rate: 4, mode: 'min' }, m, cmp: compare(text, text), ctx: { conf: 0.55 } });
+  assert.ok(unsure.score < sure.score - 0.15, `${unsure.score} vs ${sure.score}`);
+  assert.equal(unsure.verdicts.words.ok, false);
+  assert.ok(unsure.stars <= 1, 'an unsure take earns one star at most');
+  assert.match(unsure.tip.key, /not clearly/);
 });
 
 // ---------- course ----------
