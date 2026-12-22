@@ -329,6 +329,39 @@
   // A smaller Kiko on phones, so both apps show without scrolling far.
   if (matchMedia('(max-width: 900px)').matches) document.getElementById('kiko').setAttribute('size', '170');
 </script>
+<script type="module">
+  // Kiko's showreel: after flying in, he plays his habits and moods in a shuffled order with short
+  // idle pauses between, like a real bird. Reduced motion keeps him still; a hidden tab pauses him.
+  const kiko = document.getElementById('kiko');
+  const SCENES = [
+    ['idle', 'tilt'], ['idle', 'look'], ['happy', 'bob'], ['sing', 3200], ['idle', 'preen'], ['idle', 'stretch'],
+    ['idle', 'eat'], ['idle', 'headrub'], ['idle', 'poof'], ['idle', 'bath'], ['happy', 'dance'], ['think', 2600],
+    ['wave', 'wave'], ['idle', 'hop'], ['cozy', 3000], ['happy', 'cheer'], ['idle', 'flap'], ['idle', 'nod'],
+  ];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const visible = () => document.visibilityState === 'visible' ? Promise.resolve()
+    : new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
+  const shuffled = () => SCENES.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    await customElements.whenDefined('kiko-bird');
+    kiko.setAttribute('calm', '');  // the showreel replaces his random habits, so they never overlap
+    kiko.setAttribute('mood', 'idle');
+    await kiko.play('fly-in');
+    await kiko.play('wave');
+    let last;
+    for (;;) {
+      for (const [mood, act] of shuffled()) {
+        if (act === last) continue;
+        await visible();
+        await wait(1500 + Math.random() * 2000);
+        kiko.setAttribute('mood', mood);
+        if (typeof act === 'number') await wait(act); else await kiko.play(act);
+        kiko.setAttribute('mood', 'idle');
+        last = act;
+      }
+    }
+  }
+</script>
 <script>
   // Set to the Buy Me a Coffee page, e.g. 'https://buymeacoffee.com/yourname'. Empty hides every coffee link.
   const COFFEE_URL = '';
