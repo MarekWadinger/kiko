@@ -90,6 +90,7 @@ const vec3 C_YELLOW = vec3(1.0, 0.81, 0.18);
 const vec3 C_ORANGE = vec3(0.98, 0.52, 0.18);
 const vec3 C_MASK = vec3(0.56, 0.37, 0.19);
 const vec3 C_TEAL = vec3(0.435, 0.71, 0.647);
+const vec3 C_TEAL2 = vec3(0.33, 0.60, 0.54);
 const vec3 C_PRIMARY = vec3(0.42, 0.47, 0.40);
 const vec3 C_EDGE = vec3(0.84, 0.86, 0.83);
 const vec3 C_RING = vec3(0.99, 0.98, 0.96);
@@ -296,14 +297,17 @@ float dTailFeather(vec3 s, float l, float hw, float bow) {
   float t = clamp(-s.z / (2.0 * l), 0.0, 1.0);
   return sdEllipsoid(vec3(s.x - bow * hw * t, s.y, s.z + l), vec3(hw * mix(1.15, 0.75, t), 0.03, l));
 }
-float dTail(vec3 q) {
+// outer is 1 where the outer pair is nearer than the middle feather, so they can take a darker teal.
+float dTailId(vec3 q, out float outer) {
   vec3 s = tailS(q);
-  float d = dTailFeather(s, 0.33, 0.09, 0.0);
+  float dm = dTailFeather(s, 0.33, 0.09, 0.0);
   // The outer pair sit just under the middle one, bowed in towards it and a step shorter.
   vec3 o = rotY(vec3(abs(s.x), s.y + 0.02, s.z) - vec3(0.13, 0.0, 0.0), -0.05);
-  d = min(d, dTailFeather(o, 0.28, 0.08, -0.5));
-  return d * 0.85;
+  float dp = dTailFeather(o, 0.28, 0.08, -0.5);
+  outer = crisp(0.0, dm - dp);
+  return min(dm, dp) * 0.85;
 }
+float dTail(vec3 q) { float outer; return dTailId(q, outer); }
 
 // Zygodactyl feet: two toes forward and two back, curled round the ground like a perch.
 float dLeg(vec3 q, float side) {
@@ -380,8 +384,9 @@ float mapMat(vec3 p, out vec4 mat) {
   col = mix(col, C_CERE, smoothstep(0.016, 0.012, du) * step(0.8, qh.y) * (1.0 - smoothstep(0.4, 0.6, h)));
   float kind = 0.0;
 
-  float dt = dTail(qt);
-  h = sminK(d, dt, 0.1); col = mix(mix(col, C_TEAL, crisp(0.45, tailT(qt))), col, smoothstep(0.47, 0.53, h)); d = mix(dt, d, h) - 0.1 * h * (1.0 - h);
+  float outer;
+  float dt = dTailId(qt, outer);
+  h = sminK(d, dt, 0.1); col = mix(mix(col, mix(C_TEAL, C_TEAL2, outer), crisp(0.45, tailT(qt))), col, smoothstep(0.47, 0.53, h)); d = mix(dt, d, h) - 0.1 * h * (1.0 - h);
 
   // The wing's colours meet the body on a crisp line, so a folded wing does not look see-through.
   float dw = dWing(qwl, 1.0, sl);
