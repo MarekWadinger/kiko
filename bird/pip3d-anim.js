@@ -441,24 +441,30 @@ Object.assign(ACTIONS, {
 // n quick pulses between lo and hi from t0, period per pulse, as keys (no closing key).
 const pulses = (t0, n, period, lo, hi) => Array.from({ length: n }, (_, i) => [[t0 + i * period, hi, 'sine'], [t0 + (i + 0.5) * period, lo, 'sine']]).flat();
 
+// Peck times of the eat clip: two runs of three with a pause between.
+const PECKS = [0.62, 0.9, 1.18, 1.6, 1.88, 2.16];
+
 Object.assign(ACTIONS, {
-  // A seed treat: bows to pick it up, sits back and cracks it with quick little chews while husks
-  // fly off to both sides, swallows, then a happy bob. mascot.js draws the seed (seed: picked up,
-  // eaten) and the husks (bits: launch time and velocity from the beak tip, in boxes per second).
+  // Pecking at a pile of seeds (sunflower, linseed and pumpkin) on the ground: bows over it and pecks
+  // in two quick runs, each peck throwing husks and bits out to all sides, then sits back up.
+  // mascot.js draws the pile (pile: fade in from, in by, fade out from, gone by) and the bits (bits:
+  // launch time and velocity from the pile, in boxes per second).
   eat: {
-    dur: 3.4, mood: 0,
-    seed: [0.5, 2.25],
-    bits: { from: 'beakTip', kind: 'husk', list: [[1.05, -0.42, -0.5], [1.1, 0.38, -0.62], [1.45, -0.3, -0.7], [1.5, 0.5, -0.45], [1.85, -0.5, -0.55], [1.9, 0.33, -0.66], [2.2, -0.36, -0.4]] },
+    dur: 3.2, mood: 0,
+    pile: [0, 0.25, 2.75, 3.1],
+    bits: { from: 'pile', kind: 'husk', list: PECKS.flatMap((t, i) => [
+      [t, -0.55 - 0.1 * (i % 3), -0.95 + 0.08 * (i % 2)],
+      [t + 0.01, 0.5 + 0.12 * (i % 2), -1.05 + 0.1 * (i % 3)],
+      [t + 0.02, i % 2 ? 0.16 : -0.2, -1.35],
+    ]) },
     tracks: {
-      'body.rx': env(0.05, 0.42, 0.58, 0.95, 40),
-      'root.sy': env(0.05, 0.42, 0.58, 0.95, -0.04),
-      'head.rx': [[0, 0], [0.42, 36], [0.58, 36], [0.95, -6], [2.2, -6], [2.45, -10], [2.5, 0], ...pulses(2.55, 3, 0.24, 0, 0), [3.4, 0]],
-      'head.ty': [[0, 0], [0.42, -0.05], [0.58, -0.05], [0.95, 0], [2.25, 0], [2.35, 0.035, 'out'], [2.5, 0], ...pulses(2.55, 3, 0.24, 0, -0.045), [3.4, 0]],
-      'head.rz': [[0, 0], [1.0, 0], ...pulses(1.0, 5, 0.24, -4, 5), [2.2, 0], [3.4, 0]],
-      beak: [[0, 0], [0.3, 0], [0.42, 0.45, 'out'], [0.52, 0], [1.0, 0], ...pulses(1.0, 10, 0.12, 0, 0.32), [2.2, 0], [3.4, 0]],
-      'eyes.lid': env(0.9, 1.05, 2.2, 2.35, 0.25),
-      'eyes.joy': [[0, 0], [2.5, 0], [2.55, 1], [3.25, 1], [3.3, 0]],
-      'tail.rx': env(0.05, 0.42, 0.58, 0.95, 18),
+      'body.rx': env(0.05, 0.45, 2.3, 2.7, 38),
+      'root.sy': env(0.05, 0.45, 2.3, 2.7, -0.04),
+      'tail.rx': env(0.05, 0.45, 2.3, 2.7, 18),
+      'head.rx': [[0, 0], [0.45, 28], ...PECKS.flatMap((t) => [[t - 0.1, 26], [t, 56, 'in'], [t + 0.14, 26, 'out']]), [2.3, 26], [2.7, 0], [3.2, 0]],
+      'head.ty': [[0, 0], [0.45, -0.03], ...PECKS.flatMap((t) => [[t - 0.1, -0.03], [t, -0.09, 'in'], [t + 0.14, -0.03, 'out']]), [2.3, -0.03], [2.7, 0], [3.2, 0]],
+      beak: [[0, 0], [0.45, 0], ...PECKS.flatMap((t) => [[t - 0.1, 0], [t - 0.03, 0.35], [t + 0.06, 0]]), [3.2, 0]],
+      'eyes.lid': env(0.4, 0.5, 2.3, 2.45, 0.2),
     },
   },
   // Bath: a dish of water appears, Kiko hops in, dips head and chest, flaps and shakes wildly with

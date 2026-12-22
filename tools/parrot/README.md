@@ -58,7 +58,7 @@ Actions play once (`await bird.play(name)`): `hop`, `flap`, `wave`, `cheer`, `sp
 | `headrub` | bows down and rubs the side of his head on the ground line, then a feather shake |
 | `bob` | the happy head-bob |
 | `poof` | cold: puffs up fat and ragged, shivers, shakes it off |
-| `eat` | picks up a seed (sunflower, linseed or pumpkin, at random), chews it while husks fly, then bobs |
+| `eat` | bows over a little pile of seeds (sunflower, linseed and pumpkin) and pecks into it in two quick runs; each peck throws husks and bits out to all sides, which fall and settle |
 | `bath` | hops into a water dish, dips, splashes, comes out wet and dark, shakes off fluffy |
 
 Flying (`flap`, `fly-in`) beats the wings about 10 times a second with whoosh marks by the near wing. `tilt` and `look` sometimes switch sides (the clip's `alt`, picked at random). Idle habits: `tilt`, `look`, `preen`, `stretch`, `headrub`, `poof`, `eat` and `bath` every 9-22 s; the `calm` attribute or reduced motion turns them off. Asleep, the bird fires a bubbling `chirp` event with each dream chirp, for the app to play a sound; it plays none itself.
