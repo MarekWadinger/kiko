@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const VOICE_TYPES = [
   { name: 'Bass', lo: 40, hi: 64, who: 'male', famous: 'Johnny Cash (bass-baritone), Barry White, Leonard Cohen',
     about: 'The lowest voice and the floor of every choir. A true bass is rare: most low male voices are bass-baritones.' },
-  { name: 'Baritone', lo: 43, hi: 67, who: 'male', famous: 'Frank Sinatra, Elvis Presley, Justin Bieber, Joe Cocker',
+  { name: 'Baritone', lo: 43, hi: 67, who: 'male', famous: 'Frank Sinatra, Elvis Presley, Michael Bublé, Joe Cocker',
     about: 'The most common male voice: warm in the middle with a solid low end. Most songs written for men sit right in it.' },
   { name: 'Tenor', lo: 48, hi: 72, who: 'male', famous: 'Bruno Mars, Ed Sheeran, Sam Smith, The Weeknd',
     about: 'The high male voice, bright and ringing at the top. Opera gives it most of the leading roles.' },
@@ -26,8 +26,12 @@ export const VOICE_TYPES = [
 ];
 // Kept for the range check's presets; a countertenor is a technique more than a natural range, so it is never guessed.
 export const VOICES = VOICE_TYPES.filter((v) => v.name !== 'Countertenor').map((v) => [v.name, v.lo, v.hi]);
+// By the middle of the range, since a beginner's range is narrower than the textbook one at both ends.
+// The rare types (bass, contralto) need a clearer lead before they're guessed.
+const RARE = new Set(['Bass', 'Contralto']);
+const typeGap = (v, lo, hi) => Math.abs((v.lo + v.hi) / 2 - (lo + hi) / 2) + (RARE.has(v.name) ? 1.5 : 0);
 export const voiceType = (lo, hi) => VOICE_TYPES.filter((v) => v.name !== 'Countertenor')
-  .reduce((b, v) => (Math.abs(v.lo - lo) + Math.abs(v.hi - hi) < Math.abs(b.lo - lo) + Math.abs(b.hi - hi) ? v : b));
+  .reduce((b, v) => (typeGap(v, lo, hi) < typeGap(b, lo, hi) ? v : b));
 export const voiceOf = (lo, hi) => voiceType(lo, hi).name;
 
 // [semitones, name, a song whose first two notes rise by that interval]

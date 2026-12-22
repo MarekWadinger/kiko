@@ -109,7 +109,7 @@ console.log('karaoke ok');
 const { tierOf, levelXP, scaleTol, levelOf: lvOf } = await import('./game.js');
 assert.equal(tierOf(1).name, 'Bronze'); assert.equal(tierOf(9).name, 'Silver'); assert.equal(tierOf(10).name, 'Gold'); assert.equal(tierOf(40).name, 'Diamond');
 assert.equal(lvOf(levelXP(10)).level, 10);
-assert.equal(scaleTol(50, 'easy'), 60, 'easy is capped below a half step');
+assert.equal(scaleTol(50, 'easy'), 50, 'easy never accepts more than half a half step');
 assert.equal(scaleTol(15, 'pro'), 10, 'pro has a floor');
 assert.equal(scaleTol(25, 'hard'), 18);
 console.log('tiers ok');
@@ -376,5 +376,6 @@ console.log('harmony ok');
   const sum = mergeSummary(A, ab);
   assert.equal(sum.xp, Math.round(ab.xp - A.xp)); assert.ok(sum.lessons > 0 && sum.days >= 2, 'B brought new lessons and two new days');
   assert.deepEqual(mergeSummary(ab, mergeStats(ab, B)), { xp: 0, lessons: 0, days: 0 }, 'a second sync reports nothing new');
+  assert.equal(mergeSummary({ xp: 0, lessons: { a: { stars: 1, best: 2 } }, days: {} }, { xp: 0, lessons: { a: { best: 2, stars: 1 } }, days: {} }).lessons, 0, 'key order alone is no change');
   console.log('sync ok');
 }

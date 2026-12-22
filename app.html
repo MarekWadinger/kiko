@@ -26,7 +26,7 @@
   :root {
     color-scheme: dark;
     --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
-    --fg: #eef0f5; --dim: #8b92a5; --faint: #5d6477;
+    --fg: #eef0f5; --dim: #8b92a5; --faint: #7f879b;
     --accent: #7c7cff; --accent-2: #a78bfa; --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%);
     --green: #3ddc84; --yellow: #ffc53d; --red: #ff5c5c; --gold: #ffcf5c;
     --r: 18px;
@@ -40,7 +40,7 @@
   #hud .bar { flex: 1; height: 6px; margin: 0; }
   #hud .bar div { height: 100%; border-radius: 3px; }
   #hudXp { color: var(--dim); font-variant-numeric: tabular-nums; }
-  #hudDiff { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); border: 1px solid var(--line-2); }
+  #hudDiff { min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); border: 1px solid var(--line-2); }
   .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
   .seg button { border: 0; background: none; padding: 10px 4px; border-radius: 10px; font-weight: 650; color: var(--dim); margin: 0; }
   .seg button.on { background: var(--grad); color: #fff; }
@@ -206,6 +206,8 @@
   #actQuiz { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; margin: 10px 0; }
   #actQuiz:empty, #actResult:empty, #actStage:empty { display: none; }
   #actQuiz button { padding: 18px 8px; font-weight: 600; }
+  #actBtns { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); z-index: 1; }
+  #actBtns:empty { display: none; }
   #actBtns button { flex: 1; min-width: 120px; padding: 15px; }
   .right { background: var(--green) !important; color: #04170c !important; border-color: transparent !important; }
   .wrong { background: var(--red) !important; color: #1d0404 !important; border-color: transparent !important; }
@@ -321,7 +323,8 @@
   .vt .split span { color: var(--dim); font-size: 13px; }
   .vt.mine b { color: var(--accent); }
 
-  .toast { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--gold); padding: 11px 18px; border-radius: 14px; z-index: 20; font-weight: 650; animation: pop .4s both; box-shadow: 0 10px 40px #0008; }
+  #toasts { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; }
+  .toast { background: var(--surface-2); border: 1px solid var(--gold); padding: 11px 18px; border-radius: 14px; z-index: 20; font-weight: 650; animation: pop .4s both; box-shadow: 0 10px 40px #0008; }
   .cf { position: fixed; top: -12px; width: 8px; height: 14px; z-index: 19; animation: fall 2.2s ease-in forwards; pointer-events: none; border-radius: 2px; }
   @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
   @media (prefers-reduced-motion: reduce) { .cf { display: none; } .stars .on, .toast { animation: none; } }
@@ -329,7 +332,7 @@
   .overlay { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 0%, #2a2470 0%, var(--bg) 60%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center; z-index: 30; }
   .overlay .hero { font-size: 56px; }
   .overlay button { font-size: 20px; padding: 18px 44px; border-radius: 18px; }
-  .overlay .lang-links button { font-size: 13px; padding: 4px 6px; background: none; border: 0; color: var(--dim); text-decoration: underline; }
+  .overlay .lang-links button { font-size: 13px; min-height: 44px; padding: 4px 10px; background: none; border: 0; color: var(--dim); text-decoration: underline; }
   [hidden] { display: none !important; }
   .meter { position: relative; height: 14px; border-radius: 7px; background: #1c2130; overflow: hidden; margin: 14px 0; }
   .meter i { position: absolute; inset: 0 auto 0 0; background: #3a4256; transition: width .05s; }
@@ -487,12 +490,12 @@
 </div>
 
 <nav class="tabs">
-  <button data-go="home" class="on"><span>☀️</span>Today</button>
-  <button data-go="course"><span>🗺️</span>Path</button>
-  <button data-go="songs"><span>🎄</span>Songs</button>
-  <button data-go="voice"><span>🎙️</span>Voice</button>
-  <button data-go="practice"><span>🎹</span>Practice</button>
-  <button data-go="progress"><span>📈</span>Progress</button>
+  <button data-go="home" class="on"><span aria-hidden="true">☀️</span>Today</button>
+  <button data-go="course"><span aria-hidden="true">🗺️</span>Path</button>
+  <button data-go="songs"><span aria-hidden="true">🎄</span>Songs</button>
+  <button data-go="voice"><span aria-hidden="true">🎙️</span>Voice</button>
+  <button data-go="practice"><span aria-hidden="true">🎹</span>Practice</button>
+  <button data-go="progress"><span aria-hidden="true">📈</span>Progress</button>
 </nav>
 
 <div id="act" class="act" hidden>
@@ -509,10 +512,12 @@
   </div>
 </div>
 
-<div id="start" class="overlay">
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<div id="start" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
   <sing-bird id="startPip" mood="wave" size="150"></sing-bird>
   <div class="eyebrow">Voice trainer</div>
-  <div class="hero">Sing</div>
+  <div class="hero" id="startTitle">Sing</div>
   <p class="lede">Find your voice type, train your pitch,<br>and watch yourself get better every day.</p>
   <button id="startBtn" class="go">Let's sing</button>
   <p class="small">Uses your microphone; nothing leaves this device.<br>Headphones help. On iPhone, turn off silent mode to hear the notes.</p>

@@ -45,10 +45,14 @@ eng.onNote = (s) => { bump(s.score >= 0.7); if (s.score >= 0.9) tally('perfect')
 // A short rising arpeggio for wins; played only on result screens so the mic never scores it.
 const fanfare = (notes = [72, 76, 79, 84]) => notes.forEach((m, i) => tone(m, now() + 0.05 + i * 0.11, 0.22, 0.22));
 
+// One toast at a time, announced to screen readers; later ones wait their turn.
+let toastQ = Promise.resolve();
 function toast(text) {
-  const el = h('div', { className: 'toast' }, text);
-  document.body.append(el);
-  setTimeout(() => el.remove(), 2600);
+  toastQ = toastQ.then(() => new Promise((done) => {
+    const el = h('div', { className: 'toast' }, text);
+    $('#toasts').append(el);
+    setTimeout(() => { el.remove(); done(); }, 2200);
+  }));
 }
 function confetti() {
   for (let i = 0; i < 40; i++) {
@@ -63,7 +67,7 @@ function checkBadges() {
   const won = newBadges(stats, {
     streak: streak(stats), span: settings.high - settings.low, level: levelOf(stats.xp).level,
   });
-  won.forEach((b, i) => setTimeout(() => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })), i * 900));
+  won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
   return won;
 }
 const diff = () => DIFFICULTY[settings.diff] ? settings.diff : 'normal';
@@ -267,21 +271,25 @@ function meter() {
 }
 // Seconds of continuous hiss: starts when the level rises above thr, ends after 0.8 s below it.
 // A voiced "zzz" counts too: phones turn a steady hiss down as background noise, but not a buzz with a pitch.
+// Ends by itself after 90 s, or with the "I stopped" button when room noise keeps it running.
 const hiss = (thr) => new Promise((r) => {
-  let start = null, quietSince = null;
+  let start = null, quietSince = null, last = now();
   const giveUp = now() + 8, show = meter();
+  $('#actBtns').replaceChildren(h('button', { onclick: () => { stop(); $('#actBtns').replaceChildren(); r(start === null ? 0 : last - start); } }, t('I stopped')));
   const stop = watch((t) => {
+    last = t;
+    if (start !== null && t - start > 90) { stop(); $('#actBtns').replaceChildren(); r(90); return; }
     const on = eng.rms > thr || eng.clarity >= 0.6;
     show(eng.rms, thr);
     if (start === null) {
       if (on) start = t;
-      else if (t > giveUp) { stop(); r(0); }
+      else if (t > giveUp) { stop(); $('#actBtns').replaceChildren(); r(0); }
       return;
     }
     $('#actBig').textContent = `${num(t - start, 1)} s`;
     if (on) quietSince = null;
     else if (quietSince === null) quietSince = t;
-    else if (t - quietSince > 0.8) { stop(); r(quietSince - start); }
+    else if (t - quietSince > 0.8) { stop(); $('#actBtns').replaceChildren(); r(quietSince - start); }
   });
 });
 
@@ -307,7 +315,7 @@ async function hissCalibrate(g, label = '') {
   }
   settings.hissThr = Math.sqrt(faint * room);
   persist();
-  const db = (x) => Math.round(20 * Math.log10(x));
+  const db = (x) => (x > 0 ? Math.round(20 * Math.log10(x)) : "–");
   act({ title, step: label, text: t('Saved for this device: your hiss counts down to {thr} dB (room {room} dB, faintest hiss {faint} dB).', { thr: db(settings.hissThr), room: db(room), faint: db(faint) }) });
   await g(buttons(t('Continue')));
 }
@@ -373,6 +381,7 @@ const STEPS = {
     eng.tol = tolFor(40);
     const [r] = await g(phrase([m], 5, { listen: false }));
     recordNote(stats, m, r.score, r.cents);
+    if (r.score >= 0.7) tally('steady'); // a held, in-tune hum is a steady tone
     if (first) gain(10);
     act({ title: t('Hum'), step: label, text: `${t('{pct} of the time on {note}.', { pct: pct(r.score), note: midiName(m) })} ${r.cents !== null ? t('On average {n}¢ off.', { n: Math.round(r.cents) }) : t("I didn't hear the hum: check the level bar in Practice.")}` });
   },
@@ -657,7 +666,7 @@ async function singCutoff(g, label) {
   await g(buttons(t('I stopped')));
   stop();
   eng.minRms = saved;
-  const db = (x) => Math.round(20 * Math.log10(x));
+  const db = (x) => (x > 0 ? Math.round(20 * Math.log10(x)) : "–");
   if (heard.length < 20) {
     act({ title, step: label, text: t("I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone.") });
     return g(buttons(t('Continue')));
@@ -774,6 +783,7 @@ async function singAlong(g, sg) {
     const notes = sg.notes.map((n) => ({ ...n, m: n.m + key, w: n.w === '_' ? '~' : n.w })), beat = 60 / sg.bpm / settings.kSpeed;
     eng.view = { lo: Math.min(...notes.map((n) => n.m)) - 3, hi: Math.max(...notes.map((n) => n.m)) + 3 };
     eng.tol = tolFor(50);
+    combo = 0; $('#combo').textContent = ''; // each step counts its own combo
     const r = await [null, humNotes, echoLines, echoLines, singSong][tier](g, sg, notes, beat, tier);
     showResult({ ...r, lesson: { id: TIER_ICON[tier], title: `${sg.title} · ${t(TIER_NAME[tier])}` } });
     // 0 next tier, 1 again, 2 done
@@ -866,7 +876,7 @@ function songCard(sg, note = '') {
     h('i', { className: stats.lessons[tierId(sg.id, n)]?.stars ? 'on' : n === next ? 'next' : '' })));
   return h('button', { className: 'match song split pick', onclick: () => run((g) => singAlong(g, sg)) },
     h('div', {}, h('b', {}, sg.title, h('span', { className: `lvl l${lv}` }, t(LEVEL_NAME[lv]))), h('small', {}, note || t(sg.note || sg.by)),
-      h('small', { className: 'tiernext' }, rungs, t('Next: {title}', { title: t(TIER_NAME[next]) }))),
+      h('small', { className: 'tiernext' }, rungs, [1, 2, 3, 4].every((n) => stats.lessons[tierId(sg.id, n)]?.stars) ? t('Sing it again') : t('Next: {title}', { title: t(TIER_NAME[next]) }))),
     h('div', { className: 'key' }, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : '▶', h('small', {}, st ? t('best {pct}', { pct: pct(st.best) }) : '')));
 }
 const MOOD_NAME = { christmas: '🎄 Christmas', calm: '🌙 Calm', upbeat: '🎉 Upbeat', kids: '🧸 Kids', slovak: '🇸🇰 Slovak' };
@@ -920,10 +930,13 @@ function setRange(lo, hi) {
 
 function rangeCheck() {
   run(async (g) => {
+    act({ title: t('Range check'), text: t('Getting the microphone ready…') });
+    await g(micReady());
     const found = {};
     for (const [key, text] of [['lo', 'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.'],
       ['hi', 'Now your highest comfortable note: no straining, no shouting. Hold it for a second.']]) {
       act({ title: t('Range check'), step: key === 'lo' ? '1/2' : '2/2', stage: true, text: t(text) });
+      $('#actBig').textContent = '';
       let hold = null;
       const stop = watch((t) => {
         const c = eng.current;
@@ -943,8 +956,9 @@ function rangeCheck() {
     act({ title: t('Range check'), progress: 1, text: ok ? t('Your range: {lo} to {hi}. That sounds like a {voice}. Exercises now fit it.', { lo: midiName(found.lo), hi: midiName(found.hi), voice: t(voiceOf(found.lo, found.hi)).toLowerCase() })
       : t("I couldn't hear both ends clearly (they need to be at least a fifth apart). Try again, or pick your voice type:") });
     $('#actQuiz').append(...VOICES.map(([name, lo, hi]) => h('button', { onclick: () => { setRange(lo, hi); $('#actText').textContent = t('Saved: {name}, {lo} to {hi}.', { name: t(name), lo: midiName(lo), hi: midiName(hi) }); } }, `${t(name)} ${midiName(lo)}–${midiName(hi)}`)));
-    gain(10);
-    if (await g(buttons(t('See my voice type'), t('Done'))) === 0) { closeAct(); goTab('voice'); }
+    if (ok) gain(10);
+    const c = await g(buttons(...(ok ? [] : [t('Try again')]), t('See my voice type'), t('Done'))) + (ok ? 1 : 0);
+    if (c === 0) { closeAct(); rangeCheck(); } else if (c === 1) { closeAct(); goTab('voice'); }
   });
 }
 
@@ -1029,7 +1043,7 @@ function renderHud() {
   $('#hudBar').style.background = tier.color;
   $('#hudXp').textContent = `${num(stats.xp)} XP`;
   $('#hudDiff').textContent = t(DIFFICULTY[diff()].name);
-  document.querySelectorAll('#diffPick button').forEach((b) => b.classList.toggle('on', b.dataset.diff === diff()));
+  document.querySelectorAll('#diffPick button').forEach((b) => { b.classList.toggle('on', b.dataset.diff === diff()); b.setAttribute('aria-pressed', b.dataset.diff === diff()); });
   $('#diffAbout').textContent = t(DIFFICULTY[diff()].about);
 }
 function setDiff(d) {
@@ -1048,9 +1062,16 @@ let greeted = false;
 function greet(today, st) {
   if (greeted) return;
   greeted = true;
+  // A streak that ended yesterday: the one that ran up to the day before.
+  const before = new Date(); before.setDate(before.getDate() - 2);
+  const lost = st ? 0 : streak(stats, before);
   const msg = today >= GOAL ? t('Goal done! Sing a carol just for fun?') : st ? tn(st, "{n}-day streak! Let's keep it going.", "{n}-day streak! Let's keep it going.")
+    : lost > 1 ? tn(lost, "Your {n}-day streak ended. Let's start a new one today!", "Your {n}-day streak ended. Let's start a new one today!")
     : t(FESTIVE ? "Hi, I'm Pip! Let's sing some carols." : "Hi, I'm Pip! Ready to sing?");
-  setTimeout(() => { $('#homePip').say(msg, 4000); setTimeout(() => $('#homePip').setAttribute('mood', 'idle'), 4000); }, 700);
+  setTimeout(() => {
+    if (lost > 1) $('#homePip').setAttribute('mood', 'sad');
+    $('#homePip').say(msg, 4000); setTimeout(() => $('#homePip').setAttribute('mood', 'idle'), 4000);
+  }, 700);
 }
 function renderHome() {
   const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats), tier = tierOf(lv.level);
@@ -1111,7 +1132,8 @@ function renderCourse() {
         if (l === next) n.prepend(h('b', { className: 'start' }, t('START')), pip(60, 'idle'));
         return n;
       }), (() => {
-        const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : '🎄', t('Sing along: {title}', { title: cp.title }), () => run((g) => singAlong(g, cp)));
+        const open = u.lessons.every((l) => stats.lessons[l.id]?.stars);
+        const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : open ? '🎄' : '🔒', open ? t('Sing along: {title}', { title: cp.title }) : t('Finish all lessons of this unit first.'), () => run((g) => singAlong(g, cp)), !open);
         n.append(h('em', {}, t('Checkpoint: {title}', { title: cp.title })));
         return n;
       })()));
@@ -1188,8 +1210,8 @@ function songList(lo, hi) {
     .sort((p, q) => Math.abs(p.fit.key) - Math.abs(q.fit.key) || Math.abs(p.fit.octave) - Math.abs(q.fit.octave));
   const stretch = SONGS.filter((sg) => !songFit(lo, hi, sg[2], sg[3])).map((sg) => ({ sg, need: sg[3] - sg[2] - (hi - lo) })).sort((p, q) => p.need - q.need).slice(0, 3);
   // "Original key" or "Up 2"; the details go on the small line under it.
-  const keyText = ({ key }) => (key === 0 ? t('Original key') : t(key > 0 ? 'Up {n}' : 'Down {n}', { n: Math.abs(key) }));
-  const keyNote = ({ key, octave }, a, b) => [key ? tn(Math.abs(key), 'half step', 'half steps') : '', octave > 0 ? t('octave up') : octave < 0 ? t('octave down') : '', range(a, b)].filter(Boolean).join(' · ');
+  const keyText = ({ key }) => (key === 0 ? t('Original key') : key > 0 ? tn(key, 'Up {n} half step', 'Up {n} half steps') : tn(-key, 'Down {n} half step', 'Down {n} half steps'));
+  const keyNote = ({ octave }, a, b) => [octave > 0 ? t('octave up') : octave < 0 ? t('octave down') : '', range(a, b)].filter(Boolean).join(' · ');
   return [
     ...(fits.length ? fits.map(({ sg: [title, artist, a, b], fit }) => h('div', { className: 'match song split' },
       h('div', {}, h('b', {}, title), h('div', { className: 'hint' }, artist)), h('div', { className: 'key' }, keyText(fit), h('small', {}, keyNote(fit, a, b)))))
@@ -1254,7 +1276,7 @@ function renderVoice() {
 
 function renderProgress() {
   const lv = levelOf(stats.xp), totalStars = LESSONS.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0);
-  const minutes = Math.round(Object.values(stats.days).reduce((s, d) => s + (d.sec ?? 0), 0) / 60);
+  const minutes = Math.ceil(Object.values(stats.days).reduce((s, d) => s + (d.sec ?? 0), 0) / 60);
   const breathBest = Math.max(0, ...stats.breath.map((b) => b[1]));
   const tile = (v, label) => h('div', { className: 'tile' }, h('b', {}, v), h('span', {}, label));
   const tierNow = tierOf(lv.level);
@@ -1285,7 +1307,7 @@ function renderProgress() {
     return h('div', { className: `badge${k ? '' : ' locked'}`, style: tier ? `--tier:${tier.color}` : '' },
       h('i', {}, b.icon), h('b', {}, k ? badgeName(b, k) : t(b.name)),
       h('span', { className: 'pips' }, ...TIERS.map((x, j) => h('span', { className: j < k ? 'on' : '', style: `--c:${x.color}` }))),
-      next === undefined ? t('Diamond: the top tier.') : t('{tier}: {goal}', { tier: t(TIERS[k].name), goal: t(b.desc, { n: num(next) }) }),
+      next === undefined ? t('Diamond: the top tier.') : t('{tier}: {goal}', { tier: t(TIERS[k].name), goal: b.one ? tn(next, b.one, b.desc) : t(b.desc, { n: num(next) }) }),
       h('span', { className: 'bar' }, h('span', { style: `width:${prog * 100}%` })));
   }));
   $('#rangeNow').textContent = t('Now: {lo} to {hi} ({voice}).', { lo: midiName(settings.low), hi: midiName(settings.high), voice: t(voiceOf(settings.low, settings.high)) });
@@ -1380,7 +1402,10 @@ function replaceFromBackup(b) {
 function render() { renderHud(); renderHome(); renderVoice(); renderCourse(); renderProgress(); renderSongs(); }
 
 function goTab(name) {
-  document.querySelectorAll('nav.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.go === name));
+  document.querySelectorAll('nav.tabs button').forEach((x) => {
+    x.classList.toggle('on', x.dataset.go === name);
+    if (x.dataset.go === name) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
   document.querySelectorAll('section[data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== name));
   render();
   scrollTo(0, 0);
@@ -1388,9 +1413,13 @@ function goTab(name) {
 document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
 $('#todayBtn').onclick = todaySession;
 document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLang(b.dataset.lang)));
+// While the welcome screen shows, the app behind it is out of reach for keyboard and screen readers.
+const behindStart = () => [...document.body.children].filter((el) => el.id !== 'start' && el.tagName !== 'SCRIPT');
+if (!$('#start').hidden) { behindStart().forEach((el) => (el.inert = true)); $('#startBtn').focus(); }
 $('#startBtn').onclick = async () => {
   await startAudio();
   $('#start').hidden = true;
+  behindStart().forEach((el) => (el.inert = false));
   wakeLock();
   renderHome(); // greets now that Today is visible
 };

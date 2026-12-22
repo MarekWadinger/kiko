@@ -59,7 +59,7 @@ const maxBreath = (s) => Math.max(0, ...s.breath.map((b) => b[1]));
 const starred = (s, f) => Object.entries(s.lessons).filter(([id, l]) => f(id) && l.stars > 0).length;
 export const BADGES = [
   { id: 'lessons', icon: '🎵', name: 'Student', desc: 'Finish {n} lessons', steps: [1, 5, 10, 20, 28], value: (s) => starred(s, (id) => !id.startsWith('song:')) },
-  { id: 'songs', icon: '🎤', name: 'Songbird', desc: 'Sing {n} songs along', steps: [1, 5, 15, 30, 46], value: (s) => starred(s, (id) => /^song:[^:]+$/.test(id)) },
+  { id: 'songs', icon: '🎤', name: 'Songbird', desc: 'Sing {n} songs along', one: 'Sing {n} song along', steps: [1, 5, 15, 30, 46], value: (s) => starred(s, (id) => /^song:[^:]+$/.test(id)) },
   { id: 'sessions', icon: '☀️', name: 'Warmed up', desc: 'Finish {n} Today sessions', steps: [1, 5, 14, 30, 60], value: (s) => s.sessions },
   { id: 'streak', icon: '🔥', name: 'On fire', desc: 'A {n}-day streak', steps: [3, 7, 14, 30, 60], value: (s, c) => Math.max(c.streak, bestStreak(s)) },
   { id: 'stars', icon: '⭐', name: 'Three stars', desc: 'Three stars on {n} lessons or songs', steps: [1, 5, 15, 30, 60], value: (s) => lessons(s).filter((l) => l.stars === 3).length },
@@ -109,8 +109,8 @@ export const DIFFICULTY = {
   hard: { name: 'Hard', tol: 0.7, xp: 1.25, about: 'Tighter targets, 25% more XP.' },
   pro: { name: 'Pro', tol: 0.5, xp: 1.5, about: 'Half the target width, 50% more XP.' },
 };
-// tol in cents, clamped so Easy never accepts a whole half step and Pro stays humanly reachable
-export const scaleTol = (tol, diff = 'normal') => Math.round(Math.min(60, Math.max(10, tol * DIFFICULTY[diff].tol)));
+// tol in cents, clamped so Easy never accepts more than half a half step and Pro stays humanly reachable
+export const scaleTol = (tol, diff = 'normal') => Math.round(Math.min(50, Math.max(10, tol * DIFFICULTY[diff].tol)));
 
 // Three quests a day, picked from the date so they're the same on every device and all day.
 const QUEST_POOL = [
@@ -293,7 +293,9 @@ export function cleanSettings(raw) {
 
 // What a merge brought in, for the "+120 XP, 3 lessons, 5 days" summary.
 export function mergeSummary(before, after) {
-  const changed = (a, b) => Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).length;
+  // Key order differs after a merge, so compare with keys sorted.
+  const canon = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+  const changed = (a, b) => Object.keys(b).filter((k) => JSON.stringify(canon(a[k])) !== JSON.stringify(canon(b[k]))).length;
   return { xp: Math.round(after.xp - before.xp), lessons: changed(before.lessons, after.lessons), days: changed(before.days, after.days) };
 }
 

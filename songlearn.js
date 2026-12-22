@@ -17,7 +17,7 @@ export async function echo(notes, beat, { gap = 0.8 } = {}) {
   notes.forEach((n, k) => {
     const a = t0 + n.b * beat, d = n.d * beat * 0.92;
     tone(n.m, a, d);
-    tg.push({ t0: a, t1: a + d, midi: n.m, listen: true, k });
+    tg.push({ t0: a, t1: a + d, midi: n.m, w: n.w, listen: true, k });
   });
   const sing = notes.map((n, k) => ({ t0: sing0 + n.b * beat, t1: sing0 + (n.b + n.d * 0.92) * beat, midi: n.m, w: n.w, k, hit: 0, n: 0, dev: 0, dn: 0 }));
   tg.push(...sing);
