@@ -884,6 +884,9 @@ const LEVELS = [[0, 'Any level'], [1, 'Easy'], [2, 'level|Medium'], [3, 'Hard']]
 // Filters live in settings so the Songs tab opens the way you left it.
 function songFilter() { return settings.songFilter ??= { mood: '', voice: '', level: 0, closed: [] }; }
 function chip(label, on, onclick) { return h('button', { className: on ? 'on' : '', onclick }, label); }
+// In Slovak, Slovak songs come first: their own section right after the picks, and first among the carols.
+const skFirst = (list, of = (x) => x) => (lang === 'sk' ? [...list].sort((a, b) => of(b).id.startsWith('sk-') - of(a).id.startsWith('sk-')) : list);
+if (lang === 'sk') document.querySelector('.songsec[data-sec="picks"]').after(document.querySelector('.songsec[data-sec="sk"]'));
 function renderSongs() {
   const f = songFilter(), mine = voiceOf(settings.low, settings.high);
   $('#moodChips').replaceChildren(chip(t('All'), !f.mood, () => { f.mood = ''; renderSongs(); }),
@@ -897,9 +900,9 @@ function renderSongs() {
   const ok = (sg) => (!f.mood || songMoods(sg).includes(f.mood)) && (!f.level || songLevel(sg) === f.level) && (!voice || fitsVoice(sg, voice));
   const span = settings.high - settings.low;
   const lists = {
-    picks: ['#songPicks', suggestSongs(settings.low, settings.high, stats.lessons).filter(({ sg }) => ok(sg)).map(({ sg, fits }) =>
+    picks: ['#songPicks', skFirst(suggestSongs(settings.low, settings.high, stats.lessons), (x) => x.sg).filter(({ sg }) => ok(sg)).map(({ sg, fits }) =>
       songCard(sg, fits ? tn(span, 'Fits your {n}-half-step range', 'Fits your {n}-half-step range') : tn(sg.hi - sg.lo - span, 'Needs {n} more half step: a stretch goal', 'Needs {n} more half steps: a stretch goal')))],
-    xmas: ['#songXmas', KARAOKE.filter((sg) => XMAS.has(sg.id) && ok(sg)).map((sg) => songCard(sg))],
+    xmas: ['#songXmas', skFirst(KARAOKE).filter((sg) => XMAS.has(sg.id) && ok(sg)).map((sg) => songCard(sg))],
     folk: ['#songFolk', KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat && ok(sg)).map((sg) => songCard(sg))],
     classic: ['#songClassic', KARAOKE.filter((sg) => sg.cat === 'classic' && ok(sg)).map((sg) => songCard(sg))],
     sk: ['#songSk', KARAOKE.filter((sg) => (sg.cat === 'sk-kids' || sg.cat === 'sk-folk') && ok(sg)).map((sg) => songCard(sg))],
@@ -1109,7 +1112,9 @@ const KIND_ICON = { match: '🎵', sustain: '🎯', pattern: '🪜', melody: '�
 const SWING = [0, 52, 78, 52, 0, -52, -78, -52]; // the path's sideways offsets, in px
 // One carol per unit as its checkpoint, easier carols first.
 const checkpoints = () => {
-  const carols = KARAOKE.filter((s) => XMAS.has(s.id)).sort((a, b) => songLevel(a) - songLevel(b));
+  // Slovak checkpoints in Slovak, as long as there are enough Slovak carols for every unit.
+  const all = KARAOKE.filter((s) => XMAS.has(s.id)), sk = all.filter((s) => s.id.startsWith('sk-'));
+  const carols = (lang === 'sk' && sk.length >= UNITS.length ? sk : all).sort((a, b) => songLevel(a) - songLevel(b));
   return UNITS.map((_, i) => carols[Math.round((i * (carols.length - 1)) / (UNITS.length - 1))]);
 };
 function renderCourse() {
