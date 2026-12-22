@@ -419,6 +419,8 @@ const SK = {
   'Speed': 'Rýchlosť',
   'speed|Normal': 'Normálne',
   'level|Medium': 'Stredná',
+  'Fits your voice': 'Sedí vášmu hlasu',
+  'A little too wide for your voice: a stretch goal': 'Trochu širšia ako váš hlas: cieľ do budúcna',
   'Fits your {n}-half-step range': ['Sedí do vášho rozsahu {n} poltónu', 'Sedí do vášho rozsahu {n} poltónov', 'Sedí do vášho rozsahu {n} poltónov'],
   'Needs {n} more half step: a stretch goal': ['Treba o {n} poltón viac: cieľ do budúcna', 'Treba o {n} poltóny viac: cieľ do budúcna', 'Treba o {n} poltónov viac: cieľ do budúcna'],
   // the song ladder ('Sing along' is tier 4, translated with the static page)

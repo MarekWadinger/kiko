@@ -931,10 +931,9 @@ function renderSongs() {
   vp.onchange = () => { f.voice = vp.value; renderSongs(); };
   const voice = VOICE_TYPES.find((v) => v.name === f.voice);
   const ok = (sg) => (!f.mood || songMoods(sg).includes(f.mood)) && (!f.level || songLevel(sg) === f.level) && (!voice || fitsVoice(sg, voice));
-  const span = settings.high - settings.low;
   const lists = {
     picks: ['#songPicks', skFirst(suggestSongs(settings.low, settings.high, stats.lessons), (x) => x.sg).filter(({ sg }) => ok(sg)).map(({ sg, fits }) =>
-      songCard(sg, fits ? tn(span, 'Fits your {n}-half-step range', 'Fits your {n}-half-step range') : tn(sg.hi - sg.lo - span, 'Needs {n} more half step: a stretch goal', 'Needs {n} more half steps: a stretch goal')))],
+      songCard(sg, fits ? t('Fits your voice') : t('A little too wide for your voice: a stretch goal')))],
     xmas: ['#songXmas', skFirst(KARAOKE).filter((sg) => XMAS.has(sg.id) && ok(sg)).map((sg) => songCard(sg))],
     folk: ['#songFolk', KARAOKE.filter((sg) => !XMAS.has(sg.id) && !sg.cat && ok(sg)).map((sg) => songCard(sg))],
     classic: ['#songClassic', KARAOKE.filter((sg) => sg.cat === 'classic' && ok(sg)).map((sg) => songCard(sg))],
