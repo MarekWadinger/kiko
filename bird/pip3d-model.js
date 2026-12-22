@@ -285,16 +285,25 @@ vec3 wingCol(vec3 q, float side, float spread) {
 float wingSpread(float lift) { return smoothstep(15.0, 75.0, lift); }
 
 // ---- tail ----
-// Short and narrow, like a lovebird's: a tapering wedge angled down from the rump, mostly under the
-// wingtips, one flat seafoam teal meeting the rump on a crisp line.
-vec3 tailQ(vec3 q) {
-  vec3 s = rotX(q - vec3(0.0, 0.4, -0.26), 0.45);
-  s.y *= 1.5;
-  // Narrower towards the tip across, so seen from behind it tapers too instead of ending in a knob.
-  s.x *= mix(1.0, 1.45, clamp(-s.z / 0.4, 0.0, 1.0));
-  return s;
+// Three feathers, the same flat rounded-point blades as the wing's flight feathers, grow out of the
+// rump and slope down along the back, converging, the middle one longest so the tips step.
+vec3 tailS(vec3 q) { return rotX(q - vec3(0.0, 0.54, -0.3), 0.55); }
+// 0 where the tail leaves the body, 1 at its tip.
+float tailT(vec3 q) { return clamp((-tailS(q).z - 0.04) / 0.6, 0.0, 1.0); }
+// One feather of half length l and half width hw running back along -z, built like dFeather: it
+// narrows towards its rounded point and bows by bow half widths along +x.
+float dTailFeather(vec3 s, float l, float hw, float bow) {
+  float t = clamp(-s.z / (2.0 * l), 0.0, 1.0);
+  return sdEllipsoid(vec3(s.x - bow * hw * t, s.y, s.z + l), vec3(hw * mix(1.15, 0.75, t), 0.03, l));
 }
-float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.4), 0.09, 0.066) / 1.5; }
+float dTail(vec3 q) {
+  vec3 s = tailS(q);
+  float d = dTailFeather(s, 0.33, 0.09, 0.0);
+  // The outer pair sit just under the middle one, bowed in towards it and a step shorter.
+  vec3 o = rotY(vec3(abs(s.x), s.y + 0.02, s.z) - vec3(0.13, 0.0, 0.0), -0.05);
+  d = min(d, dTailFeather(o, 0.28, 0.08, -0.5));
+  return d * 0.85;
+}
 
 // Zygodactyl feet: two toes forward and two back, curled round the ground like a perch.
 float dLeg(vec3 q, float side) {
@@ -330,7 +339,7 @@ float dHatFur(vec3 q) {
 float map(vec3 p) {
   vec3 qb = JP(J_BODY), qh = JP(J_HEAD);
   float d = smin(dBody(qb), dHead(qh), 0.13);
-  d = smin(d, dTail(JP(J_TAIL)), 0.08);
+  d = smin(d, dTail(JP(J_TAIL)), 0.1);
   d = smin(d, dWing(JP(J_WINGL), 1.0, wingSpread(uWing.x)), 0.035);
   d = smin(d, dWing(JP(J_WINGR), -1.0, wingSpread(uWing.y)), 0.035);
   d = min(d, dBeakUp(qh));
@@ -372,7 +381,7 @@ float mapMat(vec3 p, out vec4 mat) {
   float kind = 0.0;
 
   float dt = dTail(qt);
-  h = sminK(d, dt, 0.08); col = mix(C_TEAL, col, smoothstep(0.42, 0.58, h)); d = mix(dt, d, h) - 0.08 * h * (1.0 - h);
+  h = sminK(d, dt, 0.1); col = mix(mix(col, C_TEAL, crisp(0.45, tailT(qt))), col, smoothstep(0.47, 0.53, h)); d = mix(dt, d, h) - 0.1 * h * (1.0 - h);
 
   // The wing's colours meet the body on a crisp line, so a folded wing does not look see-through.
   float dw = dWing(qwl, 1.0, sl);

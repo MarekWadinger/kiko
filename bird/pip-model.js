@@ -91,7 +91,11 @@ export const MODEL = {
   body: `
     <g class="wingFar"><g transform="translate(116 80) rotate(10) scale(.9)" opacity=".9">${WING}</g></g>
     <g class="tail">
-      <path d="M134 126C150 134 164 144 180 155Q183 162 175 166C161 160 147 155 131 151Z" fill="#6fb5a5"/>
+      <g fill="#6fb5a5">
+        <ellipse cx="152" cy="152" rx="21" ry="6.5" transform="rotate(33 152 152)"/>
+        <ellipse cx="152" cy="141" rx="21" ry="6.5" transform="rotate(21 152 141)"/>
+        <ellipse cx="157" cy="147" rx="26" ry="7" transform="rotate(27 157 147)"/>
+      </g>
     </g>
     <g class="legs" fill="none" stroke="#a3a6b8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M112 160L114 186M114 186L104 188M114 186L106 191M114 186L122 188M114 186L120 191"/>
