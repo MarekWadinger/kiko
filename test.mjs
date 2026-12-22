@@ -79,6 +79,57 @@ assert.deepEqual(newBadges(s, ctx).map((b) => `${b.id}:${b.tier}`), ['combo:3'],
 assert.deepEqual(newBadges(s, ctx), [], 'badges are awarded once');
 console.log('course and game ok');
 
+// Streak freezes: earned every 7th streak day, up to two, spent on missed days, counted across.
+{
+  const { freezes, useFreezes, earnFreeze, MAX_FREEZES, lessonXP, mergeStats, cleanStats } = await import('./game.js');
+  const at = (d) => new Date(2026, 11, d), key = (d) => `2026-12-${String(d).padStart(2, '0')}`;
+  const f = fresh();
+  for (let d = 1; d <= 6; d++) { addXP(f, GOAL, key(d)); assert.equal(earnFreeze(f, at(d)), false, `day ${d} earns nothing`); }
+  addXP(f, GOAL, key(7));
+  assert.equal(earnFreeze(f, at(7)), true, 'the 7th streak day earns a freeze');
+  assert.equal(earnFreeze(f, at(7)), false, 'once a day');
+  assert.equal(freezes(f), 1);
+  assert.equal(useFreezes(f, at(8)), 0, 'nothing missed yet');
+  // Day 8 missed; opening the app on day 9 spends the freeze on it.
+  assert.equal(useFreezes(f, at(9)), 1);
+  assert.equal(f.days[key(8)].frozen, 1);
+  assert.equal(freezes(f), 0);
+  assert.equal(useFreezes(f, at(9)), 0, 'a covered day is not covered twice');
+  assert.equal(streak(f, at(9)), 7, 'the streak survives the frozen day without growing');
+  addXP(f, GOAL, key(9));
+  assert.equal(streak(f, at(9)), 8, 'and counts across it');
+  assert.equal(bestStreak(f), 8);
+  // Two missed days with one freeze: the freeze stays, the streak ends.
+  const g = fresh();
+  for (let d = 1; d <= 7; d++) addXP(g, GOAL, key(d));
+  earnFreeze(g, at(7));
+  assert.equal(useFreezes(g, at(10)), 0);
+  assert.equal(freezes(g), 1);
+  assert.equal(streak(g, at(10)), 0);
+  // Never more than two held: a third milestone earns nothing.
+  const h3 = fresh();
+  for (let d = 1; d <= 21; d++) { addXP(h3, GOAL, key(d)); earnFreeze(h3, at(d)); }
+  assert.equal(freezes(h3), MAX_FREEZES);
+  assert.equal(h3.days[key(21)].fe, undefined);
+  assert.equal(useFreezes(h3, at(24)), 2, 'two freezes cover two missed days');
+  assert.equal(streak(h3, at(24)), 21);
+  // Sync: a frozen day survives validation and a merge; a device that practised that day gets the freeze back.
+  const other = fresh();
+  for (let d = 1; d <= 7; d++) addXP(other, GOAL, key(d));
+  const m = mergeStats(other, cleanStats(JSON.parse(JSON.stringify(f))));
+  assert.equal(m.days[key(8)].frozen, 1);
+  assert.equal(streak(m, at(9)), 8);
+  assert.deepEqual(mergeStats(m, f).days, m.days, 'merging again changes nothing');
+  addXP(other, GOAL, key(8));
+  assert.equal(freezes(mergeStats(f, other)), 1, 'a frozen day practised elsewhere refunds the freeze');
+  // XP: full for a first play, a new best or a new star; a replay pays a fifth, at least 5.
+  assert.equal(lessonXP({ best: 0, stars: 0, plays: 0 }, 1, 3), 175);
+  assert.equal(lessonXP({ best: 1, stars: 3, plays: 1 }, 1, 3), 20, 'replaying a perfect lesson');
+  assert.equal(lessonXP({ best: 0.7, stars: 2, plays: 1 }, 0.8, 2), 80, 'a new best pays in full');
+  assert.equal(lessonXP({ best: 0.9, stars: 2, plays: 3 }, 0.2, 0), 5, 'at least 5');
+}
+console.log('freezes ok');
+
 // ---------- ranges ----------
 const { SINGERS, SONGS, VOICE_TYPES, voiceOf, closestSingers, containingSingers, songFit } = await import('./course.js');
 assert.ok([...SINGERS, ...SONGS.map(([t, , a, b]) => [t, a, b]), ...VOICE_TYPES.map((v) => [v.name, v.lo, v.hi])].every(([, lo, hi]) => lo < hi), 'every range runs low to high');
