@@ -1160,6 +1160,33 @@ function renderHome() {
 const UNIT_COLORS = ['#7c7cff', '#2bb5a0', '#e0a52b', '#e0607e', '#e07b39', '#3d9be0', '#a06bff'];
 const KIND_ICON = { match: '🎵', sustain: '🎯', pattern: '🪜', melody: '🧠', quiz: '👂' };
 const SWING = [0, 52, 78, 52, 0, -52, -78, -52]; // the path's sideways offsets, in px
+// Each unit's Kiko does one thing that fits it, as on Duolingo's path: show is a mood held a while, act a one-shot move.
+const UNIT_KIKO = {
+  u1: { act: 'wave' }, // hello at the start
+  u2: { act: 'dance' }, // side steps
+  u3: { act: 'hop', reps: 2 }, // leaps
+  u4: { show: 'sing' }, // long held notes
+  u5: { show: 'think', act: 'nod' }, // recalls the tune, then got it
+  u6: { act: 'tilt' }, // an ear turned to listen
+  u7: { act: 'cheer' }, // mastery
+};
+const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// mascot.js already skips drawing off-screen birds; this only keeps their moves for when they can be seen.
+const kikoSeen = new IntersectionObserver((es) => es.forEach((e) => { e.target.onScreen = e.isIntersecting; }));
+async function unitKiko(b, beat) {
+  b.setAttribute('calm', ''); // its own move only, no random habits
+  if (stillMotion()) { b.setAttribute('mood', beat.show ?? 'idle'); return; }
+  kikoSeen.observe(b);
+  for (;;) {
+    await wait(2500 + Math.random() * 4000);
+    if (!b.isConnected) break; // the path was redrawn
+    if (!b.onScreen || document.hidden || stillMotion()) continue;
+    if (beat.show) { b.setAttribute('mood', beat.show); await wait(3400); }
+    for (let i = 0; i < (beat.reps ?? 1) && beat.act; i++) await b.play(beat.act);
+    if (beat.show) b.setAttribute('mood', 'idle');
+  }
+  kikoSeen.unobserve(b);
+}
 // One carol per unit as its checkpoint, easier carols first.
 const checkpoints = () => {
   // Slovak checkpoints in Slovak, as long as there are enough Slovak carols for every unit.
@@ -1174,24 +1201,40 @@ function renderCourse() {
     const got = u.lessons.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0), color = UNIT_COLORS[ui % UNIT_COLORS.length];
     const node = (cls, icon, label, onclick, disabled = false) => {
       const x = SWING[k++ % SWING.length]; // labels go on the side with more room
-      return h('button', { className: `node ${cls}${x > 0 ? ' flip' : ''}`, onclick, disabled, title: label, style: `--x:${x}px;--uc:${color}` }, h('span', {}, icon));
+      const b = h('button', { className: `node ${cls}${x > 0 ? ' flip' : ''}`, onclick, disabled, title: label, style: `--x:${x}px;--uc:${color}` }, h('span', {}, icon));
+      b.dataset.x = x;
+      return b;
     };
     const cp = cps[ui], cpDone = stats.lessons[`song:${cp.id}`]?.stars;
+    const nodes = u.lessons.map((l) => {
+      const open = unlocked(l.id, stats.lessons), s = stats.lessons[l.id]?.stars ?? 0;
+      const n = node(`${l === next ? 'next' : ''}${s ? ' done' : ''}`, open ? (s ? '★' : KIND_ICON[l.kind] ?? '🎵') : '🔒', lessonTitle(l), () => openLesson(l), !open);
+      n.append(h('em', {}, t(l.title)));
+      if (s) n.append(h('i', {}, '★'.repeat(s)));
+      if (l === next) n.prepend(h('b', { className: 'start' }, t('START')), pip(60, 'idle'));
+      return n;
+    });
+    nodes.push((() => {
+      const open = u.lessons.every((l) => stats.lessons[l.id]?.stars);
+      const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : open ? '🎄' : '🔒', open ? t('Sing along: {title}', { title: cp.title }) : t('Finish all lessons of this unit first.'), () => run((g) => singAlong(g, cp)), !open);
+      n.append(h('em', {}, t('Checkpoint: {title}', { title: cp.title })));
+      return n;
+    })());
+    // The unit's Kiko stands left of the last centred node, where its label leaves the most room and the
+    // banner above is far. In the current unit the Kiko by the next lesson takes the move, so two never crowd.
+    const here = nodes.find((n) => n.querySelector('kiko-bird'))?.querySelector('kiko-bird');
+    const spot = nodes.findLast((n) => n.dataset.x === '0'), beat = UNIT_KIKO[u.id];
+    if (beat && here) unitKiko(here, beat);
+    else if (beat && spot) {
+      const b = pip(innerWidth < 360 ? 76 : 100, 'idle');
+      b.classList.add('deco');
+      b.setAttribute('aria-hidden', 'true');
+      spot.append(b);
+      unitKiko(b, beat);
+    }
     return h('div', { className: 'unit' },
       h('div', { className: 'unit-banner', style: `--uc:${color}` }, h('small', {}, t('Unit {n}', { n: ui + 1 })), h('b', {}, `${u.icon} ${t(u.title)}`), h('span', {}, `★ ${got} / ${u.lessons.length * 3}`)),
-      h('div', { className: 'path' }, ...u.lessons.map((l) => {
-        const open = unlocked(l.id, stats.lessons), s = stats.lessons[l.id]?.stars ?? 0;
-        const n = node(`${l === next ? 'next' : ''}${s ? ' done' : ''}`, open ? (s ? '★' : KIND_ICON[l.kind] ?? '🎵') : '🔒', lessonTitle(l), () => openLesson(l), !open);
-        n.append(h('em', {}, t(l.title)));
-        if (s) n.append(h('i', {}, '★'.repeat(s)));
-        if (l === next) n.prepend(h('b', { className: 'start' }, t('START')), pip(60, 'idle'));
-        return n;
-      }), (() => {
-        const open = u.lessons.every((l) => stats.lessons[l.id]?.stars);
-        const n = node(`checkpoint${cpDone ? ' done' : ''}`, cpDone ? '🏆' : open ? '🎄' : '🔒', open ? t('Sing along: {title}', { title: cp.title }) : t('Finish all lessons of this unit first.'), () => run((g) => singAlong(g, cp)), !open);
-        n.append(h('em', {}, t('Checkpoint: {title}', { title: cp.title })));
-        return n;
-      })()));
+      h('div', { className: 'path' }, ...nodes));
   }));
 }
 
