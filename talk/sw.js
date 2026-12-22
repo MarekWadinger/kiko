@@ -1,7 +1,7 @@
 // Network first so updates arrive at once; the cache keeps the app working offline.
 // Every URL is relative, so the worker serves its own folder (talk/ inside the Kiko site), and it
 // deletes only its own old caches: Kiko Sing's caches on the same origin start with 'sing'.
-const CACHE = 'kiko-talk-v1';
+const CACHE = 'kiko-talk-v2';
 
 // Everything app.html loads (app.js and its imports), plus both landing pages, so one visit is enough to go offline.
 const CORE = [

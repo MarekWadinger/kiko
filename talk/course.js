@@ -125,50 +125,52 @@ export const READINGS = {
 
 const SAY = (texts) => texts.map((text) => ({ text }));
 
+// kiko: the decorative parrot beside the unit's path, a mood then <kiko-bird> actions or pauses in
+// ms, looped with rests. Each one shows the unit's theme: hops for plosives, a poof for hissing.
 const SK_UNITS = [
-  { icon: '🤸', title: 'Rozcvička', about: 'Pery, jazyk a čeľusť pripravené na reč.', lessons: [
+  { icon: '🤸', kiko: ['idle', 'stretch'], title: 'Rozcvička', about: 'Pery, jazyk a čeľusť pripravené na reč.', lessons: [
     L('sk:1.1', 'warm', 'Pery', 'Uvoľnite pery. Robte to, čo ukazuje papagáj, kým beží čas.', SK_WARM.lips),
     L('sk:1.2', 'warm', 'Jazyk', 'Jazyk je hlavný nástroj dikcie: rozhýbte ho.', SK_WARM.tongue),
     L('sk:1.3', 'warm', 'Čeľusť a dych', 'Uvoľnená čeľusť a dlhý výdych dávajú hlasu priestor.', SK_WARM.jaw),
     L('sk:1.4', 'warm', 'Celá rozcvička', 'To najlepšie z pier, jazyka a čeľuste za dve minúty.', warmAll(SK_WARM)),
   ] },
-  { icon: '🔤', title: 'Samohlásky', about: 'Otvorené, čisté a, e, i, o, u, krátke aj dlhé.', lessons: [
+  { icon: '🔤', kiko: ['talk', 2800], title: 'Samohlásky', about: 'Otvorené, čisté a, e, i, o, u, krátke aj dlhé.', lessons: [
     L('sk:2.1', 'say', 'A, e, i, o, u', 'Pri každej samohláske otvorte ústa naplno. Čeľusť nech pracuje.', SAY(['A, e, i, o, u.', 'U, o, i, e, a.', 'Ema a Ivo idú do obchodu.', 'Otec Ondrej ochutnal ovocie.'])),
     L('sk:2.2', 'say', 'Dlhé á, é, í, ó, ú', 'Dlhá samohláska trvá asi dvakrát dlhšie ako krátka. Nechajte ju doznieť.', SAY(['Á, é, í, ó, ú.', 'Áno, máme málo času.', 'Mária má rada dlhé prázdniny.', 'Výlet na Kriváň trvá celý deň.'])),
     L('sk:2.3', 'pairs', 'Krátke a dlhé', 'Dĺžka mení význam: vila nie je víla. Povedzte obe slová zreteľne.', SAY(pairsOf('sk', 'dlhe'))),
     L('sk:2.4', 'say', 'Otvorené ústa', 'Celé vety s otvorenými samohláskami, až do poslednej slabiky.', SAY(['Na kopci stojí starý mlyn.', 'Ráno sme išli pešo do mesta.', 'Otvorte ústa a hovorte zreteľne.']), { focus: ['end'] }),
   ] },
-  { icon: '💥', title: 'Výbušné spoluhlásky', about: 'P, b, t, d, k, g: krátke, pevné a čisté.', lessons: [
+  { icon: '💥', kiko: ['idle', 'hop', 300, 'hop'], title: 'Výbušné spoluhlásky', about: 'P, b, t, d, k, g: krátke, pevné a čisté.', lessons: [
     L('sk:3.1', 'pairs', 'P a B', 'Pery pevne k sebe, potom krátky výbuch vzduchu. Pri b znejú hlasivky.', SAY(['pije – bije', 'pod – bod', 'pas – bas', 'Peter pečie babke bábovku.'])),
     L('sk:3.2', 'pairs', 'T a D', 'Špička jazyka za hornými zubami, rýchlo pustiť.', SAY(['tom – dom', 'tuší – duší', 'Dedko dal Tomášovi tri tulipány.', 'Do domu prišla teta Dana.'])),
     L('sk:3.3', 'say', 'K a G', 'Zadná časť jazyka sa opiera o podnebie. Výbuch nech je počuť.', SAY(['kohút, gombík, kniha', 'Kamarát Gabo kúpil kilo kávy.', 'Gazda kosí trávu na kopci.'])),
     L('sk:3.4', 'say', 'Pevné konce slov', 'Posledná spoluhláska patrí k slovu: nepohltnite ju.', SAY(['Chlieb, hrad, sneh, dub.', 'Pod mostom tečie potok.', 'Kto skoro ráno vstáva, tomu Pán Boh dáva.']), { focus: ['end'] }),
   ] },
-  { icon: '🐍', title: 'Sykavky', about: 'S, z, c, dz, š, ž, č, dž a ich rozdiely.', lessons: [
+  { icon: '🐍', kiko: ['idle', 'poof'], title: 'Sykavky', about: 'S, z, c, dz, š, ž, č, dž a ich rozdiely.', lessons: [
     L('sk:4.1', 'pairs', 'S a Š', 'Pri s je jazyk vpredu a pery v úsmeve; pri š sa jazyk stiahne a pery vyšpúlia.', SAY([...pairsOf('sk', 'ss'), 'Sestra suší šaty na slnku.']), { focus: ['sib'] }),
     L('sk:4.2', 'pairs', 'Z a Ž', 'Ako s a š, len so znejúcim hlasom.', SAY(['koza – koža', 'zrno – žrno', 'šiť – žiť', 'Žaba žuje zelené zrnká.']), { focus: ['sib'] }),
     L('sk:4.3', 'pairs', 'C a Č', 'C je t a s naraz, č je t a š naraz. Krátko a ostro.', SAY([...pairsOf('sk', 'cc'), 'Cestou cez čistinu cupkala líška.']), { focus: ['sib'] }),
     L('sk:4.4', 'say', 'DZ a DŽ', 'Dz a dž sú jedna hláska, nie dve: bryndza, nie bryn-d-za.', SAY(['bryndza, medzi, cudzí', 'džem, džús, džungľa', 'Hádzať kamene do jazera je zábava.', 'Na raňajky mám džem a bryndzu.']), { focus: ['sib'] }),
     L('sk:4.5', 'pairs', 'S a Z', 'Rovnaké miesto, rozdiel je len v hlase: dlaň na krku pocíti chvenie pri z.', SAY([...pairsOf('sk', 'sz'), 'Zuzka sedí za stolom.']), { focus: ['sib'] }),
   ] },
-  { icon: '🪶', title: 'Mäkké spoluhlásky', about: 'Ď, ť, ň, ľ a mäkké de, te, ne, le.', lessons: [
+  { icon: '🪶', kiko: ['idle', 'preen'], title: 'Mäkké spoluhlásky', about: 'Ď, ť, ň, ľ a mäkké de, te, ne, le.', lessons: [
     L('sk:5.1', 'say', 'De, te, ne, le', 'V domácich slovách sa de, te, ne, le, di, ti, ni, li čítajú mäkko: ďe, ťe, ňe, ľe.', SAY(['de, te, ne, le', 'di, ti, ni, li', 'Deti nesú teplé koláče.', 'Teta Nela letí do Nitry.'])),
     L('sk:5.2', 'say', 'Ď a Ť', 'Chrbát jazyka sa celou plochou pritlačí k podnebiu.', SAY(['ďateľ, ťava, ďaleko', 'Ťava ťahá ťažký voz.', 'Ďakujem, ďalší, prosím.'])),
     L('sk:5.3', 'say', 'Ň a Ľ', 'Mäkké ň a ľ, nie n a l: kôň, nie kon.', SAY(['ňuňať, kôň, deň', 'ľalia, ľad, kráľ', 'Na poli kvitne ľalia.', 'Kôň sa celý deň pásol na lúke.'])),
     L('sk:5.4', 'pairs', 'Tvrdé a mäkké', 'Y znamená tvrdo, i mäkko: ty a ti znejú inak.', SAY([...pairsOf('sk', 'mak'), 'Ty si dnes dal deťom dyňu.'])),
   ] },
-  { icon: '🐺', title: 'Slabikotvorné r, l', about: 'Slová bez samohlások: vlk, krk, vŕba, vĺča.', lessons: [
+  { icon: '🐺', kiko: ['idle', 'tilt', 600, 'shake'], title: 'Slabikotvorné r, l', about: 'Slová bez samohlások: vlk, krk, vŕba, vĺča.', lessons: [
     L('sk:6.1', 'say', 'R a L', 'R a l nesú slabiku samy: vlk má jednu slabiku, celú na l.', SAY(['vlk, krk, prst', 'smrť, trh, srdce', 'Vlk mlčí v hustom lese.'])),
     L('sk:6.2', 'say', 'Ŕ a Ĺ', 'Dlhé ŕ a ĺ držte dlhšie, ako samohlásku.', SAY(['vŕba, vĺča, kĺb', 'stĺp, žltý, štvrť', 'Pod vŕbou spí malé vĺča.'])),
     L('sk:6.3', 'say', 'Bez samohlások', 'Každé r a l zreteľne, aj keď okolo nich nie je ani jedna samohláska.', [twItem('sk', 'strc'), twItem('sk', 'krt'), { text: 'Vlk zmrzol v smrekovom lese.' }]),
   ] },
-  { icon: '🌀', title: 'Jazykolamy', about: 'Ľudové jazykolamy, z úrovne na úroveň rýchlejšie.', lessons: [
+  { icon: '🌀', kiko: ['idle', 'spin'], title: 'Jazykolamy', about: 'Ľudové jazykolamy, z úrovne na úroveň rýchlejšie.', lessons: [
     L('sk:7.1', 'twister', 'Pomaly a presne', 'Najprv presnosť: 3 slabiky za sekundu.', [twItem('sk', 'strc'), twItem('sk', 'dvor')], twGoal(3)),
     L('sk:7.2', 'twister', 'Do tempa', '4 slabiky za sekundu, každé slovo musí byť počuť.', [twItem('sk', 'datel'), twItem('sk', 'karol'), twItem('sk', 'strc')], twGoal(4)),
     L('sk:7.3', 'twister', 'Rýchlo', '5 slabík za sekundu: rýchlosť bežnej živej reči.', [twItem('sk', 'dvor'), twItem('sk', 'datel'), twItem('sk', 'strieb')], twGoal(5)),
     L('sk:7.4', 'twister', 'Majster jazykolamov', 'Dvakrát za sebou, plynulo, 5 slabík za sekundu.', [twItem('sk', 'strc'), twItem('sk', 'karol'), twItem('sk', 'tava')], twGoal(5, 2)),
   ] },
-  { icon: '🎙️', title: 'Prednes', about: 'Tempo, pauzy, hlasitosť a živá intonácia.', lessons: [
+  { icon: '🎙️', kiko: ['happy', 'cheer'], title: 'Prednes', about: 'Tempo, pauzy, hlasitosť a živá intonácia.', lessons: [
     L('sk:8.1', 'read', 'Tempo', 'Čítajte pokojne, asi 4 až 5 slabík za sekundu.', SAY(['Každé ráno chodím do práce peši cez park.', 'Zajtra ráno odchádza vlak do Košíc.']), { rate: 4.5, mode: 'band' }),
     L('sk:8.2', 'read', 'Pauzy', 'Pri čiarke krátka pauza, pri bodke dlhšia a nádych.', SAY(['Ak prídete včas, stihneme vlak. Ak nie, pôjdeme pešo.', 'Najprv sa nadýchnite, potom hovorte, a nakoniec sa usmejte.']), { focus: ['pause'] }),
     L('sk:8.3', 'read', 'Konce viet', 'Posledné slovo vety je často najdôležitejšie: nestíšte ho.', SAY(['Ďakujem, že ste ma vypočuli až do konca.', 'Každú vetu dopovedzte celým hlasom.']), { focus: ['end'] }),
@@ -178,49 +180,49 @@ const SK_UNITS = [
 ];
 
 const EN_UNITS = [
-  { icon: '🤸', title: 'Warm-up', about: 'Lips, tongue and jaw, ready to speak.', lessons: [
+  { icon: '🤸', kiko: ['idle', 'stretch'], title: 'Warm-up', about: 'Lips, tongue and jaw, ready to speak.', lessons: [
     L('en:1.1', 'warm', 'Lips', 'Loosen your lips. Copy the parrot while the timer runs.', EN_WARM.lips),
     L('en:1.2', 'warm', 'Tongue', 'The tongue does most of the work in diction: get it moving.', EN_WARM.tongue),
     L('en:1.3', 'warm', 'Jaw and breath', 'A loose jaw and a long breath out give your voice room.', EN_WARM.jaw),
     L('en:1.4', 'warm', 'Full warm-up', 'The best of lips, tongue and jaw in two minutes.', warmAll(EN_WARM)),
   ] },
-  { icon: '🔤', title: 'Vowels', about: 'Short and long vowels that change the meaning.', lessons: [
+  { icon: '🔤', kiko: ['talk', 2800], title: 'Vowels', about: 'Short and long vowels that change the meaning.', lessons: [
     L('en:2.1', 'pairs', 'ship – sheep', 'Short i is relaxed and quick; long ee is tense, with a smile, and longer.', SAY([...pairsOf('en', 'ii'), 'Is this seat free?'])),
     L('en:2.2', 'pairs', 'full – fool', 'Short u with loose lips; long oo with rounded lips, held longer.', SAY([...pairsOf('en', 'uu'), 'Would you like some food?'])),
     L('en:2.3', 'pairs', 'cat – cut', 'Cat opens the mouth wide and flat; cut is short and central.', SAY([...pairsOf('en', 'ac'), 'The cat ran under the rug.'])),
     L('en:2.4', 'say', 'Open vowels', 'Whole sentences with an open mouth, right to the last syllable.', SAY(['Father parked the car in the dark yard.', 'Open your mouth and speak out clearly.']), { focus: ['end'] }),
   ] },
-  { icon: '💥', title: 'Plosives and endings', about: 'P, b, t, d, k, g, and endings that don\'t drop.', lessons: [
+  { icon: '💥', kiko: ['idle', 'hop', 300, 'hop'], title: 'Plosives and endings', about: 'P, b, t, d, k, g, and endings that don\'t drop.', lessons: [
     L('en:3.1', 'pairs', 'P and B', 'Lips firmly together, then a short burst of air. P has a puff; b is voiced.', SAY(['pin – bin', 'pear – bear', 'pie – buy', 'Bob bought a big blue boat.'])),
     L('en:3.2', 'pairs', 'T and D', 'Tongue tip behind the top teeth, then release quickly.', SAY(['ten – den', 'tie – die', 'town – down', 'Don\'t drop the last letter.'])),
     L('en:3.3', 'pairs', 'K and G', 'The back of the tongue against the palate. Let the burst be heard.', SAY(['coat – goat', 'curl – girl', 'Kate kept the good cake.'])),
     L('en:3.4', 'say', 'Final consonants', 'Don\'t drop a final t or d: worked, helped, asked.', SAY(['bet – bed, cap – cab', 'I asked him to start at eight.', 'She worked hard and helped a friend.']), { focus: ['end'] }),
   ] },
-  { icon: '👅', title: 'The th sounds', about: 'Think and this: the tongue between the teeth.', lessons: [
+  { icon: '👅', kiko: ['think', 2600], title: 'The th sounds', about: 'Think and this: the tongue between the teeth.', lessons: [
     L('en:4.1', 'pairs', 'Think', 'Tongue tip lightly between the teeth and blow: no t, no s, no f.', SAY(['think, three, thank you', 'thin – tin', 'three – tree', 'I think three things.'])),
     L('en:4.2', 'pairs', 'This', 'The same place, with voice: this, that, they. Not d, not z.', SAY(['this, that, the other', 'they – day', 'then – den', 'This is the thing they wanted.'])),
     L('en:4.3', 'say', 'Both together', 'Switch between voiceless and voiced th without losing them.', SAY(['Thank them for the things they brought.', 'The weather in the north is rather cold.'])),
     L('en:4.4', 'say', 'Th at the end', 'A final th still needs the tongue between the teeth: bath, not bat.', SAY(['bath, with, mouth', 'breathe, smooth, clothe', 'Both of them breathe through the mouth.'])),
     L('en:4.5', 'pairs', 'Th at speed', 'Keep the tongue light and quick, even in fast speech.', SAY(['these – those', 'then – than', 'That\'s the third thing this month.'])),
   ] },
-  { icon: '🌊', title: 'V and W, R and L', about: 'Sounds that are easy to mix up.', lessons: [
+  { icon: '🌊', kiko: ['idle', 'bath'], title: 'V and W, R and L', about: 'Sounds that are easy to mix up.', lessons: [
     L('en:5.1', 'pairs', 'V and W', 'V: top teeth on the lower lip. W: round lips, no teeth.', SAY([...pairsOf('en', 'vw'), 'Very well, we will visit Vienna.'])),
     L('en:5.2', 'pairs', 'R and L', 'R: the tongue doesn\'t touch anything. L: the tip touches behind the top teeth.', SAY([...pairsOf('en', 'rl'), 'Laura really likes red roses.'])),
     L('en:5.3', 'say', 'Mixed', 'All four sounds in sentences.', SAY(['The rain fell lightly on the lawn.', 'We were waiting for a very long while.'])),
     L('en:5.4', 'pairs', 'In a row', 'Switch quickly between v, w, r and l without blurring them.', SAY(['wet – vet', 'lead – read', 'Will Ralph really lend Victor a van?'])),
   ] },
-  { icon: '🐍', title: 'S, sh, z and clusters', about: 'Clear hissing sounds and heavy consonant groups.', lessons: [
+  { icon: '🐍', kiko: ['idle', 'poof'], title: 'S, sh, z and clusters', about: 'Clear hissing sounds and heavy consonant groups.', lessons: [
     L('en:6.1', 'pairs', 'S and SH', 'S: tongue forward, smile. Sh: tongue back, lips pushed forward.', SAY(['sip – ship', 'sea – she', 'sort – short', 'She sat by the sea.']), { focus: ['sib'] }),
     L('en:6.2', 'pairs', 'Z and S', 'The same place; z buzzes, s hisses. Put a hand on your throat to feel it.', SAY(['zoo – Sue', 'rise – rice', 'buzz – bus', 'Zoe sells roses.']), { focus: ['sib'] }),
     L('en:6.3', 'say', 'Clusters', 'Every consonant counts: strengths has all its sounds.', SAY(['strengths, sixths, twelfths', 'texts, asks, months', 'He asks for the sixth text.']), { focus: ['sib'] }),
   ] },
-  { icon: '🌀', title: 'Tongue twisters', about: 'Traditional tongue twisters, faster level by level.', lessons: [
+  { icon: '🌀', kiko: ['idle', 'spin'], title: 'Tongue twisters', about: 'Traditional tongue twisters, faster level by level.', lessons: [
     L('en:7.1', 'twister', 'Slow and exact', 'Accuracy first: 3 syllables a second.', [twItem('en', 'lorry'), twItem('en', 'york'), twItem('en', 'toy')], twGoal(3)),
     L('en:7.2', 'twister', 'Up to speed', '4 syllables a second, with every word heard.', [twItem('en', 'shells'), twItem('en', 'piper'), twItem('en', 'lorry')], twGoal(4)),
     L('en:7.3', 'twister', 'Fast', '5 syllables a second: the pace of lively speech.', [twItem('en', 'wood'), twItem('en', 'betty'), twItem('en', 'sheik')], twGoal(5)),
     L('en:7.4', 'twister', 'Twister master', 'Twice in a row, smoothly, at 5 syllables a second.', [twItem('en', 'lorry'), twItem('en', 'shells'), twItem('en', 'york')], twGoal(5, 2)),
   ] },
-  { icon: '🎙️', title: 'Delivery', about: 'Tempo, pauses, projection and lively intonation.', lessons: [
+  { icon: '🎙️', kiko: ['happy', 'cheer'], title: 'Delivery', about: 'Tempo, pauses, projection and lively intonation.', lessons: [
     L('en:8.1', 'read', 'Tempo', 'Read calmly, at about 4 to 5 syllables a second.', SAY(['Every morning I walk to work through the park.', 'The train to Edinburgh leaves early tomorrow.']), { rate: 4.5, mode: 'band' }),
     L('en:8.2', 'read', 'Pauses', 'A short pause at a comma, a longer one and a breath at a full stop.', SAY(['If you come early, we can catch the train. If not, we walk.', 'First breathe in, then speak, and finally smile.']), { focus: ['pause'] }),
     L('en:8.3', 'read', 'Sentence endings', 'The last word is often the most important one: don\'t let it fade.', SAY(['Thank you for listening right to the end.', 'Finish every sentence with your full voice.']), { focus: ['end'] }),

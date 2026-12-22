@@ -92,8 +92,8 @@ export const MODEL = {
     <g class="wingFar"><g transform="translate(116 80) rotate(10) scale(.9)" opacity=".9">${WING}</g></g>
     <g class="tail">
       <g fill="#6fb5a5">
-        <ellipse cx="152" cy="152" rx="21" ry="6.5" transform="rotate(33 152 152)"/>
-        <ellipse cx="152" cy="141" rx="21" ry="6.5" transform="rotate(21 152 141)"/>
+        <ellipse fill="#54998a" cx="152" cy="152" rx="21" ry="6.5" transform="rotate(33 152 152)"/>
+        <ellipse fill="#54998a" cx="152" cy="141" rx="21" ry="6.5" transform="rotate(21 152 141)"/>
         <ellipse cx="157" cy="147" rx="26" ry="7" transform="rotate(27 157 147)"/>
       </g>
     </g>

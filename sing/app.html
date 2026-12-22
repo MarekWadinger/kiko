@@ -206,6 +206,9 @@
   /* Kiko is drawn facing left: mirror the one standing left of its node so it looks at the lesson. */
   .node:not(.flip) kiko-bird { right: calc(100% + 18px); transform: scaleX(-1); }
   .node.flip kiko-bird { left: calc(100% + 18px); }
+  /* A unit's own Kiko is bigger than the one on the current lesson, so it stands a little higher. */
+  .node kiko-bird.deco { top: -26px; }
+  @media (min-width: 600px) { .node:not(.flip) kiko-bird.deco { right: calc(100% + 40px); } }
   .act-head span { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
   #actText { font-size: 19px; line-height: 1.4; min-height: 1.4em; margin: 16px 0; }
   .huge { font-size: 60px; font-weight: 800; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; }
