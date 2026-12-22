@@ -1,3 +1,6 @@
 sing/tools/pip/out/
 __pycache__/
 sing/tools/pip/reference.png
+tools/*/out/
+tools/reference/
+.DS_Store

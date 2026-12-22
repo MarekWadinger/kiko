@@ -1,7 +1,7 @@
-"""Time the 3D Pip: milliseconds per frame for one bird, drawn back to back on the GPU.
+"""Time the 3D Kiko: milliseconds per frame for one bird, drawn back to back on the GPU.
 
 Run from the repo root:
-    uv run --with playwright==1.66.1 python tools/pip/bench.py [--size PX] [--frames N] [--root DIR]
+    uv run --with playwright==1.66.1 python tools/parrot/bench.py [--size PX] [--frames N] [--root DIR]
 
 Each frame is followed by a one-pixel readPixels, so the time covers the whole raymarch and not
 just queueing the draw call. Prints the mean ms per frame (median of five batches) for each mood at full and low quality.
@@ -14,11 +14,11 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 from serve import REPO, serve
 
-MOODS = ["idle", "sing", "happy", "wave"]
+MOODS = ["idle", "talk", "sing", "happy", "wave", "sleep", "angry"]
 
 SCRIPT = """async ([size, frames, mood, level]) => {
-  document.body.innerHTML = `<sing-bird mood="${mood}" size="${size}" view="three-quarter"></sing-bird>`;
-  const b = document.querySelector('sing-bird');
+  document.body.innerHTML = `<kiko-bird calm mood="${mood}" size="${size}" view="three-quarter"></kiko-bird>`;
+  const b = document.querySelector('kiko-bird');
   const { getRenderer } = await import('./pip3d-render.js');
   const gl = getRenderer().gl;
   const px = new Uint8Array(4);
@@ -41,14 +41,15 @@ async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--size", type=int, default=150, help="bird box in CSS px (default 150, drawn at 2x)")
     ap.add_argument("--frames", type=int, default=120)
-    ap.add_argument("--root", type=Path, default=REPO, help="app directory holding mascot.js (default: this repo)")
+    ap.add_argument("--root", type=Path, default=REPO, help="app directory holding bird/mascot.js (default: this repo)")
     args = ap.parse_args()
     with serve(args.root) as base:
         async with async_playwright() as p:
             browser = await p.webkit.launch()
             page = await browser.new_page(device_scale_factor=2)
-            await page.goto(base + "/mascot-demo.html?pipHQ")
-            await page.wait_for_function("customElements.get('sing-bird') !== undefined")
+            await page.goto(base + "/?pipHQ")
+            await page.add_script_tag(url=base + "/mascot.js", type="module")
+            await page.wait_for_function("customElements.get('kiko-bird') !== undefined")
             for level, label in ((0, "full"), (2, "low")):
                 for mood in MOODS:
                     ms = await page.evaluate(SCRIPT, [args.size, args.frames, mood, level])

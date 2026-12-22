@@ -1,7 +1,7 @@
-"""Render stills of the 3D Pip: moods at every size and view, festive, a sheet next to a reference photo, and the real app.
+"""Render stills of the 3D Kiko: moods at every size and view, festive, a sheet next to a reference photo, and the real app.
 
 Run from the repo root:
-    uv run --with playwright==1.66.1 python tools/pip/render.py [--only KIND] [--out DIR] [--root DIR] [--ref PHOTO]
+    uv run --with playwright==1.66.1 python tools/parrot/render.py [--only KIND] [--out DIR] [--root DIR] [--ref PHOTO]
 """
 
 import argparse
@@ -13,8 +13,8 @@ from pathlib import Path
 from playwright.async_api import Browser, Page, async_playwright
 from serve import OUT, REPO, serve
 
-MOODS = ["idle", "sing", "happy", "sad", "think", "wave"]
-SIZES = [52, 92, 150, 300]
+MOODS = ["idle", "talk", "sing", "happy", "sad", "think", "wave", "cozy", "sleep", "angry"]
+SIZES = [52, 120, 300]
 VIEWS = ["front", "three-quarter", "side"]
 BG = "#0b0d12"
 CARD = "#141821"
@@ -22,7 +22,7 @@ CARD = "#141821"
 
 def page_html(base: str, body: str) -> str:
     return (
-        f"<!doctype html><html><head><meta charset=utf-8><script type=module src='{base}/mascot.js'></script>"
+        f"<!doctype html><html><head><meta charset=utf-8><script type=module src='{base}/bird/mascot.js'></script>"
         f"<style>body{{margin:0;background:{BG};color:#8b92a5;font:13px -apple-system,system-ui,sans-serif;padding:24px}}"
         f".row{{display:flex;gap:44px;align-items:flex-end;margin:0 0 34px}}.cell{{text-align:center;padding:44px 10px 0}}"
         f".cell div{{margin-top:8px}}h2{{color:#eef0f5;font-size:16px;margin:0 0 6px}}</style></head><body>{body}</body></html>"
@@ -32,9 +32,9 @@ def page_html(base: str, body: str) -> str:
 async def show(page: Page, base: str, body: str) -> None:
     # The page must come from the server so mascot.js can import its modules by relative URL;
     # ?pipHQ keeps a busy machine from stepping the bird down to its low-quality mode.
-    await page.goto(base + "/mascot-demo.html?pipHQ")
+    await page.goto(base + "/?pipHQ")
     await page.set_content(page_html(base, body))
-    await page.wait_for_function("customElements.get('sing-bird') !== undefined")
+    await page.wait_for_function("customElements.get('kiko-bird') !== undefined")
     # Birds off screen are never drawn, so the viewport grows to hold the whole page.
     height = await page.evaluate("document.documentElement.scrollHeight")
     await page.set_viewport_size({"width": 1200, "height": max(600, height)})
@@ -42,7 +42,7 @@ async def show(page: Page, base: str, body: str) -> None:
 
 
 def bird(mood: str = "idle", size: int = 150, view: str = "three-quarter", festive: bool = False) -> str:
-    return f"<sing-bird mood='{mood}' size='{size}' view='{view}'{' festive' if festive else ''}></sing-bird>"
+    return f"<kiko-bird mood='{mood}' size='{size}' view='{view}'{' festive' if festive else ''}></kiko-bird>"
 
 
 async def grids(page: Page, base: str, out: Path) -> None:
@@ -67,8 +67,8 @@ async def grids(page: Page, base: str, out: Path) -> None:
 
 
 async def singles(page: Page, base: str, out: Path) -> None:
-    # Every mood and size in three-quarter view, and the front and side views from 150 px up.
-    combos = [(m, s, v, f) for m in MOODS for s in SIZES for v in VIEWS for f in (False, True) if s >= 150 or v == "three-quarter"]
+    # Every mood at every size from the front and three-quarter, and the festive hat at 120 px.
+    combos = [(m, s, v, f) for m in MOODS for s in SIZES for v in VIEWS[:2] for f in (False, True) if not f or s == 120]
     cells = "".join(
         f"<div class=cell id='c-{m}-{s}-{v}{'-festive' if f else ''}' style='display:inline-block;background:{BG}'>{bird(m, s, v, f)}</div>"
         for m, s, v, f in combos
@@ -78,7 +78,7 @@ async def singles(page: Page, base: str, out: Path) -> None:
     single.mkdir(exist_ok=True)
     for cell in await page.query_selector_all(".cell"):
         cid = await cell.get_attribute("id")
-        await cell.screenshot(path=single / f"pip-{cid[2:]}.png")
+        await cell.screenshot(path=single / f"kiko-{cid[2:]}.png")
     print(single, "(", len(combos), "files )")
 
 
@@ -105,7 +105,7 @@ async def compare(page: Page, base: str, out: Path, ref: Path) -> None:
 
 
 async def app(browser: Browser, base: str, out: Path) -> None:
-    """Screenshot Pip where the app shows it: start screen, Today, Path and an activity header."""
+    """Screenshot Kiko where the app shows it: start screen, Today, Path and an activity header."""
     appdir = out.parent / "app"
     appdir.mkdir(exist_ok=True)
     ctx = await browser.new_context(viewport={"width": 430, "height": 900}, device_scale_factor=2)
@@ -113,7 +113,7 @@ async def app(browser: Browser, base: str, out: Path) -> None:
     problems: list[str] = []
     page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
     page.on("console", lambda m: problems.append(f"console: {m.text}") if m.type == "error" else None)
-    await page.goto(base + "/app.html")
+    await page.goto(base + "/talk/app.html")
     await page.wait_for_timeout(2600)  # the start screen's fly-in
     await page.screenshot(path=appdir / "start.png")
     await page.click("#startBtn")
@@ -122,7 +122,7 @@ async def app(browser: Browser, base: str, out: Path) -> None:
     await page.locator("#homePip").screenshot(path=appdir / "homepip.png")
     await page.click("nav.tabs [data-go=course]")
     await page.wait_for_timeout(1000)
-    pip = page.locator(".node sing-bird").first
+    pip = page.locator(".node kiko-bird").first
     await pip.scroll_into_view_if_needed()
     await page.wait_for_timeout(800)
     await page.screenshot(path=appdir / "path.png")
@@ -139,8 +139,8 @@ async def app(browser: Browser, base: str, out: Path) -> None:
 
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=OUT / "stills", help="output directory (default tools/pip/out/stills)")
-    ap.add_argument("--root", type=Path, default=REPO, help="app directory holding mascot.js (default: this repo)")
+    ap.add_argument("--out", type=Path, default=OUT / "stills", help="output directory (default tools/parrot/out/stills)")
+    ap.add_argument("--root", type=Path, default=REPO, help="app directory holding bird/mascot.js (default: this repo)")
     ap.add_argument("--ref", type=Path, default=Path(__file__).parent / "reference.png", help="photo for compare.png")
     ap.add_argument("--only", choices=["grids", "singles", "compare", "app"], help="render just one kind")
     args = ap.parse_args()
@@ -156,7 +156,7 @@ async def main() -> None:
                 await compare(page, base, args.out, args.ref)
             if args.only in (None, "singles"):
                 await singles(page, base, args.out)
-            if args.only in (None, "app"):
+            if args.only == "app":  # needs the app's own page, which changes on its own schedule
                 await app(browser, base, args.out)
             await browser.close()
 

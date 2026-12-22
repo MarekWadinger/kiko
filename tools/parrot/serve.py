@@ -1,6 +1,7 @@
 """Serve a directory over HTTP on a free local port for as long as the with-block runs."""
 
 import contextlib
+import os
 import socket
 import subprocess
 import sys
@@ -21,7 +22,13 @@ def free_port() -> int:
 
 @contextlib.contextmanager
 def serve(root: Path = REPO) -> Iterator[str]:
-    """Yield the base URL of a python http.server rooted at `root`, and stop it afterwards."""
+    """Yield the base URL of a python http.server rooted at `root`, and stop it afterwards.
+
+    KIKO_BASE (such as http://127.0.0.1:8842) reuses a server already running on this repo instead.
+    """
+    if os.environ.get("KIKO_BASE") and root == REPO:
+        yield os.environ["KIKO_BASE"].rstrip("/")
+        return
     port = free_port()
     proc = subprocess.Popen(
         [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(root)],

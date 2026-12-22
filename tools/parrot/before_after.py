@@ -1,10 +1,10 @@
-"""Put two renders of Pip side by side: front, three-quarter and side, one row per version.
+"""Put two renders of Kiko side by side: front and three-quarter, one row per version.
 
 Run from the repo root after render.py has written both sets of singles:
-    uv run --with playwright==1.66.1 python tools/pip/before_after.py [--before DIR] [--after DIR] [--mood MOOD] [--out PNG]
+    uv run --with playwright==1.66.1 python tools/parrot/before_after.py [--before DIR] [--after DIR] [--mood MOOD] [--out PNG]
 
-DIR is a stills directory holding single/pip-<mood>-300-<view>.png, such as one written by
-`render.py --out tools/pip/out/stills/before --root <older checkout>`.
+DIR is a stills directory holding single/kiko-<mood>-300-<view>.png, such as one written by
+`render.py --out tools/parrot/out/stills/before --root <older checkout>`.
 """
 
 import argparse
@@ -15,13 +15,13 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 from serve import OUT
 
-VIEWS = ["front", "three-quarter", "side"]
+VIEWS = ["front", "three-quarter"]
 
 
 def row(label: str, stills: Path, mood: str) -> str:
     cells = ""
     for v in VIEWS:
-        src = "data:image/png;base64," + base64.b64encode((stills / "single" / f"pip-{mood}-300-{v}.png").read_bytes()).decode()
+        src = "data:image/png;base64," + base64.b64encode((stills / "single" / f"kiko-{mood}-300-{v}.png").read_bytes()).decode()
         cells += f"<figure><img src='{src}'><figcaption>{v}</figcaption></figure>"
     return f"<section><h2>{label}</h2><div class=row>{cells}</div></section>"
 
