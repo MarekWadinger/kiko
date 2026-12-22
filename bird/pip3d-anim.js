@@ -119,17 +119,22 @@ export const MOODS = {
     },
   },
   // Cross, cartoon style, as Kiko squares up to the rubber duck: leaning in, head low and forward,
-  // wings flared out in short flapping bursts, quick open-beaked pecks at the air, eyes narrowed and
+  // wings flared out in short flapping bursts, the beak gaping and snapping with quick pecks at the air, eyes narrowed and
   // feathers ruffled, with a little anger mark.
   angry: {
-    dur: 1.6, still: 0.5, fx: ['mad'],
+    dur: 1.6, still: 0.8, fx: ['mad'],
     tracks: {
       'body.rx': [[0, 14]],
-      'head.rx': [[0, 8]],
+      'head.rx': [[0, -4]],
       'head.ty': [[0, -0.03]],
       'head.tz': [[0, 0.03], [0.2, 0.03], [0.3, 0.09, 'out'], [0.42, 0.03], [0.55, 0.09, 'out'], [0.67, 0.03], [1.6, 0.03]],
       'root.tz': [[0, 0], [0.2, 0], [0.3, 0.04, 'out'], [0.42, 0], [0.55, 0.04, 'out'], [0.67, 0], [1.6, 0]],
-      beak: [[0, 0.2], [0.2, 0.2], [0.3, 0.75, 'out'], [0.42, 0.15], [0.55, 0.75, 'out'], [0.67, 0.15], [1.0, 0.35], [1.6, 0.2]],
+      // A threatening gape held open, snapping shut and wide again with each lunge.
+      beak: [[0, 1.3], [0.2, 1.3], [0.25, 0.1, 'in'], [0.32, 1.7, 'out'], [0.42, 1.3], [0.5, 0.1, 'in'], [0.57, 1.7, 'out'], [0.67, 1.3],
+        [1.05, 1.3], [1.1, 0.1, 'in'], [1.17, 1.6, 'out'], [1.3, 1.3], [1.6, 1.3]],
+      // The jaw drops as well as swinging open, so the gape shows below the hook from any side.
+      'beakLo.ty': [[0, -0.035], [0.2, -0.035], [0.25, 0, 'in'], [0.32, -0.05, 'out'], [0.42, -0.035], [0.5, 0, 'in'], [0.57, -0.05, 'out'], [0.67, -0.035],
+        [1.05, -0.035], [1.1, 0, 'in'], [1.17, -0.05, 'out'], [1.3, -0.035], [1.6, -0.035]],
       'wings.ry': [[0, 55]],
       'wings.rz': [[0, 30], [0.8, 30], ...[0, 1, 2].flatMap((i) => [[0.88 + i * 0.16, 72, 'sine'], [0.96 + i * 0.16, 30, 'sine']]), [1.6, 30]],
       'root.sx': loop(0.16, [[0, 0.03], [0.08, 0.05, 'sine'], [0.16, 0.03, 'sine']]),

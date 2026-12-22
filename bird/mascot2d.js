@@ -51,7 +51,7 @@ const LABELS = {
 // Length of each one-shot action in ms; must match its CSS keyframes.
 const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 2800, eat: 3200, bath: 5400 };
 // How open the beak rests in moods that are not driven by the voice.
-const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.45 };
+const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.9 };
 // A level older than this means nobody is feeding the mic in, so the beak falls back to its own rhythm.
 const LEVEL_STALE_MS = 400;
 

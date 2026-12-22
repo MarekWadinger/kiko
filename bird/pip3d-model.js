@@ -205,6 +205,9 @@ float dBeakLo(vec3 q) {
   return sdRoundCone(s, vec3(0.0, 0.79, 0.395), vec3(0.0, 0.768, 0.47), 0.06, 0.026) / 1.2;
 }
 float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.8, 0.41), vec3(0.05, 0.04, 0.055)); }
+// The tongue on top of the lower mandible: hidden under the hook while the beak is shut, it shows
+// as a dark gape when the beak opens wide.
+float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.83, 0.43), vec3(0.042, 0.03, 0.05)); }
 
 float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R; }
 
@@ -322,7 +325,8 @@ float map(vec3 p) {
   d = smin(d, dWing(JP(J_WINGL), 1.0, wingSpread(uWing.x)), 0.035);
   d = smin(d, dWing(JP(J_WINGR), -1.0, wingSpread(uWing.y)), 0.035);
   d = min(d, dBeakUp(qh));
-  d = min(d, dBeakLo(JP(J_BEAKLO)));
+  vec3 qbl = JP(J_BEAKLO);
+  d = min(d, min(dBeakLo(qbl), dTongue(qbl)));
   d = min(d, dEyes(qh));
   d = smin(d, dLeg(JP(J_LEGL), 1.0), 0.03);
   d = smin(d, dLeg(JP(J_LEGR), -1.0), 0.03);
@@ -375,6 +379,8 @@ float mapMat(vec3 p, out vec4 mat) {
   float du = dBeakUp(qh), dlo = dBeakLo(qbl);
   if (du < d) { d = du; col = beakCol(qh); kind = 2.0; }
   if (dlo < d) { d = dlo; col = C_BEAKLO; kind = 2.0; }
+  float dto = dTongue(qbl);
+  if (dto < d) { d = dto; col = C_MOUTH; kind = 2.0; }
   float dm = dMouth(qh);
   if (dm < d) { d = dm; col = C_MOUTH; kind = 2.0; }
   float de = dEyes(qh);
