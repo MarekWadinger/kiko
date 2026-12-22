@@ -110,8 +110,8 @@ const vec3 EYE_L = vec3(0.205, 1.0, 0.3);
 // The brown face mask: one ellipsoid over the front of the head taking in both eyes, the forehead
 // between them, the beak base and the chin under it.
 // Centred well forward, so from the front its edge arcs over the forehead and under the chin.
-const vec3 MASK_C = vec3(0.0, 0.97, 0.5);
-const vec3 MASK_R = vec3(0.47, 0.23, 0.48);
+const vec3 MASK_C = vec3(0.0, 0.97, 0.4);
+const vec3 MASK_R = vec3(0.47, 0.23, 0.58);
 
 // A hard step about edge, about one pixel wide on a mid-sized bird: colour regions never blend.
 float crisp(float edge, float x) { return smoothstep(edge - 0.004, edge + 0.004, x); }
@@ -221,9 +221,9 @@ float dBeakLo(vec3 q) {
   return sdRoundCone(s, vec3(0.0, 0.79, 0.395), vec3(0.0, 0.768, 0.47), 0.06, 0.026) / 1.2;
 }
 float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.8, 0.41), vec3(0.05, 0.04, 0.055)); }
-// The tongue on top of the lower mandible: hidden under the hook while the beak is shut, it shows
+// The tongue sits inside the lower mandible, so a half-open beak (talk, sing) never shows it; it shows
 // as a dark gape when the beak opens wide.
-float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.83, 0.43), vec3(0.042, 0.03, 0.05)); }
+float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.815, 0.415), vec3(0.036, 0.026, 0.04)); }
 
 // Happy eyes shut flush with the face, which then draws the "^" (headPlumage), so no bulge shows.
 float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R * (uJoy > 0.5 ? 0.3 : 1.0); }
