@@ -103,7 +103,7 @@ export const MODEL = {
       <g clip-path="url(#pClipHead)">
         <rect x="0" y="0" width="200" height="200" fill="url(#pYellow)"/>
         <ellipse cx="54" cy="88" rx="22" ry="12" fill="url(#pOrange)"/>
-        <ellipse cx="57" cy="55" rx="25" ry="28" fill="url(#pMask)"/>
+        <ellipse cx="60" cy="55" rx="28" ry="28" fill="url(#pMask)"/>
       </g>
       <ellipse cx="74" cy="70" rx="6" ry="4" fill="#c4614d"/>
       <circle class="ring" cx="66" cy="54" r="14.5" fill="url(#pRing)"/>

@@ -110,8 +110,8 @@ const vec3 EYE_L = vec3(0.205, 1.0, 0.3);
 // The brown face mask: one ellipsoid over the front of the head taking in both eyes, the forehead
 // between them, the beak base and the chin under it.
 // Centred well forward, so from the front its edge arcs over the forehead and under the chin.
-const vec3 MASK_C = vec3(0.0, 0.97, 0.5);
-const vec3 MASK_R = vec3(0.47, 0.23, 0.48);
+const vec3 MASK_C = vec3(0.0, 0.97, 0.4);
+const vec3 MASK_R = vec3(0.47, 0.23, 0.58);
 
 // A hard step about edge, about one pixel wide on a mid-sized bird: colour regions never blend.
 float crisp(float edge, float x) { return smoothstep(edge - 0.004, edge + 0.004, x); }
