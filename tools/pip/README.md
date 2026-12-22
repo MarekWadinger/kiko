@@ -9,6 +9,7 @@ Stills and videos of Pip, the robin mascot, straight from the live 3D bird in [m
 - [Stills](#stills): [`render.py`](render.py), including screenshots of the real app
 - [Videos](#videos): [`record.py`](record.py)
 - [Speed and before/after](#speed-and-beforeafter): [`bench.py`](bench.py) and [`before_after.py`](before_after.py)
+- [App icons](#app-icons): [`icons.py`](icons.py), with and without the Santa hat
 - [Output](#output): git-ignored
 
 ## How the 3D bird is built
@@ -24,11 +25,11 @@ Stills and videos of Pip, the robin mascot, straight from the live 3D bird in [m
 | [mascot.js](../../mascot.js) | the element: mood blending, actions, blinking, the voice-driven beak, effects and the speech bubble |
 | [mascot2d.js](../../mascot2d.js) and [pip-model.js](../../pip-model.js) | the flat SVG bird, used when WebGL is missing or the URL has `?pip2d` |
 
-Each bird draws into its own small canvas; birds off screen or on a hidden page are not drawn, and with reduced motion each mood is one still frame. A slow GPU steps down by itself, first dropping soft shadows, then rendering at 1.5× instead of 2×; `?pipHQ` in the page URL pins full quality, which the scripts use.
+Each bird draws into its own small canvas; birds off screen or on a hidden page are not drawn, and with reduced motion each mood is one still frame. A slow GPU steps down by itself, first dropping ambient occlusion, then rendering at 1.5× instead of 2×; `?pipHQ` in the page URL pins full quality, which the scripts use.
 
 ## Changing the model
 
-The contract is at the top of [pip3d-model.js](../../pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`) and the wing lift (`uWing`), defines `map`, `mapMat`, `mapShadow` and `fluffNormal` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `eyeL`, `eyeR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
+The contract is at the top of [pip3d-model.js](../../pip3d-model.js). A model keeps every animation if it has the same joints (`root`, `body`, `head`, `beakLo`, `hat`, `wingL`, `wingR`, `tail`, `legL`, `legR`), reads the eye scalars (`uLid`, `uTilt`, `uJoy`) and the wing lift (`uWing`), defines `map` and `mapMat` in GLSL, and names the anchors `beakTip`, `beakBase`, `headTop`, `hatTop`, `eyeL`, `eyeR`. Each part is modelled in rest space and read through its joint with `JP(J_<JOINT>)`, so moving a pivot or a shape needs no change to the clips.
 
 ## Changing an animation
 
@@ -101,6 +102,16 @@ uv run --with playwright==1.66.1 python tools/pip/before_after.py
 ```
 
 Writes **compare-before-after.png** to **tools/pip/out/stills/**: the 300 px idle bird from the front, three-quarter and side, before above after. `--mood` picks another mood.
+
+## App icons
+
+```sh
+uv run --with playwright==1.66.1 --with pillow python tools/pip/icons.py
+```
+
+Renders Pip singing, head and shoulders, into the repo root: `icon-512.png`, `icon-192.png` and `icon-180.png` in the Santa hat, and `icon-<size>-plain.png` without it. `--out DIR` writes elsewhere.
+
+The [manifest](../../manifest.webmanifest) names the plain icons all year, because Android keeps the icon it was installed with. The `<link rel="icon">` and `<link rel="apple-touch-icon">` tags in [app.html](../../app.html), [index.html](../../index.html) and [sk/index.html](../../sk/index.html) also point at the plain icons, and a small inline script swaps in their `data-festive` hat icons from 1 December to 6 January, the season [app.js](../../app.js) gives the mascot its hat. iOS copies the touch icon when the app is added to the home screen, so an install made in the season keeps the hat.
 
 ## Output
 

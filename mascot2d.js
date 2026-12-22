@@ -157,6 +157,8 @@ const TEMPLATE = `
   .m-think { --lx: 1.5px; --ly: -2.5px; --lid: 3px; }
   .m-think .tail { animation: flick 2.4s ease-in-out infinite; }
   .m-think .ask { opacity: 1; }
+  /* The Santa hat covers the spot over the head, so the "?" moves in front of the brim, above the beak. */
+  .festive .askSpot { transform: translate(-76px, 4px); }
   .m-think .askMark { animation: ask 2.4s ease-in-out infinite; }
   @keyframes ask { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-5px) rotate(8deg); } }
 
@@ -334,10 +336,10 @@ const TEMPLATE = `
       <g transform="${at(beakTip, -10, -12)}"><g class="note n2" fill="#a78bfa" stroke="#a78bfa">${NOTE}</g></g>
       <g transform="${at(beakTip, 2, -8)}"><g class="note n3" fill="#9d9bff" stroke="#9d9bff">${NOTE}</g></g>
     </g>
-    <g class="ask"><g transform="${at(headTop, 26, -8)}"><g class="askMark">
+    <g class="ask"><g class="askSpot"><g transform="${at(headTop, 26, -8)}"><g class="askMark">
       <path d="M-7-6C-7-15 7-16 7-7C7-1 0 0 0 6" fill="none" stroke="#c9c8ff" stroke-width="4.4" stroke-linecap="round"/>
       <circle cy="13" r="2.8" fill="#c9c8ff"/>
-    </g></g></g>
+    </g></g></g></g>
     <g class="sparks" fill="#ffcf5c">
       <g transform="${at(headTop, -50, 20)}"><g class="spark s1">${STAR}</g></g>
       <g transform="${at(headTop, 70, 8)}"><g class="spark s2">${STAR}</g></g>

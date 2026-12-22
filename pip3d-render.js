@@ -86,65 +86,42 @@ float ao(vec3 p, vec3 n) {
   for (int i = 1; i <= 4; i++) { float h = 0.03 * float(i); o += w * (h - map(p + n * h)); w *= 0.6; }
   return clamp(1.0 - 2.2 * o, 0.0, 1.0);
 }
-float softShadow(vec3 ro, vec3 rd) {
-  float res = 1.0, t = 0.02;
-  for (int i = 0; i < 14; i++) {
-    if (float(i) >= uQuality * 14.0) break;
-    float h = mapShadow(ro + rd * t);
-    res = min(res, 5.0 * h / t);
-    t += clamp(h, 0.02, 0.12);
-    if (res < 0.02 || t > 1.2) break;
-  }
-  return clamp(res, 0.0, 1.0);
-}
 vec3 toLin(vec3 c) { return c * c; }
 vec3 toSrgb(vec3 c) { return sqrt(max(c, 0.0)); }
 
 vec3 shade(vec3 p, vec3 rd) {
   vec4 m; mapMat(p, m);
-  vec3 n0 = calcNormal(p);
-  vec3 n = fluffNormal(p, n0, ${FRAME.boxUnits.toFixed(3)} / uView.x);
+  vec3 n = calcNormal(p);
   vec3 v = -rd;
   vec3 alb = toLin(m.rgb);
   float kind = m.a;
   // Lights hang off the camera so the bird is always lit like a product shot, from any angle.
   vec3 key = normalize(-0.4 * uCamR + 0.8 * uCamU - 0.85 * uCamF);
-  vec3 fill = normalize(0.8 * uCamR + 0.1 * uCamU - 0.4 * uCamF);
   vec3 rimDir = normalize(0.35 * uCamR + 0.5 * uCamU + 0.9 * uCamF);
-  float occ = ao(p, n0);
-  float sh = uQuality > 0.0 ? softShadow(p + n * 0.01, key) : 1.0;
-  float wrap = clamp((dot(n, key) + 0.45) / 1.45, 0.0, 1.0);
-  vec3 col = alb * vec3(1.05, 0.98, 0.9) * 1.25 * wrap * mix(0.7, 1.0, sh);
-  col += alb * vec3(0.55, 0.62, 0.8) * 0.32 * clamp(0.5 + 0.5 * dot(n, fill), 0.0, 1.0);
-  // Sky from above and warm bounce from below fill the shadows softly.
-  col += alb * mix(vec3(0.22, 0.17, 0.12), vec3(0.42, 0.46, 0.55), 0.5 + 0.5 * n.y) * 0.55 * occ;
-  col *= mix(0.55, 1.0, occ);
+  // Ambient occlusion tucks the parts into each other; a slow GPU skips it (quality 0).
+  float occ = uQuality > 0.0 ? ao(p, n) : 1.0;
+  // Toy-like light: one soft step from shade to light rather than a long gradient, so each colour
+  // area stays one flat colour with a single shadow side. The shadow is cool, the light warm.
+  // There is no cast self-shadow: its penumbra banded into contour lines across the plumage.
+  float lit = smoothstep(-0.05, 0.4, dot(n, key));
+  vec3 col = alb * mix(vec3(0.66, 0.65, 0.78), vec3(1.12, 1.07, 1.0), lit);
+  col *= mix(0.8, 1.0, occ);
   float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
   float rim = fres * clamp(0.3 + dot(n, rimDir), 0.0, 1.0);
   vec3 hv = normalize(key + v);
-  if (kind < 0.5) {
-    // Feathers: a soft fuzz of light caught at grazing angles, tinted by the plumage, and only a
-    // broad, faint sheen, so the bird reads as down rather than plastic.
-    col += rim * mix(vec3(0.75, 0.82, 1.0), alb * 2.5 + 0.2, 0.5) * 0.45;
-    col += alb * fres * 0.45 * occ;
-    col += vec3(1.0, 0.95, 0.85) * pow(max(dot(n, hv), 0.0), 6.0) * 0.025 * sh;
+  if (kind < 0.5 || kind > 3.5) {
+    col += alb * rim * 0.35;
   } else if (kind < 1.5) {
     // Eye: a glossy black bead with a big catch-light and a small second one.
     vec3 r = reflect(rd, n);
     vec3 cl1 = normalize(-0.5 * uCamR + 0.7 * uCamU - 0.9 * uCamF);
     vec3 cl2 = normalize(0.5 * uCamR - 0.45 * uCamU - 0.9 * uCamF);
-    col = alb * 0.4 + vec3(0.05, 0.06, 0.08) * (0.5 + 0.5 * n.y);
-    col += vec3(1.0) * smoothstep(0.88, 0.9, dot(r, cl1)) * 1.6;
-    col += vec3(1.0) * smoothstep(0.975, 0.982, dot(r, cl2)) * 0.9;
-    col += rim * vec3(0.3, 0.35, 0.45) * 0.6;
-  } else if (kind < 2.5 || kind < 3.5) {
-    // Beak and legs: smooth keratin with a modest highlight.
-    col += vec3(1.0) * pow(max(dot(n, hv), 0.0), 40.0) * (kind < 2.5 ? 0.35 : 0.15) * sh;
-    col += rim * vec3(0.6, 0.65, 0.8) * 0.35;
+    col = alb * 0.4 + vec3(0.03, 0.035, 0.05) * (0.5 + 0.5 * n.y);
+    col += vec3(1.0) * smoothstep(0.86, 0.875, dot(r, cl1)) * 1.6;
+    col += vec3(1.0) * smoothstep(0.97, 0.978, dot(r, cl2)) * 1.1;
   } else {
-    // Hat: plush felt and fur.
-    col += rim * vec3(1.0, 0.9, 0.9) * 0.5;
-    col += alb * fres * 0.3;
+    // Beak and legs: a small crisp highlight.
+    col += vec3(1.0) * smoothstep(0.93, 0.96, dot(n, hv)) * (kind < 2.5 ? 0.25 : 0.1);
   }
   return toSrgb(col);
 }

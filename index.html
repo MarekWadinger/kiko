@@ -22,8 +22,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/sing/">
 <link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/sing/sk/">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192-plain.png" data-festive="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180-plain.png" data-festive="icon-180.png">
+<script>
+  // Pip wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
+  (() => {
+    const d = new Date();
+    if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
+    const swap = () => document.querySelectorAll('[data-festive]').forEach((e) => { e[e.tagName === 'IMG' ? 'src' : 'href'] = e.dataset.festive; });
+    swap();
+    document.addEventListener('DOMContentLoaded', swap);
+  })();
+</script>
 <style>
   :root {
     color-scheme: dark;
@@ -202,7 +212,7 @@
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="icon-180.png" alt="" width="32" height="32">Sing</a>
+    <a class="brand" href="#top"><img src="icon-180-plain.png" data-festive="icon-180.png" alt="" width="32" height="32">Sing</a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
       <a href="#carols">Carols</a>

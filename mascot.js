@@ -117,7 +117,7 @@ const TEMPLATE = `
       <g data-at="beakTip" data-dx="-10" data-dy="-14"><g class="note n2" fill="#a78bfa" stroke="#a78bfa">${NOTE}</g></g>
       <g data-at="beakTip" data-dx="2" data-dy="-8"><g class="note n3" fill="#9d9bff" stroke="#9d9bff">${NOTE}</g></g>
     </g>
-    <g class="ask"><g data-at="headTop" data-dx="30" data-dy="-12"><g class="askMark">
+    <g class="ask"><g data-at="askTop" data-dx="30" data-dy="-12"><g class="askMark">
       <path d="M-7-6C-7-15 7-16 7-7C7-1 0 0 0 6" fill="none" stroke="#c9c8ff" stroke-width="4.4" stroke-linecap="round"/>
       <circle cy="13" r="2.8" fill="#c9c8ff"/>
     </g></g></g>
@@ -135,7 +135,7 @@ const TEMPLATE = `
 // ---- one render loop for every bird on the page ----
 const birds = new Set();
 let raf = 0;
-// Slow GPUs step down: level 1 drops the soft shadows, level 2 also renders at 1.5× instead of 2×.
+// Slow GPUs step down: level 1 drops the ambient occlusion, level 2 also renders at 1.5× instead of 2×.
 // ?pipHQ pins full quality, for recordings where a busy machine is not a slow phone.
 let lastFrame = 0, slowAvg = 16.7, quality = 0;
 const pinned = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pipHQ');
@@ -361,7 +361,9 @@ class SingBird3D extends HTMLElement {
       at.beakTip = len > 0.04 ? [tip[0] + dx * 0.07, tip[1] + dy * 0.07 - 0.03] : [tip[0] - 0.2, tip[1] - 0.14];
       at.flip = dx > 0.2 ? -1 : 1;
     }
-    if (fx.has('ask') || fx.has('sparkles') || fx.has('confetti')) at.headTop = proj('headTop');
+    if (fx.has('sparkles') || fx.has('confetti')) at.headTop = proj('headTop');
+    // With the Santa hat on, the "?" floats above the hat's tip instead of over the brim.
+    if (fx.has('ask')) at.askTop = proj(this.hasAttribute('festive') ? 'hatTop' : 'headTop');
     if (fx.has('tear')) {
       const l = proj('eyeL'), r = proj('eyeR');
       at.eye = l[2] < r[2] ? l : r;

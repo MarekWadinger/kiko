@@ -10,8 +10,18 @@
 <meta name="theme-color" content="#0b0d12">
 <title>Sing</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180-plain.png" data-festive="icon-180.png">
+<link rel="icon" href="icon-180-plain.png" data-festive="icon-180.png">
+<script>
+  // Pip wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
+  (() => {
+    const d = new Date();
+    if (!(d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6))) return;
+    const swap = () => document.querySelectorAll('[data-festive]').forEach((e) => { e[e.tagName === 'IMG' ? 'src' : 'href'] = e.dataset.festive; });
+    swap();
+    document.addEventListener('DOMContentLoaded', swap);
+  })();
+</script>
 <style>
   :root {
     color-scheme: dark;
