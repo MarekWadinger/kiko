@@ -164,6 +164,7 @@ const TEMPLATE = `
   }
 </style>
 <div class="stage">
+  <svg class="fx back" viewBox="${FX_VIEW}" aria-hidden="true"><g class="propsBack"></g></svg>
   <canvas></canvas>
   <svg class="fx" viewBox="${FX_VIEW}" aria-hidden="true">
     <g class="notes">
@@ -228,7 +229,7 @@ class KikoBird3D extends HTMLElement {
   static ACTIONS = Object.keys(ACTIONS);
 
   visible = false;
-  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io; #bowl; #pile; #crumbs;
+  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io; #bowl; #pile; #crumbs; #propsFront; #propsBack;
   #sayTimer = 0; #blinkTimer = 0; #habitTimer = 0; #chirpAt = -1e9;
   #mood = 'idle'; #moodAt = 0; #prev = null; #prevAt = 0; #switchAt = -1e9;
   #action = null; // { clip, at, timer, resolve }
@@ -246,7 +247,9 @@ class KikoBird3D extends HTMLElement {
     this.#canvas = root.querySelector('canvas');
     this.#ctx = this.#canvas.getContext('2d');
     this.#stage = root.querySelector('.stage');
-    this.#fx = root.querySelector('.fx');
+    this.#fx = root.querySelector('.fx:not(.back)');
+    this.#propsFront = this.#fx.querySelector('.props');
+    this.#propsBack = root.querySelector('.propsBack');
     this.#bowl = this.#fx.querySelector('.bowl');
     this.#pile = this.#fx.querySelector('.pile');
     this.#crumbs = [...this.#fx.querySelectorAll('.crumb')];
@@ -459,6 +462,12 @@ class KikoBird3D extends HTMLElement {
     const groundAt = (w) => project(cam, [w[0], 0, w[2]]);
     const place = (el, p, extra = '') => el.setAttribute('transform', `translate(${(p[0] * FX_BOX).toFixed(1)} ${(p[1] * FX_BOX).toFixed(1)})${extra}`);
     const root = solved.world.root;
+    // Props farther from the camera than Kiko's body go on the layer under the canvas, so he hides them.
+    const bodyDepth = project(cam, apply(root, [0, 0.45, 0]))[2];
+    const layer = (el, depth) => {
+      const to = depth > bodyDepth ? this.#propsBack : this.#propsFront;
+      if (el.parentNode !== to) to.appendChild(el);
+    };
     // A prop fades in over [f[0], f[1]] and out over [f[2], f[3]].
     const fade = (f) => String(Math.min(1, Math.max(0, (t - f[0]) / (f[1] - f[0])), Math.max(0, (f[3] - t) / (f[3] - f[2]))));
     const b = clip?.bowl;
@@ -472,7 +481,9 @@ class KikoBird3D extends HTMLElement {
     const pileW = apply(root, [0, 0, PILE_Z]);
     this.#pile.setAttribute('display', pl ? '' : 'none');
     if (pl) {
-      place(this.#pile, groundAt(pileW), ' scale(1.5)');
+      const pp = groundAt(pileW);
+      layer(this.#pile, pp[2]);
+      place(this.#pile, pp, ' scale(1.5)');
       this.#pile.setAttribute('opacity', fade(pl));
     }
     const bits = clip?.bits;
@@ -489,7 +500,10 @@ class KikoBird3D extends HTMLElement {
       // settle a little in front of or behind it, so they scatter over the ground instead of on one line.
       const pile = bits.from === 'pile';
       const settle = ground + (pile ? ((i % 3) - 1) * 0.02 : 0);
-      const [x, y, flying] = toss(from[0] + (drop ? Math.sign(vx) * 0.25 : 0), drop ? ground - 0.04 : from[1] - (pile ? 0.04 : 0), vx, vy, settle, u);
+      // Drops fly off the shaking body and are gone when they reach the ground.
+      const [x, y, flying] = toss(from[0] + (drop ? Math.sign(vx) * 0.1 : 0), from[1] - (pile ? 0.04 : drop ? 0.05 : 0), vx, vy, settle, u);
+      if (drop && y >= settle - 0.005) { el.setAttribute('display', 'none'); return; }
+      layer(el, from[2] + (pile ? 0 : (i % 2 ? -0.1 : 0.1)));
       el.setAttribute('display', '');
       el.setAttribute('d', drop ? DROP : HUSK);
       el.setAttribute('fill', drop ? '#9fd8f0' : SEEDS[SEED_KINDS[i % 3]][Math.floor(i / 3) % 2]);

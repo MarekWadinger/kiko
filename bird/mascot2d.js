@@ -49,7 +49,7 @@ const LABELS = {
   angry: 'Kiko the lovebird, cross',
 };
 // Length of each one-shot action in ms; must match its CSS keyframes.
-const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 2800, eat: 3200, bath: 5400 };
+const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 3200, eat: 3200, bath: 5400 };
 // How open the beak rests in moods that are not driven by the voice.
 const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.9 };
 // A level older than this means nobody is feeding the mic in, so the beak falls back to its own rhythm.
@@ -325,11 +325,12 @@ const TEMPLATE = `
   @keyframes aPreen { 20%, 80% { transform: translate(40px, 10px) scaleX(-1) rotate(20deg); } }
   svg.a-tilt .head { animation: aTilt 1.9s ease-in-out; }
   @keyframes aTilt { 12%, 40% { transform: rotate(16deg); } 52%, 75% { transform: rotate(-15deg); } }
-  /* poof: puffed round with the head sunk, a shiver, then a shake back to slim */
-  svg.a-poof .rig { animation: aPoof 2.8s ease-out; transform-origin: 50% 90%; }
-  svg.a-poof .head { animation: aPoofHead 2.8s ease-out; }
-  @keyframes aPoof { 5%, 53% { transform: scale(1.18, 1.06); } 20%, 30%, 40% { transform: scale(1.18, 1.06) rotate(2deg); } 25%, 35%, 45% { transform: scale(1.18, 1.06) rotate(-2deg); }
-    57% { transform: skewX(8deg); } 61% { transform: skewX(-8deg); } 65% { transform: skewX(5deg); } 70% { transform: none; } }
+  /* poof: a shake puffs him round with the head sunk, a shiver, then a second shake back to slim */
+  svg.a-poof .rig { animation: aPoof 3.2s ease-out; transform-origin: 50% 90%; }
+  svg.a-poof .head { animation: aPoofHead 3.2s ease-out; }
+  @keyframes aPoof { 3% { transform: skewX(8deg); } 6% { transform: skewX(-8deg); } 9% { transform: skewX(6deg); } 12% { transform: skewX(-4deg); }
+    17%, 60% { transform: scale(1.18, 1.06); } 26%, 36%, 46% { transform: scale(1.18, 1.06) rotate(2deg); } 31%, 41%, 51% { transform: scale(1.18, 1.06) rotate(-2deg); }
+    63% { transform: scale(1.14, 1.04) skewX(8deg); } 66% { transform: scale(1.08, 1.02) skewX(-8deg); } 69% { transform: skewX(5deg); } 76% { transform: none; } }
   /* eat: bow over a pile of seeds and peck into it, two runs of three; bath: hop, dip, a wild shake, then the shake-off */
   svg.a-eat .head { animation: aEat 3.2s ease-in-out; }
   @keyframes aEat { 14%, 16%, 25%, 34%, 47%, 56%, 65%, 72% { transform: translateY(10px) rotate(20deg); }
@@ -337,8 +338,8 @@ const TEMPLATE = `
   svg.a-bath .rig { animation: aBath 5.4s ease-in-out; transform-origin: 50% 90%; }
   @keyframes aBath { 5% { transform: translateY(-14px); } 11% { transform: translateY(4px); } 16%, 22% { transform: translateY(4px) rotate(14deg); } 19% { transform: translateY(4px); }
     30%, 38%, 46% { transform: translateY(4px) skewX(10deg); } 34%, 42%, 50% { transform: translateY(4px) skewX(-10deg); } 56% { transform: none; }
-    76% { transform: skewX(9deg); } 79% { transform: skewX(-9deg) scale(1.08); } 82% { transform: skewX(5deg) scale(1.06); } 88% { transform: none; } }
-  @keyframes aPoofHead { 5%, 53% { transform: translateY(6px) scale(1.08); } 68% { transform: none; } }
+    76% { transform: skewX(9deg); } 79% { transform: skewX(-9deg); } 82% { transform: skewX(5deg); } 88% { transform: none; } }
+  @keyframes aPoofHead { 0%, 12% { transform: none; } 17%, 60% { transform: translateY(6px) scale(1.08); } 74% { transform: none; } }
   svg.a-look .rig { animation: aLook 2.6s ease-in-out; }
   svg.a-look .head { animation: aLookHead 2.6s ease-in-out; }
   @keyframes aLook { 20%, 75% { transform: rotate(-14deg); } }
