@@ -308,16 +308,14 @@ async function hissCalibrate(g, label = '') {
   stop();
   const end = now(), tail = trace.filter(([t]) => t > end - 1 && t < end - 0.3).map(([, v]) => v).sort((a, b) => a - b);
   const faint = tail[tail.length >> 1] ?? 0;
-  if (faint < room * 1.4) {
-    act({ title, step: label, text: t("I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default.") });
-    await g(buttons(t('OK')));
-    return;
-  }
-  settings.hissThr = Math.sqrt(faint * room);
+  // A failed try still saves the default the breath timer would use, so the next breath step doesn't ask again.
+  const ok = faint >= room * 1.4;
+  settings.hissThr = ok ? Math.sqrt(faint * room) : Math.max(room * 2.5, 0.002);
   persist();
-  const db = (x) => (x > 0 ? Math.round(20 * Math.log10(x)) : "–");
-  act({ title, step: label, text: t('Saved for this device: your hiss counts down to {thr} dB (room {room} dB, faintest hiss {faint} dB).', { thr: db(settings.hissThr), room: db(room), faint: db(faint) }) });
+  act({ title, step: label, text: ok ? t('Saved: your hiss timer is tuned to you.')
+    : t('I couldn\'t hear where your hiss ends, so I\'ll use a standard setting. That works fine, and I won\'t ask again. To try once more, use "Calibrate hiss" in Practice.') });
   await g(buttons(t('Continue')));
+  return ok;
 }
 $('#ex-hisscal').onclick = () => run((g) => hissCalibrate(g));
 
@@ -608,19 +606,17 @@ async function speakerTest() {
     eng.lag = settings.audioLag = Math.max(0, Math.min(0.5, [...delays].sort((a, b) => a - b)[delays.length >> 1] - 0.08));
     persist();
   }
-  const delayNote = delays.length >= 2 ? ` · ${t('sound delay {ms} ms', { ms: Math.round(eng.lag * 1000) })}` : '';
   const med = misses.length ? [...misses].sort((a, b) => a - b)[misses.length >> 1] : null;
   if (misses.length >= 2 && Math.abs(med) < 300) { // octave slips are a different problem, not a calibration
     eng.offset = Math.abs(med) >= 15 ? -Math.round(med) : 0;
     settings.centsOffset = eng.offset;
     persist();
-    const n = Math.abs(Math.round(med));
-    return { text: t(!eng.offset ? 'Speaker test: pitch accurate to {n} cents.' : med > 0 ? 'Speaker test: this phone hears sharp by {n} cents, now corrected.' : 'Speaker test: this phone hears flat by {n} cents, now corrected.', { n }) + delayNote,
+    return { text: t(eng.offset ? 'This device heard the test notes a little off, so I corrected for it.' : 'This device hears notes in tune.'),
       report: `heard ${misses.length}/3, misses ${misses.map((c) => Math.round(c)).join(', ')}¢, delays ${delays.map((d) => Math.round(d * 1000)).join(', ')} ms` };
   }
   eng.offset = saved;
-  if (peak < -60) return { text: t("Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone's own speaker. No correction needed."), report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
-  return { text: t("Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made."), report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
+  if (peak < -60) return { text: t("This browser can't do the speaker check. That's fine: nothing needs fixing."), report: `unprocessed mic silent (loudest ${Math.round(peak)} dB)` };
+  return { text: t("I couldn't hear the test notes (headphones in, or volume down?). That's fine: nothing was changed."), report: `heard ${misses.length}/3${med !== null ? `, median ${Math.round(med)}¢` : ''}` };
 }
 
 // Which mic mode hears this singer, and whether the speaker test finds a pitch error to correct.
@@ -640,15 +636,15 @@ async function micTest(g) {
   await g(setMicMode(best));
   await g(micReady());
   const b = res[best], ok = b.heard >= 0.4;
-  const verdict = ok ? t(best === 'raw' ? "I heard your note ({note}) {pct} of the time with the raw microphone, and I'll keep using it." : "I heard your note ({note}) {pct} of the time with the call-style microphone, and I'll keep using it.", { note: b.note, pct: pct(b.heard) })
-    : b.peakDb < -60 ? t('The microphone delivers almost no sound (loudest {db} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.', { db: b.peakDb })
-    : t('I hear sound (loudest {db} dB) but no clear note. Please copy the report at the end and send it to me.', { db: b.peakDb });
+  const verdict = ok ? t('I can hear your singing clearly.')
+    : b.peakDb < -60 ? t('The microphone hears almost nothing. Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.')
+    : t('I hear sound but no clear note. Try again a little closer to the microphone. If it keeps happening, send me the "Details for support" from the last screen.');
   const report = [`sing mic report ${new Date().toISOString()}`, navigator.userAgent,
     `audio ${eng.ctx.state} ${eng.ctx.sampleRate} Hz, mic ${eng.mic ? 'on' : 'off'} ${eng.error}`,
     `track ${JSON.stringify(micSettings())}`,
     ...['raw', 'voice'].map((m) => `${m}: loudest ${res[m].peakDb} dB, note heard ${pct(res[m].heard)}, clarity ${res[m].clarity}, note ${res[m].note}`),
     `speaker test: ${cal.report}`, `kept: ${best}, pitch correction ${eng.offset}¢`];
-  return { ok, text: `${cal.text} ${verdict}`, report };
+  return { ok, text: `${cal.text} ${verdict}`, verdict, report };
 }
 
 // The quietest singing this device still hears: sing, fade to silence, tap. Notes softer than
@@ -668,16 +664,18 @@ async function singCutoff(g, label) {
   eng.minRms = saved;
   const db = (x) => (x > 0 ? Math.round(20 * Math.log10(x)) : "–");
   if (heard.length < 20) {
-    act({ title, step: label, text: t("I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone.") });
-    return g(buttons(t('Continue')));
+    act({ title, step: label, text: t("I didn't hear a note, so I'll use a standard setting. You can run the setup again and sing a little closer to the microphone.") });
+    await g(buttons(t('Continue')));
+    return false;
   }
   heard.sort((x, y) => x - y);
   const faint = heard[Math.floor(heard.length * 0.05)]; // the softest 5%: what the mic still turns into a pitch
   // Only ever more sensitive than the -60 dB default: a fade that stopped early must not make the app deaf.
   eng.minRms = settings.singThr = Math.max(room * 1.5, Math.min(faint * 0.5, 0.001));
   persist();
-  act({ title, step: label, text: t('Saved: I hear your singing down to {db} dB (softest note {faint} dB, room {room} dB).', { db: db(eng.minRms), faint: db(faint), room: db(room) }) });
+  act({ title, step: label, text: t('Saved: soft singing counts too.') });
   await g(buttons(t('Continue')));
+  return `${db(eng.minRms)} dB (softest note ${db(faint)} dB, room ${db(room)} dB)`;
 }
 
 // One guided calibration per device: pitch accuracy, mic mode, soft singing and the hiss.
@@ -688,18 +686,22 @@ async function setupVoice(g) {
   const mic = await micTest(g);
   act({ title, step: '3/5', text: mic.text });
   await g(buttons(t('Continue')));
-  await singCutoff(g, '4/5');
-  await hissCalibrate(g, '5/5');
+  const soft = await singCutoff(g, '4/5');
+  const hiss = await hissCalibrate(g, '5/5');
   settings.setupDone = iso();
   persist();
   const db = (x) => (x ? `${Math.round(20 * Math.log10(x))} dB` : 'default');
-  const report = [...mic.report, `singing cutoff ${db(settings.singThr)}, hiss cutoff ${db(settings.hissThr)}`].join('\n');
-  act({ title, progress: 1, text: mic.ok ? t('All set: this device is calibrated to your voice. Rerun it any time from Practice.') : mic.text });
+  const report = [...mic.report, `singing cutoff ${soft || 'default'}, hiss cutoff ${db(settings.hissThr)}${hiss ? '' : ' (default)'}`].join('\n');
+  act({ title: mic.ok ? t('All set ✓') : title, progress: 1, text: [mic.ok ? t('I can hear you clearly.') : mic.verdict,
+    soft ? t('Soft singing counts.') : t('Soft singing uses a standard setting.'),
+    hiss ? t('Your hiss timer is tuned.') : t('Your hiss timer uses a standard setting.'),
+    t('You can run this again any time from Practice.')].join(' ') });
   $('#actPip').play('cheer');
-  $('#actResult').append(h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report));
-  while (await g(buttons(t('Done'), t('Copy report')))) {
-    await navigator.clipboard?.writeText(report).then(() => toast(t('Report copied: paste it to me')), () => toast(t('Copy failed: select the text instead')));
-  }
+  const copy = () => navigator.clipboard?.writeText(report).then(() => toast(t('Report copied: paste it to me')), () => toast(t('Copy failed: select the text instead')));
+  $('#actResult').append(h('details', { className: 'support' }, h('summary', {}, t('Details for support')),
+    h('pre', { style: 'text-align:left;white-space:pre-wrap;font-size:12px;user-select:text;-webkit-user-select:text' }, report),
+    h('button', { onclick: copy }, t('Copy report'))));
+  await g(buttons(t('Done')));
   render();
 }
 $('#micGo').onclick = () => run(setupVoice);
@@ -728,21 +730,28 @@ const TIER_HOW = ['', 'I play a note, you hum it back. Missed it? I play it agai
   'I play a line, then wait while you sing it back with the words.', 'The whole song in time, with the words.'];
 const TIER_ICON = ['', '🎵', '🐝', '🗣️', '🎤'];
 
+// Flat keys (F, B♭, E♭, A♭, D♭ major and their relative minors) spell black keys as flats. The last note is
+// taken as the tonic; a minor third above it and no major third means minor. Pitch classes: C = 0, F = 5.
+function flatKey(sg, key) {
+  const pc = (m) => (((m + key) % 12) + 12) % 12, pcs = new Set(sg.notes.map((n) => pc(n.m))), tonic = pc(sg.notes.at(-1).m);
+  const minor = pcs.has((tonic + 3) % 12) && !pcs.has((tonic + 4) % 12);
+  return [5, 10, 3, 8, 1].includes(minor ? (tonic + 3) % 12 : tonic);
+}
+
 // The song's start screen: the ladder, the key and the options. Resolves with the tier to play and the key.
 async function songIntro(g, sg) {
   const auto = songKey(sg, settings.low, settings.high);
   settings.kShift ??= {};
   let key = auto + (settings.kShift[sg.id] ?? 0);
-  const moved = (k) => (k === 0 ? t('{by}. In its original key.', { by: t(sg.by) })
-    : k > 0 ? tn(k, '{by}. Moved {n} half step up.', '{by}. Moved {n} half steps up.', { by: t(sg.by) })
-    : tn(-k, '{by}. Moved {n} half step down.', '{by}. Moved {n} half steps down.', { by: t(sg.by) }));
+  const moved = (k, fits) => t(k === 0 ? '{by}. In its original key.' : k > 0 ? (fits ? '{by}. Raised to fit your voice.' : '{by}. Raised.')
+    : fits ? '{by}. Lowered to fit your voice.' : '{by}. Lowered.', { by: t(sg.by) });
   act({ title: sg.title, text: '' });
   preloadBand(styleFor(sg, XMAS.has(sg.id))); // the band's samples load while the options are read
   const keyInfo = h('span', { className: 'keyinfo' });
   const showKey = () => {
-    const lo = sg.lo + key, hi = sg.hi + key, fits = lo >= settings.low && hi <= settings.high;
-    $('#actText').textContent = moved(key);
-    keyInfo.textContent = `${midiName(lo)}–${midiName(hi)} · ${fits ? t('fits your range') : t('your range is {lo}–{hi}', { lo: midiName(settings.low), hi: midiName(settings.high) })}`;
+    const lo = sg.lo + key, hi = sg.hi + key, fits = lo >= settings.low && hi <= settings.high, flats = flatKey(sg, key);
+    $('#actText').textContent = moved(key, fits);
+    keyInfo.textContent = `${midiName(lo, flats)}–${midiName(hi, flats)} · ${t(fits ? 'fits your voice' : hi > settings.high ? 'high for your voice' : 'low for your voice')}`;
     keyInfo.classList.toggle('off', !fits);
     settings.kShift[sg.id] = key - auto;
     if (!settings.kShift[sg.id]) delete settings.kShift[sg.id];
@@ -758,16 +767,18 @@ async function songIntro(g, sg) {
       h('span', {}, h('b', {}, t(TIER_NAME[n])), h('small', {}, t(TIER_HOW[n]))),
       h('em', {}, st ? '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars) : ''));
   }));
-  $('#actQuiz').append(ladder, h('div', { className: 'row keyrow' },
-    h('button', { onclick: shift(-1), ariaLabel: t('Half step down') }, '−'),
-    h('b', {}, t('Key')), h('button', { onclick: shift(1), ariaLabel: t('Half step up') }, '+'),
-    h('button', { onclick: () => { key = auto; showKey(); } }, t('Fit my range')), keyInfo));
-  showKey();
-  $('#actQuiz').append(h('div', { className: 'karaoke-opts' },
-    h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
-    h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Band accompaniment')}`),
+  $('#actQuiz').append(ladder, h('div', { className: 'karaoke-opts' },
     h('label', {}, `${t('Speed')} `, h('select', { id: 'kSpeed' }, ...[['0.5', 'Very slow'], ['0.75', 'Slow'], ['1', 'speed|Normal'], ['1.25', 'Fast']].map(([v, name]) =>
-      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name)))))));
+      h('option', { value: v, selected: String(settings.kSpeed ?? 1) === v }, t(name)))))),
+  h('details', { className: 'opts' }, h('summary', {}, t('Options')),
+    h('div', { className: 'row keyrow' },
+      h('button', { onclick: shift(-1), ariaLabel: t('Half step down') }, '−'),
+      h('b', {}, t('Key')), h('button', { onclick: shift(1), ariaLabel: t('Half step up') }, '+'),
+      h('button', { onclick: () => { key = auto; showKey(); } }, t('Fit my voice')), keyInfo),
+    h('div', { className: 'karaoke-opts' },
+      h('label', {}, h('input', { type: 'checkbox', id: 'kGuide', checked: settings.kGuide ?? true }), ` ${t('Guide melody (use headphones for an honest score)')}`),
+      h('label', {}, h('input', { type: 'checkbox', id: 'kBacking', checked: settings.kBacking ?? true }), ` ${t('Band accompaniment')}`))));
+  showKey();
   const labels = [t('Start: {tier}', { tier: t(TIER_NAME[next]) }), ...(next < 4 ? [t('Skip to sing')] : [])];
   const tier = await g(Promise.race([picked, buttons(...labels).then((i) => (i ? 4 : next))]));
   settings.kGuide = $('#kGuide').checked;
