@@ -49,9 +49,9 @@ const LABELS = {
   angry: 'Kiko the lovebird, cross',
 };
 // Length of each one-shot action in ms; must match its CSS keyframes.
-const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 2800, eat: 3400, bath: 5400 };
+const ACTIONS = { hop: 700, flap: 1300, wave: 1700, cheer: 1500, spin: 1150, nod: 900, shake: 900, dance: 2400, 'fly-in': 1900, flyin: 1900, stretch: 2600, preen: 3000, tilt: 1900, look: 2600, headrub: 4400, bob: 1600, poof: 2800, eat: 3200, bath: 5400 };
 // How open the beak rests in moods that are not driven by the voice.
-const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.45 };
+const REST_OPEN = { idle: 0, happy: 0.6, sad: 0, think: 0, wave: 0.3, cozy: 0, sleep: 0, angry: 0.9 };
 // A level older than this means nobody is feeding the mic in, so the beak falls back to its own rhythm.
 const LEVEL_STALE_MS = 400;
 
@@ -329,10 +329,10 @@ const TEMPLATE = `
   svg.a-poof .head { animation: aPoofHead 2.8s ease-out; }
   @keyframes aPoof { 5%, 53% { transform: scale(1.18, 1.06); } 20%, 30%, 40% { transform: scale(1.18, 1.06) rotate(2deg); } 25%, 35%, 45% { transform: scale(1.18, 1.06) rotate(-2deg); }
     57% { transform: skewX(8deg); } 61% { transform: skewX(-8deg); } 65% { transform: skewX(5deg); } 70% { transform: none; } }
-  /* eat: bow to the seed, chew, a happy bob; bath: hop, dip, a wild shake, then the shake-off */
-  svg.a-eat .head { animation: aEat 3.4s ease-in-out; }
-  @keyframes aEat { 12%, 17% { transform: translateY(10px) rotate(20deg); } 30%, 34%, 38%, 42%, 46%, 50%, 54%, 58%, 62% { transform: rotate(-4deg); } 32%, 36%, 40%, 44%, 48%, 52%, 56%, 60% { transform: rotate(3deg); }
-    78%, 86%, 94% { transform: translateY(4px); } 82%, 90% { transform: none; } }
+  /* eat: bow over a pile of seeds and peck into it, two runs of three; bath: hop, dip, a wild shake, then the shake-off */
+  svg.a-eat .head { animation: aEat 3.2s ease-in-out; }
+  @keyframes aEat { 14%, 16%, 25%, 34%, 47%, 56%, 65%, 72% { transform: translateY(10px) rotate(20deg); }
+    19%, 28%, 37%, 50%, 59%, 68% { transform: translateY(16px) rotate(30deg); } 84% { transform: none; } }
   svg.a-bath .rig { animation: aBath 5.4s ease-in-out; transform-origin: 50% 90%; }
   @keyframes aBath { 5% { transform: translateY(-14px); } 11% { transform: translateY(4px); } 16%, 22% { transform: translateY(4px) rotate(14deg); } 19% { transform: translateY(4px); }
     30%, 38%, 46% { transform: translateY(4px) skewX(10deg); } 34%, 42%, 50% { transform: translateY(4px) skewX(-10deg); } 56% { transform: none; }

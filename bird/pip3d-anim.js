@@ -119,17 +119,22 @@ export const MOODS = {
     },
   },
   // Cross, cartoon style, as Kiko squares up to the rubber duck: leaning in, head low and forward,
-  // wings flared out in short flapping bursts, quick open-beaked pecks at the air, eyes narrowed and
+  // wings flared out in short flapping bursts, the beak gaping and snapping with quick pecks at the air, eyes narrowed and
   // feathers ruffled, with a little anger mark.
   angry: {
-    dur: 1.6, still: 0.5, fx: ['mad'],
+    dur: 1.6, still: 0.8, fx: ['mad'],
     tracks: {
       'body.rx': [[0, 14]],
-      'head.rx': [[0, 8]],
+      'head.rx': [[0, -4]],
       'head.ty': [[0, -0.03]],
       'head.tz': [[0, 0.03], [0.2, 0.03], [0.3, 0.09, 'out'], [0.42, 0.03], [0.55, 0.09, 'out'], [0.67, 0.03], [1.6, 0.03]],
       'root.tz': [[0, 0], [0.2, 0], [0.3, 0.04, 'out'], [0.42, 0], [0.55, 0.04, 'out'], [0.67, 0], [1.6, 0]],
-      beak: [[0, 0.2], [0.2, 0.2], [0.3, 0.75, 'out'], [0.42, 0.15], [0.55, 0.75, 'out'], [0.67, 0.15], [1.0, 0.35], [1.6, 0.2]],
+      // A threatening gape held open, snapping shut and wide again with each lunge.
+      beak: [[0, 1.3], [0.2, 1.3], [0.25, 0.1, 'in'], [0.32, 1.7, 'out'], [0.42, 1.3], [0.5, 0.1, 'in'], [0.57, 1.7, 'out'], [0.67, 1.3],
+        [1.05, 1.3], [1.1, 0.1, 'in'], [1.17, 1.6, 'out'], [1.3, 1.3], [1.6, 1.3]],
+      // The jaw drops as well as swinging open, so the gape shows below the hook from any side.
+      'beakLo.ty': [[0, -0.035], [0.2, -0.035], [0.25, 0, 'in'], [0.32, -0.05, 'out'], [0.42, -0.035], [0.5, 0, 'in'], [0.57, -0.05, 'out'], [0.67, -0.035],
+        [1.05, -0.035], [1.1, 0, 'in'], [1.17, -0.05, 'out'], [1.3, -0.035], [1.6, -0.035]],
       'wings.ry': [[0, 55]],
       'wings.rz': [[0, 30], [0.8, 30], ...[0, 1, 2].flatMap((i) => [[0.88 + i * 0.16, 72, 'sine'], [0.96 + i * 0.16, 30, 'sine']]), [1.6, 30]],
       'root.sx': loop(0.16, [[0, 0.03], [0.08, 0.05, 'sine'], [0.16, 0.03, 'sine']]),
@@ -416,7 +421,7 @@ Object.assign(ACTIONS, {
       'eyes.lid': env(0, 0.22, 1.4, 1.9, 0.15),
     },
   },
-  // Cold: "poof", every feather out at once, fat and ragged with the head sunk in; a shiver,
+  // Cold: "poof", every feather out at once, a round ball with the head sunk in and eyes wide open; a shiver,
   // then a quick whole-body shake and the feathers snap flat again.
   poof: {
     dur: 2.8, mood: 0,
@@ -430,7 +435,6 @@ Object.assign(ACTIONS, {
       'head.sy': env(0, 0.14, 1.5, 2.0, 0.05),
       'head.sz': env(0, 0.14, 1.5, 2.0, 0.07),
       'tail.rx': env(0, 0.14, 1.5, 1.9, -12),
-      'eyes.lid': env(0.1, 0.3, 1.45, 1.6, 0.4),
       // The shiver: a fast small rock while puffed.
       'root.rz': [[0, 0], [0.3, 0], ...Array.from({ length: 9 }, (_, i) => [[0.36 + i * 0.12, 2.2, 'sine'], [0.42 + i * 0.12, -2.2, 'sine']]).flat(), [1.5, 0], [2.8, 0]],
       // The shake-off, as in the head rub, but harder and with the head whipping a beat behind.
@@ -442,24 +446,30 @@ Object.assign(ACTIONS, {
 // n quick pulses between lo and hi from t0, period per pulse, as keys (no closing key).
 const pulses = (t0, n, period, lo, hi) => Array.from({ length: n }, (_, i) => [[t0 + i * period, hi, 'sine'], [t0 + (i + 0.5) * period, lo, 'sine']]).flat();
 
+// Peck times of the eat clip: two runs of three with a pause between.
+const PECKS = [0.62, 0.9, 1.18, 1.6, 1.88, 2.16];
+
 Object.assign(ACTIONS, {
-  // A seed treat: bows to pick it up, sits back and cracks it with quick little chews while husks
-  // fly off to both sides, swallows, then a happy bob. mascot.js draws the seed (seed: picked up,
-  // eaten) and the husks (bits: launch time and velocity from the beak tip, in boxes per second).
+  // Pecking at a pile of seeds (sunflower, linseed and pumpkin) on the ground: bows over it and pecks
+  // in two quick runs, each peck throwing husks and bits out to all sides, then sits back up.
+  // mascot.js draws the pile (pile: fade in from, in by, fade out from, gone by) and the bits (bits:
+  // launch time and velocity from the pile, in boxes per second).
   eat: {
-    dur: 3.4, mood: 0,
-    seed: [0.5, 2.25],
-    bits: { from: 'beakTip', kind: 'husk', list: [[1.05, -0.42, -0.5], [1.1, 0.38, -0.62], [1.45, -0.3, -0.7], [1.5, 0.5, -0.45], [1.85, -0.5, -0.55], [1.9, 0.33, -0.66], [2.2, -0.36, -0.4]] },
+    dur: 3.2, mood: 0,
+    pile: [0, 0.25, 2.75, 3.1],
+    bits: { from: 'pile', kind: 'husk', list: PECKS.flatMap((t, i) => [
+      [t, -0.55 - 0.1 * (i % 3), -0.95 + 0.08 * (i % 2)],
+      [t + 0.01, 0.5 + 0.12 * (i % 2), -1.05 + 0.1 * (i % 3)],
+      [t + 0.02, i % 2 ? 0.16 : -0.2, -1.35],
+    ]) },
     tracks: {
-      'body.rx': env(0.05, 0.42, 0.58, 0.95, 40),
-      'root.sy': env(0.05, 0.42, 0.58, 0.95, -0.04),
-      'head.rx': [[0, 0], [0.42, 36], [0.58, 36], [0.95, -6], [2.2, -6], [2.45, -10], [2.5, 0], ...pulses(2.55, 3, 0.24, 0, 0), [3.4, 0]],
-      'head.ty': [[0, 0], [0.42, -0.05], [0.58, -0.05], [0.95, 0], [2.25, 0], [2.35, 0.035, 'out'], [2.5, 0], ...pulses(2.55, 3, 0.24, 0, -0.045), [3.4, 0]],
-      'head.rz': [[0, 0], [1.0, 0], ...pulses(1.0, 5, 0.24, -4, 5), [2.2, 0], [3.4, 0]],
-      beak: [[0, 0], [0.3, 0], [0.42, 0.45, 'out'], [0.52, 0], [1.0, 0], ...pulses(1.0, 10, 0.12, 0, 0.32), [2.2, 0], [3.4, 0]],
-      'eyes.lid': env(0.9, 1.05, 2.2, 2.35, 0.25),
-      'eyes.joy': [[0, 0], [2.5, 0], [2.55, 1], [3.25, 1], [3.3, 0]],
-      'tail.rx': env(0.05, 0.42, 0.58, 0.95, 18),
+      'body.rx': env(0.05, 0.45, 2.3, 2.7, 38),
+      'root.sy': env(0.05, 0.45, 2.3, 2.7, -0.04),
+      'tail.rx': env(0.05, 0.45, 2.3, 2.7, 18),
+      'head.rx': [[0, 0], [0.45, 28], ...PECKS.flatMap((t) => [[t - 0.1, 26], [t, 56, 'in'], [t + 0.14, 26, 'out']]), [2.3, 26], [2.7, 0], [3.2, 0]],
+      'head.ty': [[0, 0], [0.45, -0.03], ...PECKS.flatMap((t) => [[t - 0.1, -0.03], [t, -0.09, 'in'], [t + 0.14, -0.03, 'out']]), [2.3, -0.03], [2.7, 0], [3.2, 0]],
+      beak: [[0, 0], [0.45, 0], ...PECKS.flatMap((t) => [[t - 0.1, 0], [t - 0.03, 0.35], [t + 0.06, 0]]), [3.2, 0]],
+      'eyes.lid': env(0.4, 0.5, 2.3, 2.45, 0.2),
     },
   },
   // Bath: a dish of water appears, Kiko hops in, dips head and chest, flaps and shakes wildly with

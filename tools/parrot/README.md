@@ -15,7 +15,7 @@ Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird i
 
 ## How the 3D bird is built
 
-Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green back and wings, lime belly, yellow breast, orange face under an olive-brown cap, a short deep red beak with a pale hooked tip, white eye-rings, grey-green wingtips with pale edges, a short seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
+Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green back and wings, lime belly, yellow breast, an orange patch on the front of the neck, a yellow nape and greenish-olive crown, an olive-brown mask round the eyes and down under the beak, a short red hooked beak with a thin line of bare white skin at its base, white eye-rings, the last flight feather grey-green with a pale edge, a short flat seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
 
 `<kiko-bird>` raymarches a signed distance field in a fragment shader (plain WebGL 1, no libraries). The files split model from animation:
 
@@ -39,13 +39,13 @@ Moods loop (`mood` attribute):
 | `idle` | breathes and blinks; now and then a habit (below) |
 | `talk` | quick small beak syllables with pauses between words, or the voice level in `bird.level` |
 | `sing` | slow wide beak notes, or the voice level |
-| `happy` | bounces and bobs his head up and down |
+| `happy` | bounces and bobs his head up and down, eyes shut in smiling "^" arches |
 | `sad` | slumps, head and tail down |
 | `think` | the curious head tilt with a "?" |
 | `wave` | waves the near wing |
 | `cozy` | fluffed up and sleepy |
 | `sleep` | fluffed, leaning back on one foot with the head turned back and tucked, eyes shut; a dream chirp every 8-20 s |
-| `angry` | ruffled, wings flared in short flapping bursts, pecks forward with an open beak, narrowed eyes |
+| `angry` | ruffled, wings flared in short flapping bursts, lunges with the beak gaping wide and snapping shut, narrowed eyes |
 
 Actions play once (`await bird.play(name)`): `hop`, `flap`, `wave`, `cheer`, `spin`, `nod`, `shake`, `dance`, `fly-in` (also `flyin`), and Kiko's own habits:
 
@@ -57,8 +57,8 @@ Actions play once (`await bird.play(name)`): `hop`, `flap`, `wave`, `cheer`, `sp
 | `preen` | head over the shoulder, nibbling the back |
 | `headrub` | bows down and rubs the side of his head on the ground line, then a feather shake |
 | `bob` | the happy head-bob |
-| `poof` | cold: puffs up fat and ragged, shivers, shakes it off |
-| `eat` | picks up a seed (sunflower, linseed or pumpkin, at random), chews it while husks fly, then bobs |
+| `poof` | cold: puffs up into a round ball with a ragged outline and wide-open eyes, shivers, shakes it off |
+| `eat` | bows over a little pile of seeds (sunflower, linseed and pumpkin) and pecks into it in two quick runs; each peck throws husks and bits out to all sides, which fall and settle |
 | `bath` | hops into a water dish, dips, splashes, comes out wet and dark, shakes off fluffy |
 
 Flying (`flap`, `fly-in`) beats the wings about 10 times a second with whoosh marks by the near wing. `tilt` and `look` sometimes switch sides (the clip's `alt`, picked at random). Idle habits: `tilt`, `look`, `preen`, `stretch`, `headrub`, `poof`, `eat` and `bath` every 9-22 s; the `calm` attribute or reduced motion turns them off. Asleep, the bird fires a bubbling `chirp` event with each dream chirp, for the app to play a sound; it plays none itself.

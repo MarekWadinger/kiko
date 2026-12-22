@@ -55,11 +55,24 @@ const CHIRP_MS = [8000, 20000];
 const FIDGETS = ['tilt', 'tilt', 'tilt', 'look', 'look', 'preen', 'stretch', 'headrub', 'poof', 'eat', 'bath'];
 const DREAM_MS = 1800;
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
-// Seeds Kiko eats, one at random per treat, and the colours of their husks.
+// The colours of the bits each kind of seed throws off when Kiko pecks the pile: husk, kernel.
 const SEEDS = { sunflower: ['#2f2f33', '#e4e1d8'], linseed: ['#8a5a2b', '#a8743e'], pumpkin: ['#e9e4c4', '#c9d9a0'] };
+const SEED_KINDS = Object.keys(SEEDS);
+// A small heap of the three seeds, in fx units round its foot on the ground: [kind, x, y, angle].
+const PILE = [
+  ['pumpkin', -13, -2, 70], ['sunflower', -5, -1, 100], ['linseed', 3, -1, 80], ['pumpkin', 11, -2, 115], ['sunflower', 16, -1, 75],
+  ['sunflower', -10, -5, 130], ['linseed', -2, -5, 60], ['pumpkin', 6, -6, 95], ['linseed', 12, -5, 140],
+  ['linseed', -6, -9, 110], ['sunflower', 1, -9, 85], ['pumpkin', 4, -12, 50],
+];
+const SEED_SVG = {
+  sunflower: '<ellipse rx="2.2" ry="4.2" fill="#2f2f33"/><path d="M-.9-3.3V3.3M.9-3.3V3.3" stroke="#e4e1d8" stroke-width=".7"/>',
+  linseed: '<ellipse rx="1.5" ry="2.6" fill="#8a5a2b"/><ellipse cx="-.4" cy="-.7" rx=".4" ry=".9" fill="#c08a52"/>',
+  pumpkin: '<ellipse rx="2.6" ry="4" fill="#c9d9a0" stroke="#eef3d8" stroke-width=".8"/>',
+};
 const HUSK = 'M-2.8-1.2L2.8-.5L2 1.4L-2.2 1Z';
 const DROP = 'M0-4.5C2-1.5 3.2.6 3.2 2.2A3.2 3.2 0 0 1-3.2 2.2C-3.2.6-2-1.5 0-4.5Z';
 const GRAVITY = 3; // boxes per second squared
+const PILE_Z = 0.52; // how far in front of the feet the seed pile lies, in model units
 
 // A thrown bit, u seconds after launch from (x, y) at (vx, vy): it arcs out, lands on the ground
 // line with one small bounce and then rests. All in boxes, y down. Returns [x, y, airborne].
@@ -179,12 +192,8 @@ const TEMPLATE = `
     </g></g></g>
     <g class="props">
       <g class="bowl" display="none"><path d="M-62-6Q-60 20 0 20Q60 20 62-6Z" fill="#e6ebf4" stroke="#b7c0d1" stroke-width="2"/><ellipse cy="-6" rx="60" ry="8" fill="#9fd8f0" opacity=".8"/><ellipse cx="-22" cy="-7" rx="14" ry="2.2" fill="#e8f7ff" opacity=".8"/></g>
-      <g class="seed" display="none">
-        <g data-kind="sunflower"><ellipse rx="3.4" ry="6.4" fill="#2f2f33"/><path d="M-1.4-5V5M1.4-5V5" stroke="#e4e1d8" stroke-width="1"/></g>
-        <g data-kind="linseed"><ellipse rx="2.1" ry="3.6" fill="#8a5a2b"/><ellipse cx="-.6" cy="-1" rx=".6" ry="1.2" fill="#c08a52"/></g>
-        <g data-kind="pumpkin"><ellipse rx="4" ry="6.2" fill="#c9d9a0" stroke="#eef3d8" stroke-width="1.2"/></g>
-      </g>
-      ${Array.from({ length: 10 }, () => '<path class="crumb" display="none"/>').join('')}
+      <g class="pile" display="none">${PILE.map(([k, x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})">${SEED_SVG[k]}</g>`).join('')}</g>
+      ${Array.from({ length: 18 }, () => '<path class="crumb" display="none"/>').join('')}
     </g>
     <g class="burst"><g data-at="headTop" data-dx="0" data-dy="40">${CONFETTI.map((c, i) => `<g transform="rotate(${i * 45 - 157.5})"><g transform="translate(0 -30)"><rect class="bit" x="-4" y="-6.5" width="8" height="13" rx="2" fill="${c}"/></g></g>`).join('')}</g></g>
   </svg>
@@ -218,7 +227,7 @@ class KikoBird3D extends HTMLElement {
   static ACTIONS = Object.keys(ACTIONS);
 
   visible = false;
-  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io; #bowl; #seed; #crumbs; #seedKind = 'sunflower';
+  #canvas; #ctx; #stage; #fx; #fxNodes; #bubble; #io; #bowl; #pile; #crumbs;
   #sayTimer = 0; #blinkTimer = 0; #habitTimer = 0; #chirpAt = -1e9;
   #mood = 'idle'; #moodAt = 0; #prev = null; #prevAt = 0; #switchAt = -1e9;
   #action = null; // { clip, at, timer, resolve }
@@ -238,7 +247,7 @@ class KikoBird3D extends HTMLElement {
     this.#stage = root.querySelector('.stage');
     this.#fx = root.querySelector('.fx');
     this.#bowl = this.#fx.querySelector('.bowl');
-    this.#seed = this.#fx.querySelector('.seed');
+    this.#pile = this.#fx.querySelector('.pile');
     this.#crumbs = [...this.#fx.querySelectorAll('.crumb')];
     this.#fxNodes = [...this.#fx.querySelectorAll('[data-at]')].map((el) => ({ el, at: el.dataset.at, dx: +el.dataset.dx, dy: +el.dataset.dy }));
     this.#bubble = root.querySelector('.bubble');
@@ -287,11 +296,6 @@ class KikoBird3D extends HTMLElement {
     if (!(name in ACTIONS) || still()) return Promise.resolve();
     // Some clips have a variant (the tilt that switches sides) to keep a habit from looking canned.
     const clip = ACTIONS[name].alt && Math.random() < 0.4 ? ACTIONS[name].alt : ACTIONS[name];
-    if (name === 'eat') {
-      const kinds = Object.keys(SEEDS);
-      this.#seedKind = kinds[Math.floor(Math.random() * kinds.length)];
-      for (const g of this.#seed.children) g.style.display = g.dataset.kind === this.#seedKind ? '' : 'none';
-    }
     return new Promise((resolve) => {
       // A timer, not the frame loop, ends the action, so it resolves even when the bird is off screen.
       this.#action = { clip, at: performance.now(), resolve, timer: setTimeout(() => this.#finish(), clip.dur * 1000) };
@@ -447,43 +451,49 @@ class KikoBird3D extends HTMLElement {
   }
 
   // Things the action brings along, placed from the action's clock so recordings stay exact:
-  // the water bowl, the seed (on the ground, then in the beak) and the thrown husks or drops.
+  // the water bowl, the seed pile and the thrown husks or drops.
   #props(solved, cam) {
     const clip = this.#action?.clip;
     const t = clip ? (performance.now() - this.#action.at) / 1000 : 0;
     const groundAt = (w) => project(cam, [w[0], 0, w[2]]);
     const place = (el, p, extra = '') => el.setAttribute('transform', `translate(${(p[0] * FX_BOX).toFixed(1)} ${(p[1] * FX_BOX).toFixed(1)})${extra}`);
     const root = solved.world.root;
+    // A prop fades in over [f[0], f[1]] and out over [f[2], f[3]].
+    const fade = (f) => String(Math.min(1, Math.max(0, (t - f[0]) / (f[1] - f[0])), Math.max(0, (f[3] - t) / (f[3] - f[2]))));
     const b = clip?.bowl;
     this.#bowl.setAttribute('display', b ? '' : 'none');
     if (b) {
       place(this.#bowl, groundAt(apply(root, [0, 0, 0])));
-      this.#bowl.setAttribute('opacity', String(Math.min(1, Math.max(0, (t - b[0]) / (b[1] - b[0])), Math.max(0, (b[3] - t) / (b[3] - b[2])))));
+      this.#bowl.setAttribute('opacity', fade(b));
     }
-    const sd = clip?.seed;
-    this.#seed.setAttribute('display', sd && t < sd[1] ? '' : 'none');
-    if (sd && t < sd[1]) {
-      // Before the pick-up it lies on the ground in front of the feet, after it sits in the beak.
-      if (t < sd[0]) place(this.#seed, groundAt(apply(root, [0, 0, 0.5])), ' rotate(70) scale(1.3)');
-      else place(this.#seed, project(cam, anchor(MODEL, solved, 'beakTip')), ' rotate(60) scale(1.2)');
+    // The pile lies on the ground where the bowed head's beak reaches.
+    const pl = clip?.pile;
+    const pileW = apply(root, [0, 0, PILE_Z]);
+    this.#pile.setAttribute('display', pl ? '' : 'none');
+    if (pl) {
+      place(this.#pile, groundAt(pileW), ' scale(1.5)');
+      this.#pile.setAttribute('opacity', fade(pl));
     }
     const bits = clip?.bits;
-    const tipW = bits && anchor(MODEL, solved, bits.from);
-    const from = bits && project(cam, tipW);
-    const ground = bits && groundAt(bits.from === 'centre' ? apply(root, [0, 0, 0]) : tipW)[1];
+    const fromW = bits && (bits.from === 'pile' ? pileW : anchor(MODEL, solved, bits.from));
+    const from = bits && project(cam, fromW);
+    const ground = bits && groundAt(bits.from === 'centre' ? apply(root, [0, 0, 0]) : fromW)[1];
     this.#crumbs.forEach((el, i) => {
       const spec = bits?.list[i];
       const u = spec ? t - spec[0] : -1;
       if (u < 0 || u > 1.9) { el.setAttribute('display', 'none'); return; }
       const [, vx, vy] = spec;
       const drop = bits.kind === 'drop';
-      // Drops leave from the bowl's rim on the side they fly to; husks from the beak.
-      const [x, y, flying] = toss(from[0] + (drop ? Math.sign(vx) * 0.25 : 0), drop ? ground - 0.04 : from[1], vx, vy, ground, u);
+      // Drops leave from the bowl's rim on the side they fly to; husks from the top of the pile and
+      // settle a little in front of or behind it, so they scatter over the ground instead of on one line.
+      const pile = bits.from === 'pile';
+      const settle = ground + (pile ? ((i % 3) - 1) * 0.02 : 0);
+      const [x, y, flying] = toss(from[0] + (drop ? Math.sign(vx) * 0.25 : 0), drop ? ground - 0.04 : from[1] - (pile ? 0.04 : 0), vx, vy, settle, u);
       el.setAttribute('display', '');
       el.setAttribute('d', drop ? DROP : HUSK);
-      el.setAttribute('fill', drop ? '#9fd8f0' : SEEDS[this.#seedKind][i % 2]);
-      el.setAttribute('opacity', String(Math.min(1, Math.max(0, (1.9 - u) / 0.5))));
-      place(el, [x, y], ` rotate(${(drop ? (flying ? Math.atan2(vy + GRAVITY * u, vx) * 57.3 + 90 : 0) : u * 720 * Math.sign(vx)).toFixed(0)})${drop ? (flying ? ' scale(1.3)' : ' scale(1.8 .6)') : ' scale(1.8)'}`);
+      el.setAttribute('fill', drop ? '#9fd8f0' : SEEDS[SEED_KINDS[i % 3]][Math.floor(i / 3) % 2]);
+      el.setAttribute('opacity', String(Math.min(1, Math.max(0, (1.9 - u) / 0.5), Math.max(0, (clip.dur - t) / 0.35))));
+      place(el, [x, y], ` rotate(${(drop ? (flying ? Math.atan2(vy + GRAVITY * u, vx) * 57.3 + 90 : 0) : u * 720 * Math.sign(vx)).toFixed(0)})${drop ? (flying ? ' scale(1.3)' : ' scale(1.8 .6)') : pile ? ' scale(2.2)' : ' scale(1.8)'}`);
     });
   }
 
