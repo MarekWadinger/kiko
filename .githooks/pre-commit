@@ -1,0 +1,5 @@
+#!/bin/sh
+# Kiko's pictures (app icons, landing screenshots) must be redrawn whenever bird/ changes.
+if git diff --cached --name-only -- 'bird/*.js' 'tools/parrot/visuals.lock' | grep -q .; then
+  exec python3 tools/parrot/visuals.py --check
+fi
