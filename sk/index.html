@@ -8,7 +8,7 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sing — bezplatný tréner spevu, ktorý počuje každý tón</title>
-<meta name="description" content="Zistite svoj hlasový typ, naučte sa spievať čisto a spievajte 20 vianočných piesní posunutých do vášho rozsahu. Zadarmo, offline, súkromne. Na iPhone aj Mac bez App Store.">
+<meta name="description" content="Zistite svoj hlasový typ, naučte sa spievať čisto a spievajte 29 vianočných piesní posunutých do vášho rozsahu. Zadarmo, offline, súkromne. Na iPhone aj Mac bez App Store.">
 <meta name="theme-color" content="#0b0d12">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sk_SK">
@@ -37,7 +37,7 @@
   :root {
     color-scheme: dark;
     --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
-    --fg: #eef0f5; --dim: #a3a9ba; --faint: #6e7589;
+    --fg: #eef0f5; --dim: #a3a9ba; --faint: #8a91a5;
     --accent: #7c7cff; --accent-2: #a78bfa; --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%);
     --green: #3ddc84; --gold: #ffcf5c; --gold-2: #e8a93a; --red: #ff6b6b;
     --r: 18px; --max: 1120px;
@@ -50,7 +50,7 @@
   img { max-width: 100%; height: auto; display: block; }
   a { color: inherit; }
   .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
-  section { padding: 88px 0; position: relative; }
+  section { padding: 88px 0; position: relative; scroll-margin-top: 80px; }
   h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; }
   h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
@@ -84,7 +84,12 @@
   .nav nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
   .nav nav a { color: var(--dim); text-decoration: none; }
   .nav nav a:hover { color: var(--fg); }
-  @media (max-width: 760px) { .nav nav { display: none; } .nav .btn { margin-left: auto; } }
+  /* The language link sits outside the section nav so phones, which hide that nav, keep it. */
+  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .lang:hover { color: var(--fg); }
+  @media (max-width: 760px) { .nav nav { display: none; } .nav .wrap { gap: 12px; } .nav .lang { margin-left: auto; } }
+  .on-wide { display: none; }
+  @media (min-width: 761px) { .on-wide { display: inline; } .on-narrow { display: none; } }
 
   /* buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px;
@@ -200,8 +205,8 @@
   .final .ctas { justify-content: center; }
   footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
-  footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
-  footer a { color: var(--dim); text-decoration: none; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  footer a { color: var(--dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
   footer a:hover { color: var(--fg); }
   @media (max-width: 600px) { section { padding: 64px 0; } }
 </style>
@@ -217,8 +222,8 @@
       <a href="#install">Inštalácia</a>
       <a href="#faq">Otázky</a>
       <a href="#support" data-coffee hidden>Podpora</a>
-      <a href="../" hreflang="en" lang="en" onclick="localStorage.setItem('lang', 'en')">EN</a>
     </nav>
+    <a class="lang" href="../" hreflang="en" lang="en" onclick="localStorage.setItem('lang', 'en')">EN</a>
     <a class="btn btn-primary btn-sm" href="../app.html?lang=sk">Otvoriť aplikáciu</a>
   </div>
 </header>
@@ -226,12 +231,12 @@
   <section class="hero">
     <div class="wrap">
       <div>
-        <span class="pill">🎄 Vianočná edícia · 20 kolied vo vašej tónine</span>
+        <span class="pill">🎄 Vianočná edícia · 29 kolied vo vašej tónine</span>
         <h1>Spievajte čisto.<br><span class="grad">Počujte každý tón.</span></h1>
         <p class="lead">Bezplatný tréner spevu priamo v prehliadači. Počúva vás pri speve, ukazuje, ako blízko ste k tónu, zistí váš hlasový typ a každú koledu posunie do vášho rozsahu.</p>
         <div class="ctas">
           <a class="btn btn-primary" href="../app.html?lang=sk">Začať spievať zadarmo</a>
-          <a class="btn btn-ghost" href="#install">📱 Inštalovať na iPhone</a>
+          <a class="btn btn-ghost" href="#install"><span class="on-narrow">📱 Inštalovať na iPhone</span><span class="on-wide">💻 Inštalovať na Mac</span></a>
         </div>
         <ul class="facts">
           <li>Bez registrácie</li>
@@ -271,7 +276,7 @@
       <div class="grid">
         <div class="card"><div class="ico">🎯</div><h3>Výška tónu naživo</h3><p>Spievajte a vidíte tón, odchýlku v centoch aj čiaru hlasu oproti cieľu. Stačí vstavaný mikrofón.</p></div>
         <div class="card"><div class="ico">🎙️</div><h3>Váš hlasový typ</h3><p>Bas, barytón, tenor, alt, mezzosoprán alebo soprán. Rozsah na klaviatúre vedľa bežných rozsahov a slávnych spevákov.</p></div>
-        <div class="card"><div class="ico">🎤</div><h3>Karaoke</h3><p>46 piesní vo verejnej doméne vrátane klasík a slovenských ľudových piesní, každá vo vašom rozsahu. Text ide na notách a každý tón sa hodnotí.</p></div>
+        <div class="card"><div class="ico">🎤</div><h3>Karaoke</h3><p>55 piesní vo verejnej doméne vrátane klasík a slovenských ľudových piesní, každá vo vašom rozsahu. Text ide na notách a každý tón sa hodnotí.</p></div>
         <div class="card"><div class="ico">🗺️</div><h3>Kurz s 28 lekciami</h3><p>Sedem častí od prvých tónov cez skoky po kontrolu hlasu a pamäť. Za každú lekciu až tri hviezdy.</p></div>
         <div class="card"><div class="ico">☀️</div><h3>10 minút denne</h3><p>Postoj, dych, sirény, bzučanie, lekcia a cvičenie sluchu. Jedno cvičenie denne udrží vašu sériu.</p></div>
         <div class="card"><div class="ico">🏆</div><h3>Úrovne a ligy</h3><p>Zbierajte XP a stúpajte od bronzu po diamant. 16 odznakov, série dní a grafy pokroku.</p></div>
@@ -286,15 +291,18 @@
       <div>
         <p class="kicker">🎄 Tieto Vianoce</p>
         <h2>Spievajte koledy <span class="goldtext">bez namáhania</span></h2>
-        <p class="lead">Dvadsať vianočných piesní, každá posunutá do vášho rozsahu, aby ste nikdy nesiahali po tóne, ktorý nemáte. Pár minút denne a pri štedrovečernom stole budete pripravení.</p>
+        <p class="lead">Dvadsaťdeväť vianočných piesní, každá posunutá do vášho rozsahu, aby ste nikdy nesiahali po tóne, ktorý nemáte. Pár minút denne a pri štedrovečernom stole budete pripravení.</p>
         <ul class="carol-list" aria-label="Vianočné piesne v aplikácii">
           <li>Nesiem vám noviny</li><li>Dobrá novina</li><li>Narodil sa Kristus Pán</li><li>Búvaj, Dieťa krásne</li><li>Do hory, do lesa, valasi</li>
+          <li>Vstávajte, pastieri</li><li>Daj Boh šťastia tomu domu</li><li>Prišiel ten čas veselý</li>
           <li>Silent Night</li><li>Jingle Bells</li><li>Deck the Halls</li><li>Joy to the World</li>
           <li>O Tannenbaum</li><li>Hark! The Herald Angels Sing</li><li>Away in a Manger</li><li>We Three Kings</li>
           <li>Angels We Have Heard on High</li><li>Ding Dong Merrily on High</li><li>The Holly and the Ivy</li>
           <li>Once in Royal David's City</li><li>Good King Wenceslas</li><li>We Wish You a Merry Christmas</li><li>Auld Lang Syne</li>
+          <li>O Come, All Ye Faithful</li><li>God Rest You Merry, Gentlemen</li><li>O Little Town of Bethlehem</li>
+          <li>Leise rieselt der Schnee</li><li>O du fröhliche</li><li>Kling, Glöckchen, klingelingeling</li>
         </ul>
-        <p class="carol-note">Navyše klasiky ako Danny Boy a staré melódie, z ktorých vznikli hity Elvisa Presleyho, slovenské ľudové a detské piesne (Pec nám spadla, Kohútik jarabý, Tam okolo Levoči…) a detské pesničky: spolu 46 piesní, všetky vo verejnej doméne.</p>
+        <p class="carol-note">Navyše klasiky ako Danny Boy a staré melódie, z ktorých vznikli hity Elvisa Presleyho, slovenské ľudové a detské piesne (Pec nám spadla, Kohútik jarabý, Tam okolo Levoči…) a detské pesničky: spolu 55 piesní, všetky vo verejnej doméne.</p>
       </div>
       <div class="carol-phone">
         <div class="phone"><img src="../landing/img/sing.jpg" alt="Karaoke Tichej noci s aktuálnym slovom zvýrazneným v texte" width="390" height="844" loading="lazy"></div>
@@ -396,6 +404,7 @@
       <a href="#privacy">Súkromie</a>
       <a href="https://github.com/MarekWadinger/sing">Zdrojový kód na GitHube</a>
       <a href="#support" data-coffee hidden>☕ Podpora</a>
+      <a href="../" hreflang="en" lang="en" onclick="localStorage.setItem('lang', 'en')">English</a>
     </nav>
   </div>
 </footer>

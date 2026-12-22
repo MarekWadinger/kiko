@@ -10,11 +10,11 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sing — a free singing trainer that hears every note</title>
-<meta name="description" content="Find your voice type, learn to sing in tune and sing along to 20 Christmas carols moved into your range. Free, offline, private. Installs on iPhone and Mac with no App Store.">
+<meta name="description" content="Find your voice type, learn to sing in tune and sing along to 29 Christmas carols moved into your range. Free, offline, private. Installs on iPhone and Mac with no App Store.">
 <meta name="theme-color" content="#0b0d12">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sing — a free singing trainer that hears every note">
-<meta property="og:description" content="Find your voice type, learn to sing in tune and sing along to 20 Christmas carols in your own range. Free, offline, private.">
+<meta property="og:description" content="Find your voice type, learn to sing in tune and sing along to 29 Christmas carols in your own range. Free, offline, private.">
 <meta property="og:url" content="https://marekwadinger.github.io/sing/">
 <meta property="og:image" content="https://marekwadinger.github.io/sing/landing/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -38,7 +38,7 @@
   :root {
     color-scheme: dark;
     --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
-    --fg: #eef0f5; --dim: #a3a9ba; --faint: #6e7589;
+    --fg: #eef0f5; --dim: #a3a9ba; --faint: #8a91a5;
     --accent: #7c7cff; --accent-2: #a78bfa; --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%);
     --green: #3ddc84; --gold: #ffcf5c; --gold-2: #e8a93a; --red: #ff6b6b;
     --r: 18px; --max: 1120px;
@@ -51,7 +51,7 @@
   img { max-width: 100%; height: auto; display: block; }
   a { color: inherit; }
   .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
-  section { padding: 88px 0; position: relative; }
+  section { padding: 88px 0; position: relative; scroll-margin-top: 80px; }
   h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; }
   h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
@@ -85,7 +85,12 @@
   .nav nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
   .nav nav a { color: var(--dim); text-decoration: none; }
   .nav nav a:hover { color: var(--fg); }
-  @media (max-width: 760px) { .nav nav { display: none; } .nav .btn { margin-left: auto; } }
+  /* The language link sits outside the section nav so phones, which hide that nav, keep it. */
+  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .lang:hover { color: var(--fg); }
+  @media (max-width: 760px) { .nav nav { display: none; } .nav .wrap { gap: 12px; } .nav .lang { margin-left: auto; } }
+  .on-wide { display: none; }
+  @media (min-width: 761px) { .on-wide { display: inline; } .on-narrow { display: none; } }
 
   /* buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px;
@@ -201,8 +206,8 @@
   .final .ctas { justify-content: center; }
   footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
-  footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
-  footer a { color: var(--dim); text-decoration: none; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  footer a { color: var(--dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
   footer a:hover { color: var(--fg); }
   @media (max-width: 600px) { section { padding: 64px 0; } }
 </style>
@@ -219,8 +224,8 @@
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
       <a href="#support" data-coffee hidden>Support</a>
-      <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">SK</a>
     </nav>
+    <a class="lang" href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">SK</a>
     <a class="btn btn-primary btn-sm" href="app.html">Open the app</a>
   </div>
 </header>
@@ -229,12 +234,12 @@
   <section class="hero">
     <div class="wrap">
       <div>
-        <span class="pill">🎄 Christmas edition · 20 carols in your key</span>
+        <span class="pill">🎄 Christmas edition · 29 carols in your key</span>
         <h1>Sing in tune.<br><span class="grad">Hear every note.</span></h1>
         <p class="lead">A free singing coach in your browser. It listens as you sing, shows how close you are to each note, finds your voice type and moves every carol into your range.</p>
         <div class="ctas">
           <a class="btn btn-primary" href="app.html">Start singing — free</a>
-          <a class="btn btn-ghost" href="#install">📱 Install on iPhone</a>
+          <a class="btn btn-ghost" href="#install"><span class="on-narrow">📱 Install on iPhone</span><span class="on-wide">💻 Install on your Mac</span></a>
         </div>
         <ul class="facts">
           <li>No account</li>
@@ -245,7 +250,7 @@
       </div>
       <div class="hero-phones">
         <div class="phone p2"><img src="landing/img/voice.jpg" alt="The Voice tab: You are a Baritone, range A2 to A4 shown on a piano keyboard" width="390" height="844"></div>
-        <div class="phone p1"><img src="landing/img/sing.jpg" alt="Singing along to Silent Night: lyrics under scrolling note bars, a green line tracing the voice on each note, combo times 4" width="390" height="844"></div>
+        <div class="phone p1"><img src="landing/img/sing.jpg" alt="Singing along to Silent Night: lyrics under scrolling note bars, a green line tracing the voice on each note, combo times 10" width="390" height="844"></div>
       </div>
     </div>
   </section>
@@ -262,8 +267,8 @@
           <figcaption><b>Voice</b>Your type and range</figcaption></figure>
         <figure><div class="phone"><img src="landing/img/sing.jpg" alt="Sing-along to Silent Night with note bars, lyrics and live scoring" width="390" height="844" loading="lazy"></div>
           <figcaption><b>Sing-along</b>Lyrics on the notes</figcaption></figure>
-        <figure><div class="phone"><img src="landing/img/course.jpg" alt="Course tab: 28 lessons in 7 units, each lesson with up to three stars" width="390" height="844" loading="lazy"></div>
-          <figcaption><b>Course</b>28 lessons, 7 units</figcaption></figure>
+        <figure><div class="phone"><img src="landing/img/course.jpg" alt="Path tab: 28 lessons in 7 units, each lesson with up to three stars" width="390" height="844" loading="lazy"></div>
+          <figcaption><b>Path</b>28 lessons, 7 units</figcaption></figure>
       </div>
     </div>
   </section>
@@ -275,7 +280,7 @@
       <div class="grid">
         <div class="card"><div class="ico">🎯</div><h3>Real-time pitch</h3><p>Sing and see the note, the cents off and a live line against the target. Works with the built-in mic.</p></div>
         <div class="card"><div class="ico">🎙️</div><h3>Find your voice type</h3><p>Bass, baritone, tenor, alto, mezzo or soprano. See your range on a piano, next to typical ranges and famous singers.</p></div>
-        <div class="card"><div class="ico">🎤</div><h3>Sing-along karaoke</h3><p>46 public-domain songs, classics and Slovak songs included, each moved into your range. Lyrics ride on scrolling note bars and every note is scored.</p></div>
+        <div class="card"><div class="ico">🎤</div><h3>Sing-along karaoke</h3><p>55 public-domain songs, classics and Slovak songs included, each moved into your range. Lyrics ride on scrolling note bars and every note is scored.</p></div>
         <div class="card"><div class="ico">🗺️</div><h3>28-lesson course</h3><p>Seven units from first notes to leaps, control and memory. Earn up to three stars per lesson.</p></div>
         <div class="card"><div class="ico">☀️</div><h3>10 minutes a day</h3><p>Posture, breath, sirens, humming, a lesson and an ear quiz. One session keeps your streak alive.</p></div>
         <div class="card"><div class="ico">🏆</div><h3>Levels and tiers</h3><p>Earn XP and climb from Bronze to Diamond. 16 badges, streaks and charts of your progress.</p></div>
@@ -291,18 +296,21 @@
       <div>
         <p class="kicker">🎄 This Christmas</p>
         <h2>Lead the carols <span class="goldtext">without straining</span></h2>
-        <p class="lead">Twenty Christmas and holiday songs, each moved into your own range so you never reach for a note you don't have. Practise a few minutes a day and you will be ready when the family gathers round.</p>
+        <p class="lead">Twenty-nine Christmas and holiday songs, each moved into your own range so you never reach for a note you don't have. Practise a few minutes a day and you will be ready when the family gathers round.</p>
         <ul class="carol-list" aria-label="Christmas songs included">
           <li>Silent Night</li><li>Jingle Bells</li><li>Deck the Halls</li><li>Joy to the World</li>
           <li>O Christmas Tree</li><li>Hark! The Herald Angels Sing</li><li>Away in a Manger</li><li>We Three Kings</li>
           <li>Angels We Have Heard on High</li><li>Ding Dong Merrily on High</li><li>The Holly and the Ivy</li>
           <li>Once in Royal David's City</li><li>Good King Wenceslas</li><li>We Wish You a Merry Christmas</li><li>Auld Lang Syne</li>
+          <li>O Come, All Ye Faithful</li><li>God Rest You Merry, Gentlemen</li><li>O Little Town of Bethlehem</li>
+          <li>Leise rieselt der Schnee</li><li>O du fröhliche</li><li>Kling, Glöckchen, klingelingeling</li>
           <li>Nesiem vám noviny</li><li>Dobrá novina</li><li>Narodil sa Kristus Pán</li><li>Búvaj, Dieťa krásne</li><li>Do hory, do lesa, valasi</li>
+          <li>Vstávajte, pastieri</li><li>Daj Boh šťastia tomu domu</li><li>Prišiel ten čas veselý</li>
         </ul>
-        <p class="carol-note">Plus classics like Danny Boy and the old tunes behind Elvis hits, Slovak folk and children's songs, and nursery songs: 46 songs, all in the public domain.</p>
+        <p class="carol-note">Plus classics like Danny Boy and the old tunes behind Elvis hits, Slovak folk and children's songs, and nursery songs: 55 songs, all in the public domain.</p>
       </div>
       <div class="carol-phone">
-        <div class="phone"><img src="landing/img/sing.jpg" alt="Silent Night sing-along: the lyric line All is calm, all is bright with the current word highlighted" width="390" height="844" loading="lazy"></div>
+        <div class="phone"><img src="landing/img/sing.jpg" alt="Silent Night sing-along: the lyric line 'Round yon Virgin Mother and Child with the current word highlighted" width="390" height="844" loading="lazy"></div>
       </div>
     </div>
   </section>
@@ -407,6 +415,7 @@
       <a href="#privacy">Privacy</a>
       <a href="https://github.com/MarekWadinger/sing">Source on GitHub</a>
       <a href="#support" data-coffee hidden>☕ Support</a>
+      <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">Slovensky</a>
     </nav>
   </div>
 </footer>
