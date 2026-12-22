@@ -141,6 +141,40 @@ a = analyzeHold(hold(() => 60 * rnd()));
 assert.equal(a.kind, 'wobbly', 'random wobble is not vibrato');
 console.log('hold analysis ok');
 
+// ---------- note scoring ----------
+{
+  const { scoreNote, pitchAdvice } = await import('./pitch.js');
+  // A 1 s note at MIDI 60 read at 60 frames a second; f(t) gives cents off the note, or null for silence.
+  const sung = (f, len = 1) => Array.from({ length: Math.round(len * 60) }, (_, i) => { const c = f(i / 60); return { t: i / 60, m: c === null ? null : 60 + c / 100 }; });
+  const sc = (f, tol, len = 1) => scoreNote(sung(f, len), 60, 0, len, tol);
+  assert.equal(sc(() => 0, 25).score, 1, 'in tune');
+  assert.equal(sc(() => -35, 40).score, 1, '35¢ flat inside ±40');
+  assert.ok(Math.abs(sc(() => -35, 30).score - 25 / 30) < 1e-9, 'partial credit: 35¢ flat at ±30 earns 5/6');
+  assert.equal(sc(() => -60, 30).score, 0, 'twice the tolerance earns nothing');
+  assert.equal(sc(() => null, 30).score, 0, 'silence');
+  // Vibrato centred on the note counts as in tune once smoothed over 200 ms.
+  assert.ok(sc((t) => 80 * Math.sin(2 * Math.PI * 5.5 * t), 30, 2).score > 0.9, 'healthy ±80¢ vibrato at ±30');
+  assert.ok(sc((t) => 40 * Math.sin(2 * Math.PI * 6 * t), 15, 2).score > 0.85, '±40¢ vibrato at ±15');
+  // On a quick note the window stays inside the scored part, so any vibrato phase still averages out.
+  for (const ph of [0, 1, 2, 3]) assert.ok(sc((t) => 80 * Math.sin(2 * Math.PI * 5.5 * t + ph), 30, 0.38).score > 0.9, `quick note vibrato, phase ${ph}`);
+  assert.equal(sc((t) => (t < 0.15 ? -200 : 0), 30, 0.38).score, 1, 'a quick note waits 0.15 s for the singer');
+  // A wide, slow wander is still off.
+  assert.ok(sc((t) => 100 * Math.sin(2 * Math.PI * 1 * t), 25, 2).score < 0.5, 'slow ±100¢ wander');
+  // Coming in 0.3 s late on a 0.41 s note (the previous note held until then) still scores the part sung.
+  const late = sc((t) => (t < 0.3 ? -200 : 0), 30, 0.41);
+  assert.ok(late.score > 0.3 && Math.abs(late.late - 0.3) < 0.02, `late start ${JSON.stringify(late)}`);
+  assert.ok(sc((t) => (t < 0.3 ? -200 : 0), 30, 2).score > 0.95, 'late start on a long note is forgiven');
+  const r = sc(() => -30, 25);
+  assert.ok(Math.abs(r.bias + 30) < 1e-9 && Math.abs(r.cents - 30) < 1e-9, 'signed and absolute miss');
+  // Advice: flat mostly on the high notes; on-time singing is not late.
+  let adv = pitchAdvice([{ m: 60, bias: -5, late: 0.05 }, { m: 62, bias: -10, late: 0.05 }, { m: 67, bias: -40, late: 0.05 }, { m: 65, bias: -35, late: 0.05 }]);
+  assert.ok(adv.bias < -20 && adv.where === 'high' && adv.late < 0.15, JSON.stringify(adv));
+  adv = pitchAdvice([{ m: 60, bias: 20, late: 0.3 }, { m: 60, bias: 25, late: 0.3 }]);
+  assert.ok(adv.bias > 20 && adv.where === null && Math.abs(adv.late - 0.3) < 1e-9, 'sharp on one pitch');
+  assert.equal(pitchAdvice([{ m: 60, bias: 20 }, { m: 62, bias: -20 }, { m: 64, bias: 3 }]).bias, null, 'no lean');
+  console.log('note scoring ok');
+}
+
 // ---------- daily quests ----------
 const { dailyQuests, questsDone } = await import('./game.js');
 const qa = dailyQuests('2026-12-24');
