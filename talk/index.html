@@ -5,7 +5,8 @@
 <script>
   // Home-screen installs open the app itself, not this page.
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('app.html');
-  else if (!localStorage.getItem('talk.lang') && navigator.languages.some((l) => /^(sk|cs)\b/i.test(l))) location.replace('sk/');
+  // Slovak and Czech browsers get the Slovak page, unless the visitor picked a language here or on the Kiko page.
+  else if (!localStorage.getItem('talk.lang') && !localStorage.getItem('kiko.lang') && navigator.languages.some((l) => /^(sk|cs)\b/i.test(l))) location.replace('sk/');
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kiko Talk — a free diction trainer that hears every syllable</title>
@@ -14,55 +15,143 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kiko Talk — a free diction trainer that hears every syllable">
 <meta property="og:description" content="Speak clearly: a daily diction, pronunciation and tempo workout with Kiko the lovebird. English and Slovak courses. Free, offline, no account.">
-<link rel="alternate" hreflang="en" href="./">
-<link rel="alternate" hreflang="sk" href="sk/">
+<meta property="og:url" content="https://marekwadinger.github.io/kiko/talk/">
+<meta property="og:image" content="https://marekwadinger.github.io/kiko/talk/icon-512.png">
+<link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/kiko/talk/">
+<link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/kiko/talk/sk/">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
   :root { color-scheme: dark; --bg: #0b0d12; --surface: #141821; --surface-2: #1b202c; --line: #252b38; --line-2: #313849;
     --fg: #eef0f5; --dim: #a3a9ba; --faint: #8a91a5; --accent: #7c7cff; --accent-2: #a78bfa;
-    --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%); --green: #3ddc84; --gold: #ffcf5c; --yellow: #ffc53d; --red: #ff6b6b; --r: 18px; --max: 1120px; }
+    --grad: linear-gradient(100deg, #9d9bff 0%, #7c7cff 45%, #6a5cf5 100%); --green: #3ddc84; --gold: #ffcf5c; --yellow: #ffc53d; --red: #ff6b6b;
+    --r: 18px; --max: 1120px; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden;
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; height: auto; display: block; }
   a { color: inherit; }
   .wrap { max-width: var(--max); margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
-  section { padding: 80px 0; scroll-margin-top: 80px; }
+  section { padding: 80px 0; position: relative; scroll-margin-top: 80px; }
   h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; }
-  h3 { font-size: 19px; font-weight: 700; }
+  h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
   p { margin: 0; }
   .kicker { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 14px; }
   .lead { color: var(--dim); font-size: 19px; max-width: 640px; margin-top: 16px; }
   .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
-  .nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em; white-space: nowrap; }
-  @media (max-width: 420px) { .brand { font-size: 17px; } .nav .btn-sm { padding: 8px 12px; } }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+  @media (max-width: 600px) { section { padding: 64px 0; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* Nav: the same on every page. The Kiko brand leads home, the app links switch apps, the section links show on wide screens only. */
+  .nav { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 78%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .nav .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+  .crumbs { display: flex; align-items: center; gap: 2px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-right: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
   .brand img { width: 32px; height: 32px; border-radius: 8px; }
-  .nav nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
-  .nav nav a { color: var(--dim); text-decoration: none; }
-  .nav nav a:hover { color: var(--fg); }
-  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .crumbs .sep { color: var(--faint); font-size: 18px; margin: 0 2px 0 0; }
+  .app-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 11px; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 650; white-space: nowrap; }
+  .app-link:hover { color: var(--fg); }
+  .app-link[aria-current="page"] { color: var(--fg); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .sections { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
+  .sections a { display: inline-flex; align-items: center; min-height: 44px; color: var(--dim); text-decoration: none; }
+  .sections a:hover { color: var(--fg); }
+  .lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: auto; color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .sections ~ .lang { margin-left: 0; }
+  .lang:hover { color: var(--fg); }
   .lang b { color: var(--fg); }
-  @media (max-width: 760px) { .nav nav { display: none; } .nav .wrap { gap: 12px; } .nav .lang { margin-left: auto; } }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px; font-weight: 700; font-size: 17px; text-decoration: none; border: 1px solid transparent; transition: transform .15s; white-space: nowrap; }
+  .short { display: none; }
+  @media (max-width: 1000px) { .sections { display: none; } .sections ~ .lang { margin-left: auto; } }
+  @media (max-width: 520px) {
+    .nav .wrap { gap: 6px; }
+    .brand { font-size: 18px; margin-right: 4px; }
+    .app-link { padding: 0 8px; }
+    .long { display: none; } .short { display: inline; }
+    .nav .btn-sm { padding: 9px 12px; }
+  }
+  @media (max-width: 380px) { .sub .brand img { display: none; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 26px; border-radius: 14px;
+    font-weight: 700; font-size: 17px; text-decoration: none; border: 1px solid transparent; transition: transform .15s; white-space: nowrap; }
   .btn:hover { transform: translateY(-1px); }
   .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 10px 30px -10px #7c7cffaa; }
-  .btn-ghost { background: var(--surface); border-color: var(--line-2); }
-  .btn-sm { padding: 9px 16px; font-size: 15px; border-radius: 11px; }
-  .hero { padding: 56px 0 40px; position: relative; overflow: hidden; }
-  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1; background: radial-gradient(600px 400px at 75% 30%, #7c7cff33, transparent 70%), radial-gradient(500px 360px at 15% 10%, #3ddc8414, transparent 70%); }
+  .btn-ghost { background: var(--surface); border-color: var(--line-2); color: var(--fg); }
+  .btn-sm { padding: 9px 16px; font-size: 15px; border-radius: 11px; min-height: 44px; }
+  .btn-coffee { background: #FFDD00; color: #1a1300; box-shadow: 0 10px 30px -12px #ffdd0099; }
+
+  /* hero */
+  .hero { padding: 56px 0 40px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1;
+    background: radial-gradient(600px 400px at 75% 30%, #7c7cff33, transparent 70%), radial-gradient(500px 360px at 15% 10%, #3ddc8414, transparent 70%); }
   .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
-  .pill { display: inline-flex; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; background: #3ddc8414; border: 1px solid #3ddc8444; color: #9ff0c4; margin-bottom: 22px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    background: #3ddc8414; border: 1px solid #3ddc8444; color: #9ff0c4; margin-bottom: 22px; }
   .hero h1 { font-size: clamp(42px, 5.4vw, 66px); font-weight: 850; letter-spacing: -0.035em; }
   .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 26px; color: var(--dim); font-size: 15px; list-style: none; padding: 0; }
   .facts li::before { content: "✓ "; color: var(--green); font-weight: 700; }
-  @media (max-width: 900px) { .hero .wrap { grid-template-columns: 1fr; gap: 28px; } }
+  @media (max-width: 900px) { .hero { padding-top: 32px; } .hero .wrap { grid-template-columns: 1fr; gap: 32px; } }
   @media (max-width: 480px) { .ctas .btn { flex: 1 1 100%; } }
+
+  /* The strip under a sub-page hero: what all Kiko apps share lives on the Kiko page. */
+  .family { position: relative; border-block: 1px solid var(--line); background: var(--surface); }
+  .family .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; padding-block: 8px; }
+  .family p { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 15px; }
+  .family img { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+  .family a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); font-size: 15px; font-weight: 650; text-decoration: none; }
+  .family a:hover { color: var(--accent-2); }
+  .family .links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+  /* cards */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  .grid + .grid { margin-top: 16px; }
+  @media (max-width: 900px) { .grid, .grid.four { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .grid, .grid.four, .grid.two { grid-template-columns: 1fr; gap: 12px; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; }
+  .card .ico { font-size: 28px; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); margin-bottom: 18px; }
+  .card p { color: var(--dim); margin-top: 8px; font-size: 16px; }
+  .card small { display: block; color: var(--faint); font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+  .card a { color: var(--fg); }
+  /* Icon beside the text keeps a long grid from becoming a very long scroll on phones. */
+  @media (max-width: 600px) {
+    .grid.compact .card { display: grid; grid-template-columns: 44px 1fr; column-gap: 16px; padding: 20px; }
+    .grid.compact .card .ico { grid-column: 1; grid-row: 1 / span 3; width: 44px; height: 44px; font-size: 22px; margin: 0; }
+    .grid.compact .card > :not(.ico) { grid-column: 2; }
+    .grid.compact .card small { margin-bottom: 2px; }
+    .grid.compact .card p { margin-top: 4px; }
+  }
+  .band { background: linear-gradient(180deg, #7c7cff0d, transparent); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+  /* faq */
+  .faq { max-width: 760px; margin: 40px auto 0; display: grid; gap: 10px; text-align: left; }
+  .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 22px; scroll-margin-top: 80px; }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 650; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--accent-2); font-size: 22px; line-height: 1; }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { color: var(--dim); padding-bottom: 20px; }
+  .more { color: var(--dim); font-size: 16px; margin-top: 24px; }
+  .more a { color: var(--fg); font-weight: 650; display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* final cta + footer */
+  .final { text-align: center; padding-bottom: 96px; }
+  .final .ctas { justify-content: center; }
+  footer { position: relative; border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  footer a { color: var(--dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+  footer a:hover, footer a[aria-current="page"] { color: var(--fg); }
+
   .demo { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 22px; box-shadow: 0 40px 80px -30px #000; text-align: center; }
   .demo kiko-bird { display: block; margin: 0 auto; }
   .demo .target { font-size: 28px; font-weight: 800; line-height: 1.25; margin: 10px 0 6px; }
@@ -74,45 +163,29 @@
   .demo .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; font-size: 12px; color: var(--dim); text-align: left; }
   .demo .parts div { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
   .demo .parts b { display: block; color: var(--fg); font-size: 15px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
-  .grid.four { grid-template-columns: repeat(4, 1fr); }
-  .grid.two { grid-template-columns: 1fr 1fr; }
-  @media (max-width: 900px) { .grid, .grid.four { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .grid, .grid.four, .grid.two { grid-template-columns: 1fr; } }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; }
-  .card .ic { font-size: 30px; margin-bottom: 10px; }
-  .card p { color: var(--dim); margin-top: 8px; font-size: 16px; }
-  .card small { color: var(--faint); font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-  .band { background: linear-gradient(180deg, #7c7cff0d, transparent); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .faq { max-width: 760px; margin-top: 36px; }
-  .faq details { border-bottom: 1px solid var(--line); padding: 16px 0; }
-  .faq summary { cursor: pointer; font-weight: 700; font-size: 18px; list-style: none; }
-  .faq summary::-webkit-details-marker { display: none; }
-  .faq summary::before { content: "+ "; color: var(--accent); }
-  .faq details[open] summary::before { content: "– "; }
-  .faq p { color: var(--dim); margin-top: 10px; }
-  .final { text-align: center; }
-  .final .ctas { justify-content: center; }
-  footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--faint); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
-  footer a { color: var(--dim); }
 </style>
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="./"><img src="icon-192.png" alt="" width="32" height="32">Kiko Talk</a>
-  <nav><a href="#how">How it works</a><a href="#course">Course</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
-  <a class="lang" href="sk/" hreflang="sk" onclick="localStorage.setItem('talk.lang', 'sk')" aria-label="Slovensky"><b>EN</b> | SK</a>
-  <a class="btn btn-primary btn-sm" href="app.html?lang=en">Open the app</a>
-</div></header>
+<header class="nav sub">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Kiko apps">
+      <a class="brand" href="../"><img src="../talk/icon-192.png" alt="" width="32" height="32">Kiko</a><span class="sep" aria-hidden="true">›</span>
+      <a class="app-link" href="../sing/">Sing</a>
+      <a class="app-link" href="./" aria-current="page">Talk</a>
+    </nav>
+    <nav class="sections" aria-label="Sections"><a href="#how">How it works</a><a href="#course">Course</a><a href="#faq">FAQ</a></nav>
+    <a class="lang" href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('talk.lang', 'sk')" aria-label="Slovensky"><span class="long"><b>EN</b> | SK</span><span class="short">SK</span></a>
+    <a class="btn btn-primary btn-sm" href="app.html?lang=en" aria-label="Open the app"><span class="long">Open the app</span><span class="short">Open</span></a>
+  </div>
+</header>
 <main>
 <section class="hero"><div class="wrap">
   <div>
-    <div class="pill">🎙️ Free · no account · works offline</div>
+    <div class="pill">🎙️ Daily diction workout</div>
     <h1>Speak <span class="grad">clearly.</span> Every day.</h1>
     <p class="lead">Kiko Talk is a pocket diction coach. Kiko says a sentence, you say it back, and the app tells you which words came through, how fast you spoke, whether your sentence endings faded and how lively your voice sounded. A few minutes a day, like a language app, for your voice.</p>
     <div class="ctas"><a class="btn btn-primary" href="app.html?lang=en">Start talking, free</a><a class="btn btn-ghost" href="#course">See the course</a></div>
-    <ul class="facts"><li>Free, no ads</li><li>No account</li><li>Works offline</li><li>iPhone, Android and desktop</li></ul>
+    <ul class="facts"><li>8 units, 3 stars a lesson</li><li>English and Slovak courses</li><li>About 8 minutes a day</li><li>Words, tempo and endings scored</li></ul>
   </div>
   <div class="demo" aria-hidden="true">
     <kiko-bird mood="happy" size="150" view="front"></kiko-bird>
@@ -123,33 +196,52 @@
     <div class="parts"><div>Words<b>88%</b></div><div>Tempo<b>3.4 syl/s</b></div><div>Ending<b>steady</b></div></div>
   </div>
 </div></section>
+
+<aside class="family" aria-label="Kiko">
+  <div class="wrap">
+    <p><img src="icon-192.png" alt="" width="28" height="28">Kiko Talk is free, works offline and needs no account.</p>
+    <div class="links"><a href="../#about">How Kiko works →</a><a href="../#install">Install →</a><a href="../#privacy">Privacy →</a></div>
+  </div>
+</aside>
+
 <section id="how" class="band"><div class="wrap">
   <div class="kicker">How it works</div><h2>Listen. Speak. See it.</h2><p class="lead">Every exercise takes seconds, and every take gets a score, up to three stars and one plain tip.</p>
-  <div class="grid four"><div class="card"><div class="ic" aria-hidden="true">👂</div><h3>Listen</h3><p>Kiko says the sentence in the course language with your device’s voice, at the target tempo.</p></div><div class="card"><div class="ic" aria-hidden="true">🎙️</div><h3>Speak</h3><p>Say it back. The app records on your device and stops when you finish.</p></div><div class="card"><div class="ic" aria-hidden="true">🎯</div><h3>See every word</h3><p>Words you said turn green, unclear ones yellow, missed ones red. Tempo, syllables, endings, loudness and melody are measured too.</p></div><div class="card"><div class="ic" aria-hidden="true">🔥</div><h3>Keep the streak</h3><p>XP, levels, daily quests, badges and a streak, like a language app. One session a day keeps it alive.</p></div></div>
+  <div class="grid four compact"><div class="card"><div class="ico" aria-hidden="true">👂</div><h3>Listen</h3><p>Kiko says the sentence in the course language with your device’s voice, at the target tempo.</p></div><div class="card"><div class="ico" aria-hidden="true">🎙️</div><h3>Speak</h3><p>Say it back. The app records on your device and stops when you finish.</p></div><div class="card"><div class="ico" aria-hidden="true">🎯</div><h3>See every word</h3><p>Words you said turn green, unclear ones yellow, missed ones red. Tempo, syllables, endings, loudness and melody are measured too.</p></div><div class="card"><div class="ico" aria-hidden="true">🔥</div><h3>Keep the streak</h3><p>XP, levels, daily quests, badges and a streak, like a language app. One session a day keeps it alive.</p></div></div>
 </div></section>
 <section id="course"><div class="wrap">
   <div class="kicker">The course</div><h2>Eight units, from warm-up to delivery</h2><p class="lead">Each lesson takes one to three minutes. One star opens the next. Switch to Slovak and you get the Slovak diction course with the same structure.</p>
-  <div class="grid four"><div class="card"><small>1</small><div class="ic" aria-hidden="true">🤸</div><h3>Warm-up</h3><p>Lips, tongue, jaw and breath, guided and timed.</p></div><div class="card"><small>2</small><div class="ic" aria-hidden="true">🔤</div><h3>Vowels</h3><p>ship – sheep, full – fool, cat – cut.</p></div><div class="card"><small>3</small><div class="ic" aria-hidden="true">💥</div><h3>Plosives and endings</h3><p>P, b, t, d, k, g, and final consonants that don’t drop.</p></div><div class="card"><small>4</small><div class="ic" aria-hidden="true">👅</div><h3>The th sounds</h3><p>think and this, at the start and the end of words.</p></div><div class="card"><small>5</small><div class="ic" aria-hidden="true">🌊</div><h3>V and W, R and L</h3><p>vest – west, right – light.</p></div><div class="card"><small>6</small><div class="ic" aria-hidden="true">🐍</div><h3>S, sh, z and clusters</h3><p>sip – ship, zoo – Sue, strengths, sixths.</p></div><div class="card"><small>7</small><div class="ic" aria-hidden="true">🌀</div><h3>Tongue twisters</h3><p>Traditional ones such as &quot;Red lorry, yellow lorry&quot; and &quot;Unique New York&quot;, faster level by level.</p></div><div class="card"><small>8</small><div class="ic" aria-hidden="true">🎙️</div><h3>Delivery</h3><p>Tempo, pauses, projection and lively intonation.</p></div></div>
-  <div class="grid two"><div class="card"><div class="ic" aria-hidden="true">☀️</div><h3>Today: about 8 minutes</h3><p>A warm-up, two drills, a tongue twister and a short reading, picked for you every day.</p></div><div class="card"><div class="ic" aria-hidden="true">🗣️</div><h3>Free practice</h3><p>Tongue twisters from 3 to 6 syllables a second, minimal pairs, reading passages and a microphone check.</p></div></div>
+  <div class="grid four compact"><div class="card"><small>1</small><div class="ico" aria-hidden="true">🤸</div><h3>Warm-up</h3><p>Lips, tongue, jaw and breath, guided and timed.</p></div><div class="card"><small>2</small><div class="ico" aria-hidden="true">🔤</div><h3>Vowels</h3><p>ship – sheep, full – fool, cat – cut.</p></div><div class="card"><small>3</small><div class="ico" aria-hidden="true">💥</div><h3>Plosives and endings</h3><p>P, b, t, d, k, g, and final consonants that don’t drop.</p></div><div class="card"><small>4</small><div class="ico" aria-hidden="true">👅</div><h3>The th sounds</h3><p>think and this, at the start and the end of words.</p></div><div class="card"><small>5</small><div class="ico" aria-hidden="true">🌊</div><h3>V and W, R and L</h3><p>vest – west, right – light.</p></div><div class="card"><small>6</small><div class="ico" aria-hidden="true">🐍</div><h3>S, sh, z and clusters</h3><p>sip – ship, zoo – Sue, strengths, sixths.</p></div><div class="card"><small>7</small><div class="ico" aria-hidden="true">🌀</div><h3>Tongue twisters</h3><p>Traditional ones such as &quot;Red lorry, yellow lorry&quot; and &quot;Unique New York&quot;, faster level by level.</p></div><div class="card"><small>8</small><div class="ico" aria-hidden="true">🎙️</div><h3>Delivery</h3><p>Tempo, pauses, projection and lively intonation.</p></div></div>
+  <div class="grid two"><div class="card"><div class="ico" aria-hidden="true">☀️</div><h3>Today: about 8 minutes</h3><p>A warm-up, two drills, a tongue twister and a short reading, picked for you every day.</p></div><div class="card"><div class="ico" aria-hidden="true">🗣️</div><h3>Free practice</h3><p>Tongue twisters from 3 to 6 syllables a second, minimal pairs, reading passages and a microphone check.</p></div></div>
 </div></section>
-<section id="privacy" class="band"><div class="wrap">
-  <div class="kicker">Privacy</div><h2>Your voice stays with you</h2>
-  <div class="grid"><div class="card"><div class="ic" aria-hidden="true">📱</div><h3>Measured on your device</h3><p>Tempo, syllables, pauses, loudness, fading endings, melody and the hiss of s and sh are computed in the browser. Recordings are never saved or uploaded.</p></div><div class="card"><div class="ic" aria-hidden="true">🗣️</div><h3>Speech recognition: your choice</h3><p>To check each word the app can use your browser’s speech recognition. In Safari it may send audio to Apple, in Chrome to Google. One switch turns it off; then only the on-device measures score you.</p></div><div class="card"><div class="ic" aria-hidden="true">🔗</div><h3>No account, no server</h3><p>Progress lives in your browser. Move it to another device with a link or a backup file that goes only where you send it.</p></div></div>
+<section id="faq" class="band"><div class="wrap center">
+  <div class="kicker">Questions</div><h2>Questions about diction</h2>
+  <div class="faq">
+    <details><summary>How accurate is the scoring?</summary><p>It is a coach, not a speech therapist. Word checks depend on your browser’s speech recognition, and the syllable count comes from loudness peaks, so very fast or very soft speech can be miscounted. It is consistent, so it shows you getting better.</p></details>
+    <details id="speech"><summary>Does the word check send my voice anywhere?</summary><p>Only while it is on. To check each word the app can use your browser’s speech recognition: in Safari it may send audio to Apple, in Chrome to Google. One switch turns it off; then only the on-device measures of tempo, syllables, pauses, loudness, endings and melody score you.</p></details>
+    <details><summary>Can I switch between the English and Slovak course?</summary><p>Yes. The course follows the app language. Each course keeps its own stars, while XP, level and streak are shared.</p></details>
+    <details><summary>Do I need headphones?</summary><p>No. Find a quiet place and hold the phone about a forearm away.</p></details>
+  </div>
+  <p class="more">Cost, privacy, devices and offline use: <a href="../#faq">Kiko questions →</a></p>
 </div></section>
-<section id="faq"><div class="wrap">
-  <div class="kicker">Questions</div><h2>FAQ</h2>
-  <div class="faq"><details><summary>Is it really free?</summary><p>Yes. No ads, no subscription, no account.</p></details><details><summary>Which languages?</summary><p>English and Slovak. The app and the course follow the language you pick; each course keeps its own stars, while XP, level and streak are shared.</p></details><details><summary>How do I install it?</summary><p>On iPhone open the app in Safari, tap Share, then Add to Home Screen. On a Mac use File › Add to Dock. On Android, Chrome offers Install. After the first visit it works offline.</p></details><details><summary>How accurate is the scoring?</summary><p>It is a coach, not a speech therapist. Word checks depend on your browser’s speech recognition, and the syllable count comes from loudness peaks, so very fast or very soft speech can be miscounted. It is consistent, so it shows you getting better.</p></details><details><summary>Do I need headphones?</summary><p>No. Find a quiet place and hold the phone about a forearm away.</p></details></div>
-</div></section>
-<section class="final band"><div class="wrap">
+<section class="final"><div class="wrap">
   <h2>Ready to speak clearly?</h2><p class="lead" style="margin:16px auto 0">Two minutes is enough to start. Kiko is waiting.</p>
   <div class="ctas"><a class="btn btn-primary" href="app.html?lang=en">Start talking, free</a></div>
 </div></section>
 </main>
-<footer><div class="wrap">
-  <span>Kiko Talk · made with care in Slovakia</span>
-  <span>Also from Kiko: <a href="../sing/">Kiko Sing →</a></span>
-  <a href="sk/" hreflang="sk" onclick="localStorage.setItem('talk.lang', 'sk')">Slovensky</a>
-</div></footer>
+<footer>
+  <div class="wrap">
+    <span>© Kiko · Free and open source</span>
+    <nav aria-label="Footer">
+      <a href="../">Kiko</a>
+      <a href="../sing/">Kiko Sing</a>
+      <a href="./" aria-current="page">Kiko Talk</a>
+      <a href="../#install">Install</a>
+      <a href="../#privacy">Privacy</a>
+      <a href="https://github.com/MarekWadinger/kiko">GitHub</a>
+      <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('talk.lang', 'sk')">Slovensky</a>
+    </nav>
+  </div>
+</footer>
 <script type="module" src="../bird/mascot.js"></script>
 </body>
 </html>
