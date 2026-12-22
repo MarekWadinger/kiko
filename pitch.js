@@ -3,13 +3,16 @@
 import { lang } from './i18n.js';
 
 export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-// Slovak (like German and Czech) writes B as H; A♯ keeps its name because the app spells with sharps.
-const SHOWN = lang === 'sk' ? NAMES.map((n) => (n === 'B' ? 'H' : n)) : NAMES;
+const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+// Slovak (like German and Czech) writes B as H, and B♭ as B.
+const local = (names) => (lang === 'sk' ? names.map((n) => (n === 'B' ? 'H' : n === 'B♭' ? 'B' : n)) : names);
+const SHOWN = local(NAMES), SHOWN_FLAT = local(FLATS);
 export const freqToMidi = (f) => 69 + 12 * Math.log2(f / 440);
 export const midiToFreq = (m) => 440 * 2 ** ((m - 69) / 12);
-export const midiName = (m) => {
+// flats: spell black keys as flats, for songs in a flat key (B♭3 rather than A♯3).
+export const midiName = (m, flats = false) => {
   const r = Math.round(m);
-  return SHOWN[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+  return (flats ? SHOWN_FLAT : SHOWN)[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
 };
 
 // McLeod pitch method: normalised autocorrelation (NSDF), then the first peak within 90% of the

@@ -29,6 +29,8 @@ assert.equal(detectPitch(new Float32Array(4096), 48000), null, 'silence');
 assert.equal(detectPitch(Float32Array.from({ length: 4096 }, () => Math.random() - 0.5), 48000), null, 'noise');
 assert.equal(midiName(40), 'E2');
 assert.equal(midiName(69), 'A4');
+assert.equal(midiName(58), 'A♯3', 'sharps by default');
+assert.equal(midiName(58, true), 'B♭3', 'flats on request');
 console.log('ok');
 
 // ---------- course ----------
