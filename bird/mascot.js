@@ -91,7 +91,8 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FX_BOX = 200;
 const C = FRAME.canvas;
 const FX_VIEW = `${C.left * FX_BOX} ${C.top * FX_BOX} ${C.width * FX_BOX} ${C.height * FX_BOX}`;
-const NOTE = '<ellipse rx="5.2" ry="4" transform="rotate(-22)"/><rect x="3.4" y="-17" width="2.2" height="17" rx="1"/><path d="M5.6-17q8 3 5 11" fill="none" stroke-width="2.4" stroke-linecap="round"/>';
+// One filled outline for stem and flag, so the note has no joins or kinks.
+const NOTE = '<ellipse rx="5.2" ry="4" transform="rotate(-22)"/><path d="M3.3 -1V-17.5Q3.3-18.6 4.4-18.4Q5.6-18.2 6.1-17C7.2-14.4 11.8-12.6 11.6-7.4C11.5-5.4 10.6-3.9 9.6-3.1Q9.1-2.8 9.3-3.4C10.2-6.6 8.6-9.6 5.7-10.6V-1Z" stroke="none"/>';
 const STAR = '<path d="M0-8Q1.6-1.6 8 0Q1.6 1.6 0 8Q-1.6 1.6-8 0Q-1.6-1.6 0-8Z"/>';
 const CONFETTI = ['#ffcf5c', '#9d9bff', '#ff7aa2', '#6ee7b7', '#ffcf5c', '#a78bfa', '#ff9f5a', '#6ee7b7'];
 
