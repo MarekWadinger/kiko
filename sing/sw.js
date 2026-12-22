@@ -1,5 +1,5 @@
 // Network first so updates arrive at once; the cache keeps the app working offline.
-const CACHE = 'sing-v2';
+const CACHE = 'sing-v3';
 
 // Band samples, one file every 3 half steps per instrument, mirroring KIT in band.js.
 const pitched = (dir, lo, hi) => Array.from({ length: (hi - lo) / 3 + 1 }, (_, i) => `samples/${dir}/${lo + 3 * i}.mp3`);
@@ -7,14 +7,13 @@ const SAMPLES = [
   ...pitched('piano', 36, 84), ...pitched('strings', 48, 84), ...pitched('bass', 36, 60), ...pitched('celesta', 72, 87),
   ...['bells', 'kick', 'rim', 'shaker', 'snare'].map((d) => `samples/drums/${d}.mp3`),
 ];
-// Everything app.html loads (app.js and its imports), plus both landing pages, so one visit is enough to go offline.
+// Everything app.html loads (app.js and its imports), so one visit is enough to go offline.
 const CORE = [
-  'app.html', './', 'index.html', 'sk/', 'sk/index.html', 'manifest.webmanifest',
+  'app.html', 'manifest.webmanifest',
   'app.js', 'band.js', 'course.js', 'engine.js', 'game.js', 'harmony.js', 'i18n.js', 'pitch.js', 'songlearn.js',
   'songs-classic.js', 'songs-sk.js', 'mascot.js', 'mascot2d.js', 'pip-model.js', 'pip3d-anim.js', 'pip3d-model.js',
   'pip3d-render.js', 'pip3d-rig.js',
   'icon-180.png', 'icon-180-plain.png', 'icon-192.png', 'icon-192-plain.png', 'icon-512-plain.png',
-  'landing/img/course.jpg', 'landing/img/home.jpg', 'landing/img/sing.jpg', 'landing/img/voice.jpg',
 ];
 
 self.addEventListener('install', (e) => {
@@ -29,7 +28,8 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Only Sing's own old caches: Kiko Talk shares this origin.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('sing') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

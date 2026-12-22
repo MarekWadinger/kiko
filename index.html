@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>
   // Old home-screen installs point at the site root; send them straight to the app.
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('app.html');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('sing/app.html');
   // Slovak and Czech browsers get the Slovak page, unless the visitor picked English.
   else if (!localStorage.getItem('lang') && navigator.languages.some((l) => /^(sk|cs)\b/i.test(l))) location.replace('sk/');
 </script>
@@ -15,15 +15,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sing — a free singing trainer that hears every note">
 <meta property="og:description" content="Find your voice type, learn to sing in tune and sing along to 29 Christmas carols in your own range. Free, offline, private.">
-<meta property="og:url" content="https://marekwadinger.github.io/sing/">
-<meta property="og:image" content="https://marekwadinger.github.io/sing/landing/img/og.jpg">
+<meta property="og:url" content="https://marekwadinger.github.io/kiko/">
+<meta property="og:image" content="https://marekwadinger.github.io/kiko/landing/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/sing/">
-<link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/sing/sk/">
-<link rel="icon" href="icon-192-plain.png" data-festive="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180-plain.png" data-festive="icon-180.png">
+<link rel="alternate" hreflang="en" href="https://marekwadinger.github.io/kiko/">
+<link rel="alternate" hreflang="sk" href="https://marekwadinger.github.io/kiko/sk/">
+<link rel="icon" href="sing/icon-192-plain.png" data-festive="sing/icon-192.png">
+<link rel="apple-touch-icon" href="sing/icon-180-plain.png" data-festive="sing/icon-180.png">
 <script>
   // Pip wears the Santa hat from 1 December to Epiphany (6 January), the rule app.js uses for the mascot.
   (() => {
@@ -217,7 +217,7 @@
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="icon-180-plain.png" data-festive="icon-180.png" alt="" width="32" height="32">Sing</a>
+    <a class="brand" href="#top"><img src="sing/icon-180-plain.png" data-festive="sing/icon-180.png" alt="" width="32" height="32">Sing</a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
       <a href="#carols">Carols</a>
@@ -226,7 +226,7 @@
       <a href="#support" data-coffee hidden>Support</a>
     </nav>
     <a class="lang" href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">SK</a>
-    <a class="btn btn-primary btn-sm" href="app.html">Open the app</a>
+    <a class="btn btn-primary btn-sm" href="sing/app.html">Open the app</a>
   </div>
 </header>
 
@@ -238,7 +238,7 @@
         <h1>Sing in tune.<br><span class="grad">Hear every note.</span></h1>
         <p class="lead">A free singing coach in your browser. It listens as you sing, shows how close you are to each note, finds your voice type and moves every carol into your range.</p>
         <div class="ctas">
-          <a class="btn btn-primary" href="app.html">Start singing — free</a>
+          <a class="btn btn-primary" href="sing/app.html">Start singing — free</a>
           <a class="btn btn-ghost" href="#install"><span class="on-narrow">📱 Install on iPhone</span><span class="on-wide">💻 Install on your Mac</span></a>
         </div>
         <ul class="facts">
@@ -337,7 +337,7 @@
           <div class="ico">📱</div>
           <h3>iPhone and iPad</h3>
           <ol>
-            <li>Open <a href="app.html">Sing</a> in <b>Safari</b>.</li>
+            <li>Open <a href="sing/app.html">Sing</a> in <b>Safari</b>.</li>
             <li>Tap the <b>Share</b> button <span class="kbd" aria-hidden="true">⬆︎</span>.</li>
             <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
             <li>Tap <b>Add</b>. Sing appears next to your other apps.</li>
@@ -347,7 +347,7 @@
           <div class="ico">💻</div>
           <h3>Mac</h3>
           <ol>
-            <li>Open <a href="app.html">Sing</a> in <b>Safari</b>.</li>
+            <li>Open <a href="sing/app.html">Sing</a> in <b>Safari</b>.</li>
             <li>Choose <b>File</b> → <b>Add to Dock</b>.</li>
             <li>Click <b>Add</b>. Sing lives in your Dock and Launchpad.</li>
           </ol>
@@ -399,7 +399,7 @@
       <h2>Warm up your voice<br><span class="goldtext">before the carols start</span></h2>
       <p class="lead">Free, private and ready in your browser right now.</p>
       <div class="ctas">
-        <a class="btn btn-primary" href="app.html">Start singing — free</a>
+        <a class="btn btn-primary" href="sing/app.html">Start singing — free</a>
         <a class="btn btn-coffee" data-coffee data-coffee-link href="#" target="_blank" rel="noopener" hidden>☕ Buy me a coffee</a>
       </div>
     </div>
@@ -410,10 +410,10 @@
   <div class="wrap">
     <span>© Sing · Songs in the public domain</span>
     <nav aria-label="Footer">
-      <a href="app.html">Open the app</a>
+      <a href="sing/app.html">Open the app</a>
       <a href="#install">Install</a>
       <a href="#privacy">Privacy</a>
-      <a href="https://github.com/MarekWadinger/sing">Source on GitHub</a>
+      <a href="https://github.com/MarekWadinger/kiko">Source on GitHub</a>
       <a href="#support" data-coffee hidden>☕ Support</a>
       <a href="sk/" hreflang="sk" lang="sk" onclick="localStorage.setItem('lang', 'sk')">Slovensky</a>
     </nav>
