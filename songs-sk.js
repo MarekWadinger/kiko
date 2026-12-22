@@ -89,7 +89,7 @@ const VST_C1 = 'E4:0.5 E4:0.5 D4:0.5 E4:0.5 E4:0.5 F4:0.5', VST_C2 = 'G4:0.5 G4:
 // The songbook's chords, a bar of C in the breath between verses.
 const VST_CHORDS = Array(5).fill('C:3 D7:1.5 G:1.5 C:3 G:1.5 C:1.5 C:3 Em:1.5 G:1.5 C:3 D7:1.5 G7:1.5 C:1.5 Em:1.5 G:1.5 C:1.5').join(' C:3 ');
 const vstavajte = (a, b, c1, c2, d, e) => [[VST_A, a], [VST_B, b], [VST_C1, c1], [VST_C2, c2], [VST_A, d], [VST_B, e]];
-// Daj, Boh, šťastia tomu domu: A twice, B twice, then C. Verse 2 repeats its second half, as its /: :/ marks say.
+// Daj Boh šťastia tomu domu: A twice, B twice, then C. Verse 2 repeats its second half, as its /: :/ marks say.
 const DAJ_A = 'A4:1 B4:1 A4:1 F#4:1 A4:1 F#4:1 E4:1 D4:1';
 const DAJ_B = 'F#4:0.5 E4:0.5 F#4:0.5 G4:0.5 A4:1 D4:1';
 const DAJ_C = 'A4:1 B4:1 A4:1 F#4:1 A4:1 G4:0.5 F#4:0.5 E4:1 D4:1';
@@ -111,7 +111,7 @@ export const SK_SONGS = [
       BREATH, [SOVA_A, 'Na-ľa-kal sa ta-neč-ník, že mu zlo-mí kos-ti,'], [SOVA_B, 'nik už so-vu ne-po-jal od tej mr-zu-tos-ti.']) },
   { id: 'sk-pec-nam-spadla', title: 'Pec nám spadla', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 84, src: KOSALOVA + '#page=16',
     ...sung(
-      [PEC_A, 'Pec nám spad-la, pec nám spad-la, kto-že nám ju pos-ta-ví?'], [PEC_B, 'Sta-rý pe-ciar nie je do-ma a mla-dý to ne-spra-ví.'],
+      [PEC_A, 'Pec nám spad-la, pec nám spad-la, kto-že nám ju po-sta-ví?'], [PEC_B, 'Sta-rý pe-ciar nie je do-ma a mla-dý to ne-spra-ví.'],
       BREATH, [PEC_A, 'Za-vo-lá-me na de-duš-ka, ten má veľ-ké kla-di-vo.'], [PEC_B, 'Buch-ne dva-krát, buch-ne tri-krát a už je to ho-to-vo.'],
       BREATH, [PEC_A, 'O pol-no-ci, o pol-no-ci pri-šlo veľ-ké stra-ši-dlo,'], [PEC_B, 'ma-lo ga-te na špa-gá-te a na no-se le-pi-dlo.'],
       BREATH, [PEC_A, 'Le-pi-dlo sa roz-le-pi-lo a špa-gát sa roz-tr-hol,'], [PEC_B, 'stra-ši-dlo sa na-ľa-ka-lo a už ho viac ne-bo-lo.']) },
@@ -121,8 +121,8 @@ export const SK_SONGS = [
       BREATH, [KOH_A, 'A keď ťa za-bi-jú, tak ťa po-cho-va-jú'], [KOH_B, 'do ta-kej zá-hra-dy, kde vtáč-ky spie-va-jú.']) },
   { id: 'sk-bude-zima', title: 'Bude zima, bude mráz', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=11',
     ...sung(
-      [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa vtá-čku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do ja-vo-ra, tam je mo-ja ko-mo-ra.'],
-      BREATH, [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa vtá-čku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do chvo-ji-ny, tam sú mo-je pe-ri-ny.']) },
+      [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa, vtáč-ku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do ja-vo-ra, tam je mo-ja ko-mo-ra.'],
+      BREATH, [ZIMA_A, 'Bu-de zi-ma, bu-de mráz, kam sa, vtáč-ku, kam scho-váš?'], [ZIMA_B, 'Scho-vám sa do chvo-ji-ny, tam sú mo-je pe-ri-ny.']) },
   { id: 'sk-kukulienka', title: 'Kukulienka, kde si bola', by: 'Slovenská ľudová detská pieseň', cat: 'sk-kids', bpm: 80, src: KOSALOVA + '#page=19',
     ...sung(
       [KUK_A, 'Ku-ku-lien-ka, kde si bo-la, keď tá veľ-ká zi-ma bo-la?'], ...KUK_REF,
@@ -143,7 +143,7 @@ export const SK_SONGS = [
       BREATH, ...trencin('Ka-pi-tán sa pý-ta, čo to roz-vo-nia-va.', 'Ru-ža, ka-ra-fi-at, ru-ža, ka-ra-fi-at,', 'ru-ža, ka-ra-fi-at, čo mi mi-lá da-la.')) },
   { id: 'sk-spievanky', title: 'Spievanky, spievanky', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 72, src: KOSALOVA + '#page=38',
     ...sung(
-      [SPV_A, 'Spie-van-ky, spie-van-ky, kde-že ste sa vza-li,'], [SPV_B, 'či ste z‿ne-ba spa-dli, či ste v‿há-ji rá-stli.'],
+      [SPV_A, 'Spie-van-ky, spie-van-ky, kde-že ste sa vza-li,'], [SPV_B, 'či ste z‿ne-ba spad-li, či ste v‿há-ji rást-li.'],
       BREATH, [SPV_A, 'Z‿ne-ba sme ne-spad-li, v‿há-ji sme ne-rást-li,'], [SPV_B, 'a-le nás mlá-den-ci a diev-čen-ce naš-li.'],
       BREATH, [SPV_A, 'Za-spie-vaj, slá-vič-ku, v‿ze-le-nom há-jič-ku,'], [SPV_B, 'a ja si za-spie-vam ces-tou po chod-níč-ku.']) },
   { id: 'sk-rosicka', title: 'Ej, padá, padá rosička', by: 'Slovenská ľudová pieseň', cat: 'sk-folk', bpm: 72, src: KOSALOVA + '#page=40',
@@ -168,7 +168,7 @@ export const SK_SONGS = [
   { id: 'sk-narodil-sa', title: 'Narodil sa Kristus Pán', by: 'Slovenská koleda (Cantus Catholici 1655)', cat: 'sk-xmas', bpm: 72, src: BALCAROVA + '#page=42',
     ...sung(
       [NAR_A, 'Na-ro-dil sa Kris-tus Pán: Ve-seľ-me sa!'], [NAR_B, 'Z‿ru-že kvie-tok skvi-tol nám: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
-      BREATH, [NAR_A, 'Pro-rok-mi nám hlá-sa-ný: Ve-seľ-me sa!'], [NAR_B, 'Na svet nám je pos-la-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
+      BREATH, [NAR_A, 'Pro-rok-mi nám hlá-sa-ný: Ve-seľ-me sa!'], [NAR_B, 'Na svet nám je po-sla-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
       BREATH, [NAR_A, 'Člo-vek je u-či-ne-ný: Ve-seľ-me sa!'], [NAR_B, 'By bol več-ne spa-se-ný: Ra-duj-me-_ sa!'], [NAR_C, NAR_REF],
       BREATH, [NAR_A, 'Bo-žia mi-losť ne-bes-ká: buď vždy s‿na-mi!'], [NAR_B, 'Daj, nech zá-visť dia-bol-ská nás ne-má-_ mi!'],
       [NAR_C, 'Ot-če, pre mi-lé-ho Sy-na, nám da-né-ho, / ó, zmi-luj sa nad na-mi!']) },
@@ -179,10 +179,10 @@ export const SK_SONGS = [
       BREATH, ...buvaj('Ho-ry, ti-cho buď-te, Die-ťa ne-zo-buď-te,', 'nech si o-no pod-rie-me na sla-me a na se-ne.', 'A vy, mi-lé fi-al-ky, za-vá-ňaj-te do diaľ-ky,', 'za-vej-te mu vô-ne, pá-no-vi na tró-ne,', 'ti-cho, sla-duč-ko, ti-cho, sla-duč-ko.')) },
   { id: 'sk-nesiem', meter: 3, offset: 0, chords: 'F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:2 Bb:1 F:2 Bb:1 F:2 C7:1 F:3 F:3 F:2 C7:1 F:3 F:2 C7:1 F:2 C7:1 F:3', title: 'Nesiem vám noviny', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 84, src: BALCAROVA + '#page=54',
     ...sung(
-      ...nesiem('Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Čuj-te ich pil-ne, sú ne-o-myl-né,', 'ro-zjí-_ maj-_ te!'),
+      ...nesiem('Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Ne-siem _ vám _ no-vi-_ ny: _ po-čú-_ vaj-_ te!', 'Čuj-te ich pil-ne, sú ne-o-myl-né,', 'roz-jí-_ maj-_ te!'),
       BREATH3, ...nesiem('Sy-na _ nám _ zro-di-_ la _ čis-tá-_ Pan-_ na,', 'v‿jas-lič-_ ky _ vlo-ži-_ la _ Kris-ta-_ Pá-_ na,', 'k‿se-be vi-nu-la a za-vi-nu-la', 'po-žeh-_ na-_ ná.'),
       BREATH3, ...nesiem('An-je-_ li _ spa-se-_ nie _ nám zves-_ tu-_ jú', 'a Bo-_ ha _ vte-le-_ nie _ zve-le-_ bu-_ jú,', 'že je zro-de-ný, v‿jas-liach slo-že-ný,', 'o-hla-_ su-_ jú.'),
-      BREATH3, ...nesiem('Kres-ťa-_ nia _ pre-mi-_ lí, _ ne-meš-_ kaj-_ me!', 'K‿jas-lič-_ kám _ v‿tej chví-_ li _ pos-pie-_ chaj-_ me!', 'Vy-ku-pi-te-ľa a Spa-si-te-ľa', 'pri-ví-_ taj-_ me!')) },
+      BREATH3, ...nesiem('Kres-ťa-_ nia _ pre-mi-_ lí, _ ne-meš-_ kaj-_ me!', 'K‿jas-lič-_ kám _ v‿tej chví-_ li _ po-spie-_ chaj-_ me!', 'Vy-ku-pi-te-ľa a Spa-si-te-ľa', 'pri-ví-_ taj-_ me!')) },
   { id: 'sk-dobra-novina', title: 'Dobrá novina', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 84, src: BALCAROVA + '#page=33',
     ...sung(
       ...dobra('Do-brá no-vi-na, šťast-ná ho-di-na.', 'Čo sa tej-to no-ci sta-lo? Ne-bo sve-tu svet-lo da-lo.', 'Do-brá no-vi-na, šťast-ná ho-di-na.'),
@@ -201,17 +201,17 @@ export const SK_SONGS = [
         'čo kto-rý mô-že-me a čo má-me,', 'naj-lep-šie da-ry mu o-dov-zdá-me.'),
       BREATH3, ...vstavajte('Vi-taj, ó, Je-žiš-ku, Spa-si-teľ náš,', 'v‿maš-ta-li zro-de-ný náš Me-si-áš;', 'by si nás po-žeh-nal,', 'do svo-jej slá-vy vzal,',
         'pro-siť ťa chce-me dnes, naj-vyš-ší Pán:', 'Mi-los-ti svo-je vždy u-de-ľuj nám!')) },
-  { id: 'sk-daj-boh', title: 'Daj, Boh, šťastia tomu domu', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 88, meter: 4, offset: 0, src: BALCAROVA + '#page=32',
+  { id: 'sk-daj-boh', title: 'Daj Boh šťastia tomu domu', by: 'Slovenská ľudová koleda', cat: 'sk-xmas', bpm: 88, meter: 4, offset: 0, src: BALCAROVA + '#page=32',
     chords: [DAJ_CH1, DAJ_CH2, 'D:4', DAJ_CH1, DAJ_CH2, DAJ_CH2].join(' '),
     ...sung(
-      [DAJ_A, 'Daj, Boh, šťas-tia to-mu do-mu,'], [DAJ_A, 'my spie-va-me Pá-nu Bo-hu.'],
+      [DAJ_A, 'Daj Boh šťas-tia to-mu do-mu,'], [DAJ_A, 'my spie-va-me Pá-nu Bo-hu.'],
       [DAJ_B, 'Die-ťat-ku ma-lé-mu,'], [DAJ_B, 'poď-me všet-ci k‿ne-mu,'], [DAJ_C, 'v‿Bet-le-he-me na-ro-de-né-mu.'],
       BREATH, [DAJ_A, 'Z‿lás-ky ho Boh ku nám po-slal,'], [DAJ_A, 'ži-vot več-ný nám da-ro-val,'],
       [DAJ_B, 'a-by ľu-dia ži-li,'], [DAJ_B, 'Je-ho mi-lo-va-li'], [DAJ_C, 'a Je-ži-ša Krá-ľa si cti-li,'],
       [DAJ_B, 'a-by ľu-dia ži-li,'], [DAJ_B, 'Je-ho mi-lo-va-li'], [DAJ_C, 'a Je-ži-ša Krá-ľa si cti-li.']) },
   { id: 'sk-prisiel', title: 'Prišiel ten čas veselý', by: 'Slovenská koleda (Cantus Catholici 1655)', cat: 'sk-xmas', bpm: 90, meter: 3, offset: 0, src: BALCAROVA + '#page=48',
     ...sung(
-      ...prisiel('Pri-šiel ten čas ve-se-lý,', 'pre-veľ-mi ve-se-lý;', 'ra-do-sťou ja-sá svet ce-lý,', 'ne-bo, zem, svet ce-lý;', 'Pá-na sme vi-de-li.'),
+      ...prisiel('Pri-šiel ten čas ve-se-lý,', 'pre-veľ-mi ve-se-lý;', 'ra-dos-ťou ja-sá svet ce-lý,', 'ne-bo, zem, svet ce-lý;', 'Pá-na sme vi-de-li.'),
       BREATH3, ...prisiel('Pan-na Sy-na po-ča-la,', 'v‿čis-to-te po-ča-la;', 'v‿jas-ky-ni nám ho zro-di-la,', 'v‿Bet-lé-me zro-di-la,', 'Ma-tič-ka pre-mi-lá.'),
-      BREATH3, ...prisiel('An-je-li mu spie-va-jú,', 'pre-krás-ne spie-va-jú;', 'pas-tie-rov k‿ne-mu vo-la-jú,', 'všet-_ kých vo-la-jú,', 'Na ne-bi ple-sa-jú.')) },
+      BREATH3, ...prisiel('An-je-li mu spie-va-jú,', 'pre-krás-ne spie-va-jú;', 'pas-tie-rov k‿ne-mu vo-la-jú,', 'všet-_ kých vo-la-jú,', 'na ne-bi ple-sa-jú.')) },
 ];
