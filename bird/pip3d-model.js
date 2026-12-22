@@ -221,9 +221,9 @@ float dBeakLo(vec3 q) {
   return sdRoundCone(s, vec3(0.0, 0.79, 0.395), vec3(0.0, 0.768, 0.47), 0.06, 0.026) / 1.2;
 }
 float dMouth(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.8, 0.41), vec3(0.05, 0.04, 0.055)); }
-// The tongue on top of the lower mandible: hidden under the hook while the beak is shut, it shows
+// The tongue sits inside the lower mandible, so a half-open beak (talk, sing) never shows it; it shows
 // as a dark gape when the beak opens wide.
-float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.83, 0.43), vec3(0.042, 0.03, 0.05)); }
+float dTongue(vec3 q) { return sdEllipsoid(q - vec3(0.0, 0.815, 0.415), vec3(0.036, 0.026, 0.04)); }
 
 // Happy eyes shut flush with the face, which then draws the "^" (headPlumage), so no bulge shows.
 float dEyes(vec3 q) { return length(q - eyeCentre(q)) - EYE_R * (uJoy > 0.5 ? 0.3 : 1.0); }
