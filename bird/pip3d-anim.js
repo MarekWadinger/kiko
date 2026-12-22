@@ -416,7 +416,7 @@ Object.assign(ACTIONS, {
       'eyes.lid': env(0, 0.22, 1.4, 1.9, 0.15),
     },
   },
-  // Cold: "poof", every feather out at once, fat and ragged with the head sunk in; a shiver,
+  // Cold: "poof", every feather out at once, a round ball with the head sunk in and eyes wide open; a shiver,
   // then a quick whole-body shake and the feathers snap flat again.
   poof: {
     dur: 2.8, mood: 0,
@@ -430,7 +430,6 @@ Object.assign(ACTIONS, {
       'head.sy': env(0, 0.14, 1.5, 2.0, 0.05),
       'head.sz': env(0, 0.14, 1.5, 2.0, 0.07),
       'tail.rx': env(0, 0.14, 1.5, 1.9, -12),
-      'eyes.lid': env(0.1, 0.3, 1.45, 1.6, 0.4),
       // The shiver: a fast small rock while puffed.
       'root.rz': [[0, 0], [0.3, 0], ...Array.from({ length: 9 }, (_, i) => [[0.36 + i * 0.12, 2.2, 'sine'], [0.42 + i * 0.12, -2.2, 'sine']]).flat(), [1.5, 0], [2.8, 0]],
       // The shake-off, as in the head rub, but harder and with the head whipping a beat behind.

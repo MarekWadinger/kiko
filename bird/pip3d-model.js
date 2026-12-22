@@ -138,13 +138,16 @@ vec3 headPlumage(vec3 q) {
   return mix(c, C_RING, smoothstep(0.006, -0.006, e));
 }
 
-// Puffed feathers: the surface swells and turns ragged. The ragged term is steeper than a true
-// distance, so the result is scaled down to keep the march from stepping through it.
-// w fades it out where it should stay sleek (the face, so the eyes are not buried).
+// Puffed feathers: the surface swells into a smooth ball whose outline turns ragged. The shading
+// reads the smooth swell (gShading), so the tufts show only at the silhouette, never as dents.
+// The ragged term is steeper than a true distance, so it is scaled down to keep the march from
+// stepping through it. w fades it out where it should stay sleek (the face, so the eyes are not buried).
 float fluffed(float d, vec3 q, float w) {
   if (uFluff <= 0.0) return d;
+  float swell = d - uFluff * w * 0.05;
+  if (gShading) return swell;
   float rag = sin(q.x * 34.0) * sin(q.y * 31.0 + 1.3) * sin(q.z * 37.0 + 0.7);
-  return (d - uFluff * w * (0.045 + 0.016 * rag)) * 0.75;
+  return (swell - uFluff * w * 0.02 * rag) * 0.75;
 }
 
 float dBody(vec3 q) {
