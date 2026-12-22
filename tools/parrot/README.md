@@ -39,13 +39,13 @@ Moods loop (`mood` attribute):
 | `idle` | breathes and blinks; now and then a habit (below) |
 | `talk` | quick small beak syllables with pauses between words, or the voice level in `bird.level` |
 | `sing` | slow wide beak notes, or the voice level |
-| `happy` | bounces and bobs his head up and down |
+| `happy` | bounces and bobs his head up and down, eyes shut in smiling "^" arches |
 | `sad` | slumps, head and tail down |
 | `think` | the curious head tilt with a "?" |
 | `wave` | waves the near wing |
 | `cozy` | fluffed up and sleepy |
 | `sleep` | fluffed, leaning back on one foot with the head turned back and tucked, eyes shut; a dream chirp every 8-20 s |
-| `angry` | ruffled, wings flared in short flapping bursts, pecks forward with an open beak, narrowed eyes |
+| `angry` | ruffled, wings flared in short flapping bursts, lunges with the beak gaping wide and snapping shut, narrowed eyes |
 
 Actions play once (`await bird.play(name)`): `hop`, `flap`, `wave`, `cheer`, `spin`, `nod`, `shake`, `dance`, `fly-in` (also `flyin`), and Kiko's own habits:
 
@@ -57,7 +57,7 @@ Actions play once (`await bird.play(name)`): `hop`, `flap`, `wave`, `cheer`, `sp
 | `preen` | head over the shoulder, nibbling the back |
 | `headrub` | bows down and rubs the side of his head on the ground line, then a feather shake |
 | `bob` | the happy head-bob |
-| `poof` | cold: puffs up fat and ragged, shivers, shakes it off |
+| `poof` | cold: puffs up into a round ball with a ragged outline and wide-open eyes, shivers, shakes it off |
 | `eat` | bows over a little pile of seeds (sunflower, linseed and pumpkin) and pecks into it in two quick runs; each peck throws husks and bits out to all sides, which fall and settle |
 | `bath` | hops into a water dish, dips, splashes, comes out wet and dark, shakes off fluffy |
 
