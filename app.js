@@ -2,8 +2,8 @@ import { midiName } from './pitch.js';
 import './mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
-import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, noteSteps, songPhrases, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
-import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, beatTiming } from './game.js';
+import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { styleFor } from './band.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
@@ -789,7 +789,7 @@ async function singAlong(g, sg) {
 // Tier 1: one note (or a run of one pitch) plays, you hum it back, and it repeats until you match it.
 const MATCHED = 0.5; // share of the note's time in tune that counts as hummed back
 async function humNotes(g, sg, notes) {
-  const steps = noteSteps(notes), got = [], cents = [];
+  const steps = songPlan(notes, sg.bpm).t1, got = [], cents = [];
   for (const [i, idx] of steps.entries()) {
     const n = notes[idx[0]];
     for (let tries = 1; ; tries++) {
@@ -811,7 +811,7 @@ async function humNotes(g, sg, notes) {
 
 // Tiers 2 and 3: a line plays in rhythm, then the app waits while you hum (2) or sing (3) it back.
 async function echoLines(g, sg, notes, beat, tier) {
-  const phrases = songPhrases(notes), res = [];
+  const phrases = songPlan(notes, sg.bpm)[`t${tier}`], res = [];
   for (const [i, p] of phrases.entries()) {
     act({ title: sg.title, step: `${i + 1}/${phrases.length}`, stage: true, words: true, progress: i / phrases.length, text: t('Listen…') });
     let shown = '';
@@ -1289,8 +1289,60 @@ function renderProgress() {
       h('span', { className: 'bar' }, h('span', { style: `width:${prog * 100}%` })));
   }));
   $('#rangeNow').textContent = t('Now: {lo} to {hi} ({voice}).', { lo: midiName(settings.low), hi: midiName(settings.high), voice: t(voiceOf(settings.low, settings.high)) });
-// Microphone calibration belongs to the device, so a restore keeps this device's values.
-const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone'];
+  document.querySelectorAll('#langPick button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+}
+
+// ---------- sync and backup ----------
+// Merges another device's progress into this one in place and returns what it brought.
+// DEVICE_KEYS (microphone calibration, sound delay) always stay this device's own.
+function mergeIn(other) {
+  const before = structuredClone(stats), range = [settings.low, settings.high];
+  const st = mergeStats(stats, other.stats), se = mergeSettings(settings, other.settings);
+  for (const k of Object.keys(stats)) delete stats[k];
+  for (const k of Object.keys(settings)) delete settings[k];
+  Object.assign(stats, st); Object.assign(settings, se);
+  if (settings.low !== range[0] || settings.high !== range[1]) setRange(settings.low, settings.high);
+  persist(); render();
+  const m = mergeSummary(before, stats);
+  return m.xp || m.lessons || m.days ? t('Merged: +{xp} XP, lessons: {lessons}, days: {days}.', m) : t('Already in sync: nothing new to merge.');
+}
+async function syncFrom(code) {
+  let msg;
+  try { msg = `${mergeIn(await decodeSync(code))} ${t('Now send your progress back from this device so both match.')}`; }
+  catch { msg = t('That is not a valid Sing sync link. Nothing was changed.'); }
+  $('#syncMsg').textContent = msg;
+  toast(msg);
+}
+$('#syncSend').onclick = async () => {
+  persist();
+  const url = `${location.origin}${location.pathname}#sync=${await encodeSync(stats, settings)}`;
+  // Phones get the share sheet (AirDrop, Messages); a Mac copies the link and shows it.
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try { await navigator.share({ title: 'Sing', url }); $('#syncMsg').textContent = t('Open the link on your other device.'); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  let copied = true;
+  try { await navigator.clipboard.writeText(url); } catch { copied = false; }
+  const box = h('input', { className: 'paste', readOnly: true, value: url, onfocus: (e) => e.target.select() });
+  $('#syncMsg').replaceChildren(copied ? t('Link copied. Send it to your other device with Messages or AirDrop and open it there.') : t('Copy this link to your other device:'), box);
+};
+$('#syncLink').placeholder = t('Paste a sync link');
+$('#syncMerge').onclick = () => {
+  const v = $('#syncLink').value.trim();
+  $('#syncLink').value = '';
+  syncFrom(v.match(/#sync=([\w-]+)/)?.[1] ?? v);
+};
+function syncFromHash() {
+  const linked = location.hash.match(/^#sync=(.*)$/)?.[1];
+  if (linked === undefined) return;
+  history.replaceState(null, '', location.pathname + location.search); // a reload must not merge again
+  goTab('progress');
+  syncFrom(linked);
+}
+setTimeout(syncFromHash); // after the rest of the app has started
+// A link opened in a tab that already shows the app changes only the hash, without a reload.
+addEventListener('hashchange', syncFromHash);
+
 $('#backupSave').onclick = async () => {
   persist();
   const data = JSON.stringify({ app: 'sing', v: 1, saved: new Date().toISOString(), stats, settings });
@@ -1309,14 +1361,20 @@ $('#backupFile').onchange = async (e) => {
   let b;
   try { b = JSON.parse(await f.text()); } catch { b = null; }
   if (b?.app !== 'sing' || typeof b.stats !== 'object' || typeof b.settings !== 'object') { $('#backupMsg').textContent = t('That file is not a Sing backup.'); return; }
+  const merge = () => {
+    try { $('#backupMsg').textContent = mergeIn({ stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }); }
+    catch { $('#backupMsg').textContent = t('That file is not a Sing backup.'); }
+  };
+  $('#backupMsg').replaceChildren(t('Merge it with the progress here, or replace this progress with it?'),
+    h('span', { className: 'row' }, h('button', { onclick: merge }, t('Merge')), h('button', { onclick: () => replaceFromBackup(b) }, t('Replace'))));
+};
+function replaceFromBackup(b) {
   const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in settings).map((k) => [k, settings[k]]));
   for (const k of Object.keys(stats)) delete stats[k];
   for (const k of Object.keys(settings)) delete settings[k];
   DEVICE_KEYS.forEach((k) => delete b.settings[k]);
   Object.assign(stats, fresh(b.stats)); Object.assign(settings, b.settings, device);
   persist(); location.reload();
-};
-  document.querySelectorAll('#langPick button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
 }
 
 function render() { renderHud(); renderHome(); renderVoice(); renderCourse(); renderProgress(); renderSongs(); }

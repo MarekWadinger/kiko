@@ -175,6 +175,31 @@ for (const sg of KARAOKE) {
 assert.deepEqual(songPhrases(tw.notes).map((p) => p.notes.length), [7, 7, 7, 7, 7, 7], 'twinkle: one phrase per line');
 console.log('song ladder ok');
 
+// Tiers 1-3 practise excerpts: each under 3 minutes at the song's tempo, nested, in song order, the same in every key.
+{
+  const { songPlan, humSeconds, echoSeconds } = await import('./course.js');
+  const shape = (p) => JSON.stringify([p.t1, p.t2.map((u) => u.idx), p.t3.map((u) => u.idx)]);
+  for (const sg of KARAOKE) {
+    const base = shape(songPlan(sg.notes, sg.bpm));
+    for (let k = -12; k <= 12; k++) {
+      const notes = sg.notes.map((n) => ({ ...n, m: n.m + k })), p = songPlan(notes, sg.bpm), id = `${sg.id} ${k}`;
+      assert.ok(humSeconds(p.t1) < 180 && echoSeconds(p.t2, sg.bpm) < 180 && echoSeconds(p.t3, sg.bpm) < 180, `${id}: every tier under 3 minutes`);
+      assert.ok(p.t1.length && p.t2.length && p.t3.length, `${id}: no empty tier`);
+      assert.equal(shape(p), base, `${id}: the key does not change the excerpts`);
+      const t1 = p.t1.flat(), t2 = p.t2.flatMap((u) => u.idx), t3 = p.t3.flatMap((u) => u.idx);
+      for (const xs of [t1, t2, t3]) assert.ok(xs.every((x, i) => !i || x > xs[i - 1]), `${id}: song order, no note twice`);
+      assert.ok(t1.every((x) => t2.includes(x)) && t2.every((x) => t3.includes(x)), `${id}: each tier builds on the one before`);
+      assert.ok(p.t1.every((s) => s.length <= 3 && s.every((x) => notes[x].m === notes[s[0]].m && notes[x].line === notes[s[0]].line)), `${id}: a step is one pitch on one line`);
+      assert.ok([...p.t2, ...p.t3].every((u) => u.notes[0].b === 0 && u.notes.every((n, j) => n.m === notes[u.idx[j]].m)), `${id}: phrases in the shifted key, timed from their start`);
+    }
+  }
+  const plan = (id) => songPlan(byId(id).notes, byId(id).bpm);
+  assert.deepEqual(plan('twinkle').t2.map((u) => u.line), [0, 1, 2], 'twinkle: lines sung to an earlier melody drop out');
+  assert.deepEqual(plan('twinkle').t3.map((u) => u.idx.length), [14, 14, 14], 'twinkle: the whole song fits, sung two lines at a time');
+  assert.ok(plan('sk-levoca').t2.length < 10, 'a long strophic song hums its verse melody once');
+  console.log('song plan ok');
+}
+
 // ---------- harmony ----------
 const { harmonize, accompany, detectKey, detectMeter } = await import('./harmony.js');
 const chordsOf = (id, shift = 0) => harmonize(byId(id).notes.map((n) => ({ ...n, m: n.m + shift })));
@@ -262,4 +287,94 @@ console.log('harmony ok');
   const fast = beatTiming([0, 0.45, 0.9, 1.35, 1.8], 0, 0.5, 5);
   assert.ok(fast.bpm > 130 && fast.push < 0, 'rushing shows as a faster tempo and an early push');
   console.log('beat timing ok');
+}
+
+// ---------- sync ----------
+{
+  const { mergeStats, mergeSettings, cleanStats, cleanSettings, encodeSync, decodeSync, mergeSummary, DEVICE_KEYS, fresh: fr, addXP: add } = await import('./game.js');
+  // A seeded random profile: `n` days of practice ending on `end`, like a heavy user's localStorage.
+  function profile(seed, n, end = '2026-12-20') {
+    let r = seed;
+    const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const s = fr();
+    for (let i = 0; i < n; i++) {
+      const d = new Date(`${end}T12:00`); d.setDate(d.getDate() - i * 1);
+      const k = d.toLocaleDateString('sv');
+      add(s, Math.round(60 + rnd() * 120), k);
+      Object.assign(s.days[k], { sec: 300 + rnd() * 900, n: 80 + Math.floor(rnd() * 120), sum: 50 + rnd() * 60, cents: 900 + rnd() * 800, cn: 70 + Math.floor(rnd() * 90),
+        perfect: Math.floor(rnd() * 40), songs: Math.floor(rnd() * 4), lessons: Math.floor(rnd() * 4), steady: Math.floor(rnd() * 2), combo: Math.floor(rnd() * 30), chest: rnd() > 0.4 });
+      s.breath.push([k, Math.round((8 + rnd() * 30) * 10) / 10]);
+      if (rnd() > 0.5) s.ranges.push([k, 40 + Math.floor(rnd() * 5), 62 + Math.floor(rnd() * 6)]);
+      if (rnd() > 0.6) s.steady.push([k, Math.round(rnd() * 40), rnd() > 0.5 ? 'steady' : 'wobble']);
+    }
+    s.xp += 500; // XP from an old save with no days
+    for (let m = 40; m < 70; m++) s.notes[m] = [rnd() * 200, 100 + Math.floor(rnd() * 200)];
+    for (let i = 1; i <= 28; i++) s.lessons[`${Math.ceil(i / 4)}.${((i - 1) % 4) + 1}`] = { best: Math.round(rnd() * 1000) / 1000, stars: 1 + Math.floor(rnd() * 3), plays: 1 + Math.floor(rnd() * 9) };
+    for (let i = 0; i < 46; i++) for (let t = 1; t <= 4; t++) if (rnd() > 0.3) s.lessons[`song:s${i}:${t}`] = { best: rnd(), stars: Math.floor(rnd() * 4), plays: 1 + Math.floor(rnd() * 5) };
+    s.ear = [200 + Math.floor(rnd() * 100), 350]; s.bestCombo = 64; s.sessions = 40;
+    for (const b of ['lessons', 'songs', 'streak', 'stars', 'combo']) for (let t = 1; t <= 3; t++) s.badges[`${b}:${t}`] = '2026-11-0' + t;
+    s.badgeTiers = 1;
+    return s;
+  }
+  const A = profile(1, 60), B = profile(2, 20, '2026-12-22');
+  B.lessons['9.9'] = { best: 1, stars: 3, plays: 1 }; B.badges['ear:4'] = '2026-12-21';
+  const ab = mergeStats(A, B), ba = mergeStats(B, A);
+  const known = (s) => JSON.stringify(cleanStats(s));
+  assert.equal(known(ab), known(ba), 'merge is commutative');
+  assert.equal(known(mergeStats(ab, ab)), known(ab), 'merge is idempotent');
+  assert.equal(known(mergeStats(ab, A)), known(ab), 'merging an older copy again adds nothing');
+  // A→B, then B→A: both match and XP is not doubled.
+  const b1 = mergeStats(B, A), a1 = mergeStats(A, b1);
+  assert.equal(known(a1), known(b1));
+  assert.equal(a1.xp, mergeStats(a1, b1).xp);
+  assert.ok(a1.xp < A.xp + B.xp, 'overlapping days are not counted twice');
+  assert.ok(a1.xp >= Math.max(A.xp, B.xp));
+  // Same day on both devices: the larger tally wins, never the sum.
+  const d1 = fr(), d2 = fr();
+  add(d1, 60, '2026-12-01'); add(d2, 40, '2026-12-01'); add(d2, 30, '2026-12-02');
+  const m = mergeStats(d1, d2);
+  assert.equal(m.xp, 90); assert.equal(m.days['2026-12-01'].xp, 60);
+  assert.equal(mergeStats(m, d1).xp, 90);
+  // Records union by content, sorted; badges keep the earliest date; best scores win.
+  assert.deepEqual(mergeStats({ breath: [['2026-12-02', 9], ['2026-12-01', 5]] }, { breath: [['2026-12-01', 5], ['2026-11-30', 7]] }).breath,
+    [['2026-11-30', 7], ['2026-12-01', 5], ['2026-12-02', 9]]);
+  assert.equal(mergeStats({ badges: { 'ear:1': '2026-12-05' } }, { badges: { 'ear:1': '2026-12-01', 'ear:2': '2026-12-09' } }).badges['ear:1'], '2026-12-01');
+  assert.deepEqual(mergeStats({ lessons: { x: { best: 0.9, stars: 2, plays: 5 } } }, { lessons: { x: { best: 1, stars: 3, plays: 1 } } }).lessons.x, { best: 1, stars: 3, plays: 5 });
+  assert.deepEqual(mergeStats({ notes: { 60: [5, 10] } }, { notes: { 60: [9, 12], 61: [1, 1] } }).notes, { 60: [9, 12], 61: [1, 1] });
+  assert.ok(ab.badges['ear:4'] && ab.lessons['9.9'], 'nothing from either side is lost');
+  // Settings: device calibration is never taken from the other device.
+  const local = { low: 43, high: 66, micMode: 'raw', singThr: 0.0004, audioLag: 0.12, setupDone: true, kShift: { a: 1 } };
+  const remote = { low: 48, high: 70, micMode: 'voice', singThr: 0.0009, audioLag: 0.3, centsOffset: 12, diff: 'hard', kShift: { a: 2, b: -3 } };
+  const ms = mergeSettings(local, remote);
+  for (const k of DEVICE_KEYS) assert.equal(ms[k], local[k], `${k} stays this device's`);
+  assert.deepEqual([ms.low, ms.high, ms.diff, ms.kShift], [43, 66, 'hard', { a: 1, b: -3 }]);
+  assert.deepEqual([mergeSettings({ low: 48, high: 67, fresh: true }, remote)].map((s) => [s.low, s.high, s.fresh]), [[48, 70, undefined]]);
+  // Round trip, and the size of a heavy profile's link.
+  const code = await encodeSync(ab, { ...local, diff: 'pro' });
+  const got = await decodeSync(code);
+  assert.equal(known(got.stats), known(ab));
+  assert.equal(got.settings.micMode, undefined, 'device settings never travel');
+  assert.equal(got.settings.diff, 'pro');
+  const plain = `j${Buffer.from(JSON.stringify({ app: 'sing', v: 1, stats: ab, settings: {} })).toString('base64url')}`;
+  assert.equal(known((await decodeSync(plain)).stats), known(ab), 'the uncompressed fallback decodes too');
+  console.log(`sync link for 60+ days: ${code.length + 'https://marekwadinger.github.io/sing/app.html#sync='.length} chars (uncompressed ${plain.length})`);
+  assert.ok(code.length < 40000, 'link stays shareable');
+  // Untrusted links: anything malformed throws, and nothing unknown survives.
+  const enc = (o) => `j${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
+  for (const bad of ['', 'x', 'zzz', 'j!!', enc({ x: 1 }), enc({ app: 'sing', v: 1, stats: [] }), enc({ app: 'sing', v: 1, stats: { xp: 'lots' } }),
+    enc({ app: 'sing', v: 1, stats: { xp: 1e12 } }), enc({ app: 'sing', v: 1, stats: { days: { tomorrow: {} } } }), enc({ app: 'sing', v: 1, stats: { breath: [['2026-01-01', 'x']] } }),
+    enc({ app: 'sing', v: 1, stats: { lessons: { '<img>': {} } } }), enc({ app: 'sing', v: 1, stats: { notes: { 999: [1, 1] } } }),
+    enc({ app: 'sing', v: 1, stats: { breath: Array(6000).fill(['2026-01-01', 1]) } }), 'z' + 'A'.repeat(500000)])
+    await assert.rejects(decodeSync(bad), `rejected: ${bad.slice(0, 40)}`);
+  const odd = await decodeSync(enc({ app: 'sing', v: 1, stats: { xp: 5, evil: 'x', ['__proto__']: { polluted: 1 } }, settings: { micMode: 'raw', low: 'x', high: 60, hack: 1 } }));
+  assert.equal(odd.stats.evil, undefined); assert.equal({}.polluted, undefined);
+  assert.deepEqual(odd.settings, { high: 60 });
+  // A zip bomb: a tiny link that would inflate past the cap.
+  const { deflateRawSync } = await import('node:zlib');
+  const bomb = deflateRawSync(Buffer.from(`{"app":"sing","v":1,"stats":{"x":"${'a'.repeat(3_000_000)}"}}`));
+  await assert.rejects(decodeSync(`z${bomb.toString('base64url')}`), /too large/);
+  const sum = mergeSummary(A, ab);
+  assert.equal(sum.xp, Math.round(ab.xp - A.xp)); assert.ok(sum.lessons > 0 && sum.days >= 2, 'B brought new lessons and two new days');
+  assert.deepEqual(mergeSummary(ab, mergeStats(ab, B)), { xp: 0, lessons: 0, days: 0 }, 'a second sync reports nothing new');
+  console.log('sync ok');
 }

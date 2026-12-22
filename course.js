@@ -282,6 +282,53 @@ const KARAOKE_SRC = [
   { id: "auld", title: "Auld Lang Syne", by: "Traditional Scottish, words Robert Burns (1788)", bpm: 90,
     notes: "C4:1 F4:1.5 F4:0.5 F4:1 A4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 F4:0.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 D4:0.5 D4:1 C4:1 F4:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 D5:1 C5:1.5 A4:0.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:0.5 A4:1 F4:1 G4:1.5 F4:0.5 G4:1 A4:1 F4:1.5 D4:0.5 D4:1 C4:1 F4:3",
     words: "Should auld ac-quain-tance be for-got, / and ne-ver brought to mind? / Should auld ac-quain-tance be for-got, / and auld _ lang _ syne? / For auld _ lang _ syne, / my jo, for auld _ lang _ syne, / we'll tak' a cup o' kind-ness yet, / for auld _ lang _ syne." },
+  // Melodies from the LilyPond scores in each carol's Wikipedia article (English or German), lyrics from the same article.
+  // A slur in the score is a "_" in the words. Several verses repeat one melody with a bar's rest between them.
+  { id: 'faithful', title: 'O Come, All Ye Faithful', by: 'John Francis Wade (1751), English Frederick Oakeley (1841)', bpm: 84, meter: 4, offset: 1,
+    src: 'https://en.wikipedia.org/wiki/O_Come,_All_Ye_Faithful',
+    notes: 'G4:1 G4:2 D4:1 G4:1 A4:2 D4:2 B4:1 A4:1 B4:1 C5:1 B4:2 A4:1 G4:1 G4:2 F#4:1 E4:1 F#4:1 G4:1 A4:1 B4:1 F#4:2 E4:1.5 D4:0.5 D4:4 '
+      + 'D5:2 C5:1 B4:1 C5:2 B4:2 A4:1 B4:1 G4:1 A4:1 F#4:2 D4:1 G4:1 G4:1 F#4:1 G4:1 A4:1 G4:2 D4:1 B4:1 B4:1 A4:1 B4:1 C5:1 B4:2 A4:1 '
+      + 'B4:1 C5:1 B4:1 A4:1 G4:1 F#4:2 G4:1 C5:1 B4:2 A4:1.5 G4:0.5 G4:4',
+    words: 'O come, all ye faith-ful, joy-ful and tri-um-phant, / O come ye, O come _ ye to Beth-_ le-hem; / Come and be-hold Him, born the King of an-gels; / '
+      + 'O come, let us a-dore Him, / O come, let us a-dore Him, / O come, let us a-dore Him, _ / Christ _ the Lord.' },
+  { id: 'godrest', title: 'God Rest You Merry, Gentlemen', by: 'Traditional English carol', bpm: 88, meter: 4, offset: 1,
+    src: 'https://en.wikipedia.org/wiki/God_Rest_Ye_Merry,_Gentlemen',
+    notes: 'E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 '
+      + 'B4:1 C5:1 A4:1 B4:1 C5:1 D5:1 E5:1 B4:1 A4:1 G4:1 E4:1 F#4:1 G4:1 A4:2 G4:1 A4:1 B4:2 C5:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:2 '
+      + 'G4:0.5 F#4:0.5 E4:1 A4:2 G4:1 A4:1 B4:1 C5:1 D5:1 E5:1 B4:1 A4:1 G4:1 F#4:1 E4:3',
+    words: 'God rest you mer-ry, gen-tle-men, / Let noth-ing you dis-may, / For Je-sus Christ our Sa-vi-our / Was born up-on this day, / '
+      + 'To save us all from Sa-tan\'s power / When we were gone a-stray: / O _ tid-ings of com-_ fort and joy, / com-fort and joy, / O _ tid-_ ings of com-_ fort and joy.' },
+  { id: 'bethlehem', title: 'O Little Town of Bethlehem', by: 'Lewis Redner (1868), words Phillips Brooks', bpm: 80, meter: 4, offset: 1,
+    src: 'https://en.wikipedia.org/wiki/O_Little_Town_of_Bethlehem',
+    notes: 'B4:1 B4:1 B4:1 A#4:1 B4:1 D5:1 C5:1 E4:1 A4:1 G4:1 F#4:0.5 G4:0.5 A4:1 D4:1 B4:3 B4:1 B4:1 B4:1 E5:1 D5:1 D5:1 C5:1 E4:1 A4:1 G4:1 F#4:0.5 G4:0.5 B4:1 A4:1 G4:3 '
+      + 'B4:1 B4:1 B4:1 A4:1 G4:1 F#4:2 F#4:1 F#4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 B4:1 B4:1 B4:1 A#4:1 B4:1 D5:1 C5:1 E4:1 E5:1 D5:1 G4:1 B4:1.5 A4:0.5 G4:3',
+    words: 'O lit-tle town of Beth-le-hem, / How still we _ see thee lie! / A-bove thy deep and dream-less sleep / The si-lent _ stars go by. / '
+      + 'Yet in thy dark streets shin-eth / The ev-er-last-ing Light; / The hopes and fears of all the years / Are met in thee to-night.' },
+  { id: 'leise', title: 'Leise rieselt der Schnee', by: 'Words Eduard Ebel (1895), melody anonymous', bpm: 84, meter: 3, offset: 0,
+    src: 'https://de.wikipedia.org/wiki/Leise_rieselt_der_Schnee',
+    notes: Array(3).fill('B4:1 B4:0.5 A4:0.5 B4:0.5 A4:0.5 G4:2.5 r:0.5 G4:1 E4:0.5 G4:0.5 F#4:0.5 E4:0.5 D4:2.5 r:0.5 '
+      + 'A4:0.5 G#4:0.5 A4:0.5 C5:0.5 B4:0.5 A4:0.5 G4:2.5 r:0.5 A4:0.75 E4:0.25 E4:0.5 F#4:0.5 E4:0.5 F#4:0.5 G4:2.5 r:0.5').join(' r:3 '),
+    words: ['Lei-se rie-selt der Schnee, / still und starr liegt der See, / weih-nacht-lich glän-zet der Wald:',
+      'In den Her-zen ist\'s warm, / still schweigt Kum-mer und Harm, / Sor-ge des Le-bens ver-hallt:',
+      'Bald ist hei-li-ge Nacht, / Chor der En-gel er-wacht, / horch\' nur, wie lieb-lich es schallt:'].map((v) => `${v} / Freu-e dich, Christ-kind kommt bald.`).join(' / ') },
+  { id: 'frohliche', title: 'O du fröhliche', by: 'Sicilian hymn tune, words Johannes Daniel Falk (1816) and Heinrich Holzschuher (1826)', bpm: 90, meter: 4, offset: 0,
+    src: 'https://de.wikipedia.org/wiki/O_du_fr%C3%B6hliche',
+    notes: Array(3).fill('G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 G4:2 A4:2 B4:1 C5:1 B4:2 A4:2 G4:4 '
+      + 'D4:1.5 E4:0.5 D4:1 E4:1 F4:1.5 G4:0.5 F4:2 E4:1.5 F4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:2 C5:1 B4:1 A4:1 G4:1 C5:1 A4:1 G4:1 F4:1 E4:2 D4:2 C4:4').join(' r:4 '),
+    words: ['Welt _ ging ver-lo-_ ren, / Christ _ ist ge-bo-_ ren:', 'Christ _ ist er-schie-_ nen, / uns _ zu ver-süh-_ nen:',
+      'Himm-_ li-sche Hee-_ re / jauch-_ zen dir Eh-_ re:'].map((v) => `O du fröh-li-che, _ o du se-li-ge, _ / gna-den-brin-gen-de Weih-nachts-zeit! / ${v} / `
+      + 'Freu-_ e _ freu-e dich, o Chris-ten-heit!').join(' / ') },
+  { id: 'kling', title: 'Kling, Glöckchen, klingelingeling', by: 'Words Karl Enslin (1854), melody anonymous (1862)', bpm: 72, meter: 2, offset: 0,
+    // Hand chords: the harmonizer hears its many Cs as C major.
+    chords: Array(3).fill('F:2 F:2 C7:2 F:2 C7:2 F:1 C7:1 C7:2 C7:1 F:1 G7:2 C:2 G7:2 G7:1 C7:1 F:2 F:2 C7:2 F:2').join(' F:4 '),
+    src: 'https://de.wikipedia.org/wiki/Kling,_Gl%C3%B6ckchen,_klingelingeling',
+    notes: Array(3).fill('C5:1 A4:0.5 Bb4:0.5 C5:0.25 D5:0.25 C5:0.25 D5:0.25 C5:1 Bb4:1 G4:0.5 C5:0.5 A4:2 G4:0.5 G4:0.5 A4:0.5 F4:0.5 A4:1 G4:1 '
+      + 'Bb4:0.5 Bb4:0.5 C5:0.5 G4:0.5 Bb4:1 A4:1 G4:0.5 G4:0.5 A4:0.5 B4:0.5 C5:1 G4:1 A4:0.5 D5:0.5 C5:0.5 B4:0.5 D5:1 C5:1 '
+      + 'C5:1 A4:0.5 Bb4:0.5 C5:0.25 D5:0.25 C5:0.25 D5:0.25 C5:1 Bb4:1 G4:0.5 C5:0.5 A4:2').join(' r:4 '),
+    words: ['Lasst mich ein, ihr Kin-der, / ist so kalt der Win-ter, / öff-net mir die Tü-ren, / lasst mich nicht er-frie-ren!',
+      'Mäd-chen, hört, und Büb-chen, / macht mir auf das Stüb-chen! / Bring euch vie-le Ga-ben, / sollt euch dran er-la-ben.',
+      'Hell er-glühn die Ker-zen, / öff-net mir die Her-zen! / Will drin woh-nen fröh-lich, / from-mes Kind, wie se-lig.'].map((v) =>
+      `Kling, Glöck-chen, klin-ge-lin-ge-ling, / kling, Glöck-chen, kling! / ${v} / Kling, Glöck-chen, klin-ge-lin-ge-ling, / kling, Glöck-chen, kling!`).join(' / ') },
 ];
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -350,7 +397,90 @@ export function songPhrases(notes, max = 12) {
   });
 }
 
-export const XMAS = new Set([...SK_SONGS.filter((s) => s.cat === 'sk-xmas').map((s) => s.id), 'silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld']);
+// Seconds a tier takes at the song's own tempo when every note is matched first time, from the timings in
+// engine.js phrase() and songlearn.js echo() plus a little screen time per step.
+const STEP_UI = 0.2;
+export const humSeconds = (steps) => steps.length * (0.4 + 1.2 + 0.7 + 1.2 + 0.08 + STEP_UI);
+export const echoSeconds = (units, bpm) => units.reduce((a, u) =>
+  a + 0.4 + 2 * Math.max(...u.notes.map((n) => n.b + n.d)) * 60 / bpm + 0.8 + 0.08 + STEP_UI, 0);
+const BUDGET = { t1: 120, t2: 150, t3: 165 }; // seconds; every tier stays under 3 minutes
+
+// Pitch classes of the major scale that covers most of the song's time: the rest count as chromatic.
+function scaleOf(notes) {
+  const major = [0, 2, 4, 5, 7, 9, 11];
+  const fit = (t) => notes.reduce((a, n) => a + (major.includes((((n.m - t) % 12) + 12) % 12) ? n.d : 0), 0);
+  const t = [...Array(12).keys()].reduce((best, k) => (fit(k) > fit(best) ? k : best), 0);
+  return new Set(major.map((p) => (p + t) % 12));
+}
+
+// What a learner must master in a unit (a phrase or a chain of them): leaps, range, chromatic and quick notes, length.
+function hardness(ns, scale, bpm) {
+  const leaps = ns.slice(1).map((n, i) => Math.abs(n.m - ns[i].m));
+  const ms = ns.map((n) => n.m);
+  return Math.max(0, ...leaps) / 5 + (Math.max(...ms) - Math.min(...ms)) / 7 + ns.filter((n) => !scale.has(n.m % 12)).length
+    + 0.5 * ns.filter((n) => n.d * 60 / bpm < 0.3).length + ns.length / 12;
+}
+
+// Practice excerpts for tiers 1-3, nested so each tier reuses the one before and every tier fits its budget:
+// a line sung to a melody heard before (same pitches and rhythm, or same pitch outline and length, as when a
+// later verse splits a note for an extra syllable) drops out. t2 hums the new melodies, the hardest first when
+// they don't all fit; t1 drills them note by note, or only the hardest five notes of each when that is too long;
+// t3 sings t2's phrases plus the next hardest, or the whole song when it fits, two adjacent lines chained into one.
+// All keep song order. Returns { t1: steps as in noteSteps, t2, t3: phrases as in songPhrases }.
+export function songPlan(notes, bpm) {
+  const units = songPhrases(notes), scale = scaleOf(notes), rel = (n) => n.m - notes[0].m; // rel: the same in every key
+  const exact = (u) => u.notes.map((n) => `${rel(n)}:${n.d}`).join(' ');
+  const outline = (u) => `${u.notes.filter((n, i) => !i || n.m !== u.notes[i - 1].m).map(rel)}|${u.notes.at(-1).b + u.notes.at(-1).d}`;
+  const heard = new Set(), rep = [];
+  units.forEach((u, i) => {
+    u.hard = hardness(u.notes, scale, bpm);
+    if (!heard.has(exact(u)) && !heard.has(outline(u))) rep.push(i);
+    heard.add(exact(u)).add(outline(u));
+  });
+  const ranked = [...rep].sort((a, b) => units[b].hard - units[a].hard || a - b);
+  const byOrder = (s) => [...s].sort((a, b) => a - b);
+  // Two adjacent lines sung as one, at most 16 notes, to build toward the whole song.
+  const chain = (sel) => byOrder(sel).reduce((out, i) => {
+    const last = out.at(-1), prev = last?.parts.at(-1);
+    if (last && last.parts.length === 1 && prev === i - 1 && last.idx.length + units[i].idx.length <= 16) last.parts.push(i);
+    else out.push({ parts: [i], idx: [] });
+    out.at(-1).idx = out.at(-1).parts.flatMap((k) => units[k].idx);
+    return out;
+  }, []).map(({ parts, idx }) => {
+    const b0 = notes[idx[0]].b;
+    return { line: units[parts[0]].line, idx, notes: idx.map((k) => ({ ...notes[k], b: notes[k].b - b0 })) };
+  });
+  const pick = (start, cost, budget) => {
+    const sel = new Set(start);
+    for (const i of ranked) if (!sel.has(i) && (!sel.size || cost([...sel, i]) <= budget)) sel.add(i);
+    return sel;
+  };
+  const all = units.map((_, i) => i);
+  const t2 = echoSeconds(rep.map((i) => units[i]), bpm) <= BUDGET.t2 ? new Set(rep) : pick([], (s) => echoSeconds(s.map((i) => units[i]), bpm), BUDGET.t2);
+  const t3 = echoSeconds(chain(all), bpm) <= BUDGET.t3 ? new Set(all) : pick(t2, (s) => echoSeconds(chain(s), bpm), BUDGET.t3);
+  // Tier 1: the five notes of each phrase with the biggest jumps, chromatic and quick notes.
+  const window = (u) => {
+    const w = Math.min(5, u.idx.length), at = (s) => hardness(u.idx.slice(s, s + w).map((k) => notes[k]), scale, bpm);
+    let best = 0;
+    for (let s = 1; s + w <= u.idx.length; s++) if (at(s) > at(best)) best = s;
+    return u.idx.slice(best, best + w);
+  };
+  const stepsOf = (idx) => noteSteps(idx.map((k) => notes[k])).map((s) => s.map((j) => idx[j]));
+  let t1 = byOrder(t2).flatMap((i) => stepsOf(units[i].idx));
+  if (humSeconds(t1) > BUDGET.t1) {
+    const segs = [];
+    for (const i of ranked.filter((k) => t2.has(k))) {
+      const seg = stepsOf(window(units[i]));
+      if (segs.length && humSeconds([...segs.flat(), ...seg]) > BUDGET.t1) continue;
+      segs.push(seg);
+    }
+    t1 = segs.sort((a, b) => a[0][0] - b[0][0]).flat();
+  }
+  return { t1, t2: byOrder(t2).map((i) => units[i]), t3: chain(t3) };
+}
+
+export const XMAS = new Set([...SK_SONGS.filter((s) => s.cat === 'sk-xmas').map((s) => s.id), 'silent', 'deck', 'wenceslas', 'tannenbaum', 'joy-world', 'jingle', 'merry', 'manger', 'hark', 'kings', 'angels', 'dingdong', 'holly', 'royal', 'auld',
+  'faithful', 'godrest', 'bethlehem', 'leise', 'frohliche', 'kling']);
 
 // 1 easy, 2 medium, 3 hard: from the span, the shortest notes and the widest leap.
 export function songLevel(sg) {
@@ -395,11 +525,12 @@ export function analyzeHold(samples) {
 
 // Moods for the Songs filters, by hand: tempo marks can't tell them apart (Silent Night is written at 140 eighths).
 const CALM = new Set(['twinkle', 'silent', 'manger', 'royal', 'auld', 'holly', 'tannenbaum', 'sk-buvaj', 'sk-rosicka', 'sk-spievanky',
-  'sk-isla-sova', 'cl-aura-lea', 'cl-danny-boy', 'cl-amazing-grace', 'cl-wiegenlied', 'cl-scarborough-fair', 'cl-santa-lucia']);
-const UPBEAT = new Set(['jingle', 'merry', 'deck', 'hark', 'joy-world', 'dingdong', 'angels', 'kings', 'wenceslas', 'mary', 'row', 'jacques', 'joy',
+  'sk-isla-sova', 'cl-aura-lea', 'cl-danny-boy', 'cl-amazing-grace', 'cl-wiegenlied', 'cl-scarborough-fair', 'cl-santa-lucia',
+  'bethlehem', 'leise', 'sk-prisiel']);
+const UPBEAT = new Set(['faithful', 'godrest', 'frohliche', 'kling', 'sk-vstavajte', 'sk-daj-boh', 'jingle', 'merry', 'deck', 'hark', 'joy-world', 'dingdong', 'angels', 'kings', 'wenceslas', 'mary', 'row', 'jacques', 'joy',
   'sk-pec-nam-spadla', 'sk-kohutik', 'sk-bude-zima', 'sk-kukulienka', 'sk-levoca', 'sk-trenciansky-most', 'sk-nesiem', 'sk-dobra-novina',
   'sk-do-hory', 'sk-narodil-sa', 'cl-funiculi', 'cl-oh-susanna', 'cl-saints', 'cl-my-bonnie', 'cl-muss-i-denn', 'cl-torna-a-surriento']);
-const KIDS = new Set(['twinkle', 'mary', 'jacques', 'row']);
+const KIDS = new Set(['twinkle', 'mary', 'jacques', 'row', 'kling']);
 export const MOODS = ['christmas', 'calm', 'upbeat', 'kids', 'slovak'];
 export const songMoods = (sg) => [
   XMAS.has(sg.id) && 'christmas', CALM.has(sg.id) && 'calm', UPBEAT.has(sg.id) && 'upbeat',

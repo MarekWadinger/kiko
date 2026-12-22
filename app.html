@@ -60,6 +60,7 @@
   .card.inset { background: var(--bg); }
   .card h3 { margin: 0 0 4px; font-size: 17px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  input.paste { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 14px; }
   .keyinfo { color: var(--dim); font-size: 15px; }
   .keyinfo.off { color: #f5b14c; }
   .songfilter { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0 2px; }
@@ -460,6 +461,12 @@
     <div class="notemap" id="notemap"></div>
     <div class="eyebrow">Badges</div>
     <div class="badges" id="badges"></div>
+    <div class="eyebrow">Sync with another device</div>
+    <p class="hint">Send your progress as a link to yourself (AirDrop or Messages) and open it on your other device. It merges, nothing is lost. Then send it back the same way so both devices match. The link goes only where you send it.</p>
+    <div class="row"><button id="syncSend">Send my progress</button></div>
+    <p class="hint">An app on the Home Screen or in the Dock keeps its own progress apart from Safari, so there paste the link instead of opening it.</p>
+    <div class="row"><input id="syncLink" class="paste" autocomplete="off" spellcheck="false" aria-label="Sync link"><button id="syncMerge">Merge</button></div>
+    <p class="hint" id="syncMsg"></p>
     <div class="eyebrow">Backup</div>
     <p class="hint">Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.</p>
     <div class="row"><button id="backupSave">Save backup</button><label class="btnlike" for="backupFile">Restore backup</label><input type="file" id="backupFile" accept=".json,application/json" hidden></div>

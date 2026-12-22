@@ -149,3 +149,191 @@ export function beatTiming(onsets, t0, beat, n) {
   return { errs, hits: got.length, push: got.length ? Math.round(mean(got)) : 0,
     miss: got.length ? Math.round(mean(got.map(Math.abs))) : 0, bpm };
 }
+
+// ---------- sync between devices ----------
+// Two devices never see each other's counters, so a merge can't add them without double counting
+// when the same progress comes back. Every rule below is a max or a union instead: merging twice,
+// or A→B then B→A, gives the same result (idempotent and commutative).
+
+const SAFE_KEY = (k) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+const DATE = /^\d{4}-\d\d-\d\d$/;
+const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const sumXP = (days) => Object.values(days).reduce((s, d) => s + (d.xp ?? 0), 0);
+// A pair of counters that belong together, e.g. [sum, n]: take the pair with more samples, then the larger sum.
+const pick = (a, b, n, sum) => ((a?.[n] ?? 0) !== (b?.[n] ?? 0) ? ((a?.[n] ?? 0) > (b?.[n] ?? 0) ? a : b) : (a?.[sum] ?? 0) >= (b?.[sum] ?? 0) ? a : b);
+const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+
+function mergeDay(a = {}, b = {}) {
+  const out = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (k === 'chest') { if (a.chest || b.chest) out.chest = true; continue; }
+    if (k === 'n' || k === 'sum' || k === 'cents' || k === 'cn') continue;
+    out[k] = Math.max(a[k] ?? 0, b[k] ?? 0);
+  }
+  const s = pick(a, b, 'n', 'sum'), c = pick(a, b, 'cn', 'cents');
+  if (s.n !== undefined) { out.n = s.n; out.sum = s.sum ?? 0; }
+  if (c.cn !== undefined) { out.cn = c.cn; out.cents = c.cents ?? 0; }
+  return out;
+}
+
+// Dated records like [day, value]: keep each distinct record as many times as either device has it.
+function unionRecords(a, b) {
+  const count = (arr) => arr.reduce((m, r) => m.set(JSON.stringify(r), (m.get(JSON.stringify(r)) ?? 0) + 1), new Map());
+  const ca = count(a), cb = count(b), out = [];
+  for (const k of new Set([...ca.keys(), ...cb.keys()])) for (let i = Math.max(ca.get(k) ?? 0, cb.get(k) ?? 0); i > 0; i--) out.push(JSON.parse(k));
+  return out.sort((x, y) => cmp(x[0], y[0]) || cmp(JSON.stringify(x), JSON.stringify(y)));
+}
+
+const mergeMap = (a, b, f) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].sort().map((k) => [k, f(a[k], b[k])]));
+
+// XP is the sum of the merged days plus the larger of the two devices' XP not tied to any day
+// (saves from before daily XP existed), so it can never count a day twice.
+export function mergeStats(a, b) {
+  a = fresh(a); b = fresh(b);
+  const days = mergeMap(a.days, b.days, mergeDay);
+  const loose = Math.max(0, a.xp - sumXP(a.days), b.xp - sumXP(b.days));
+  return {
+    ...a, // keeps this device's fields that sync doesn't know about
+    xp: Math.round((sumXP(days) + loose) * 1000) / 1000,
+    days,
+    notes: mergeMap(a.notes, b.notes, (x = [0, 0], y = [0, 0]) => (x[1] !== y[1] ? (x[1] > y[1] ? x : y) : x[0] >= y[0] ? x : y).slice()),
+    lessons: mergeMap(a.lessons, b.lessons, (x = {}, y = {}) => mergeMap(x, y, (p, q) => Math.max(p ?? 0, q ?? 0))),
+    breath: unionRecords(a.breath, b.breath),
+    steady: unionRecords(a.steady, b.steady),
+    ranges: unionRecords(a.ranges, b.ranges),
+    ear: (a.ear[1] !== b.ear[1] ? (a.ear[1] > b.ear[1] ? a.ear : b.ear) : a.ear[0] >= b.ear[0] ? a.ear : b.ear).slice(), // [right, asked]
+    // A badge earned on either device stays earned, dated by whichever device got it first.
+    badges: mergeMap(a.badges, b.badges, (x, y) => (x && y ? (x < y ? x : y) : x ?? y)),
+    bestCombo: Math.max(a.bestCombo, b.bestCombo),
+    sessions: Math.max(a.sessions, b.sessions),
+    ...(a.badgeTiers || b.badgeTiers ? { badgeTiers: 1 } : {}),
+  };
+}
+
+// Settings the other device may share; microphone calibration and sound delay stay per device.
+export const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone', 'audioLag'];
+// This device keeps its own choices; it only fills gaps, and takes the other's range if it never measured one.
+export function mergeSettings(local, remote) {
+  const out = { ...local };
+  for (const [k, v] of Object.entries(remote)) {
+    if (DEVICE_KEYS.includes(k) || k === 'fresh') continue;
+    if (k === 'kShift') out.kShift = { ...v, ...local.kShift };
+    else if (!(k in local) || (local.fresh && (k === 'low' || k === 'high'))) out[k] = v;
+  }
+  if (local.fresh && 'low' in remote && 'high' in remote && !remote.fresh) delete out.fresh;
+  return out;
+}
+
+// SECURITY: a sync link or backup comes from outside, so rebuild it from allowed keys only, with
+// bounded sizes and types, and throw on anything else. Nothing in it is ever evaluated.
+const MAX = 5000;
+function obj(v, max) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
+  const e = Object.keys(v);
+  if (e.length > max) throw new Error('too many entries');
+  return e.filter(SAFE_KEY).map((k) => [k, v[k]]);
+}
+function arr(v, max) {
+  if (!Array.isArray(v) || v.length > max) throw new Error('bad list');
+  return v;
+}
+const must = (ok, what) => { if (!ok) throw new Error(`bad ${what}`); };
+const records = (v, shape) => arr(v ?? [], MAX).map((r) => {
+  must(Array.isArray(r) && r.length === shape.length && DATE.test(r[0]) && shape.every((f, i) => i === 0 || f(r[i])), 'record');
+  return r.slice();
+});
+const anyNum = (v) => num(v, -1e7, 1e7);
+
+export function cleanStats(raw) {
+  const s = Object.fromEntries(obj(raw, 64));
+  const out = {};
+  if ('xp' in s) { must(num(s.xp, 0, 1e9), 'xp'); out.xp = s.xp; }
+  out.days = Object.fromEntries(obj(s.days ?? {}, MAX).map(([k, d]) => {
+    must(DATE.test(k), 'day');
+    return [k, Object.fromEntries(obj(d, 32).map(([f, v]) => {
+      must(/^[a-z]\w{0,15}$/i.test(f) && (f === 'chest' ? typeof v === 'boolean' : num(v, -1e7, 1e7)), 'day field');
+      return [f, v];
+    }))];
+  }));
+  out.notes = Object.fromEntries(obj(s.notes ?? {}, 128).map(([k, r]) => {
+    must(/^\d{1,3}$/.test(k) && +k <= 127 && Array.isArray(r) && r.length === 2 && num(r[0], 0, 1e7) && num(r[1], 0, 1e7), 'note');
+    return [k, [r[0], r[1]]];
+  }));
+  out.lessons = Object.fromEntries(obj(s.lessons ?? {}, MAX).map(([k, l]) => {
+    must(/^[\w:.-]{1,80}$/.test(k), 'lesson id');
+    return [k, Object.fromEntries(obj(l, 16).map(([f, v]) => { must(/^[a-z]\w{0,15}$/i.test(f) && num(v, 0, 1e7), 'lesson'); return [f, v]; }))];
+  }));
+  out.breath = records(s.breath, [0, (v) => num(v, 0, 600)]);
+  out.ranges = records(s.ranges, [0, (v) => num(v, 0, 127), (v) => num(v, 0, 127)]);
+  out.steady = records(s.steady, [0, anyNum, (v) => typeof v === 'string' && v.length <= 24]);
+  if ('ear' in s) { must(Array.isArray(s.ear) && s.ear.length === 2 && num(s.ear[0], 0, 1e7) && num(s.ear[1], 0, 1e7), 'ear'); out.ear = [s.ear[0], s.ear[1]]; }
+  out.badges = Object.fromEntries(obj(s.badges ?? {}, 256).map(([k, v]) => { must(/^[a-z]{1,16}(:\d)?$/.test(k) && typeof v === 'string' && v.length <= 32, 'badge'); return [k, v]; }));
+  for (const k of ['bestCombo', 'sessions']) if (k in s) { must(num(s[k], 0, 1e7), k); out[k] = s[k]; }
+  if (s.badgeTiers) out.badgeTiers = 1;
+  return fresh(out);
+}
+
+const SETTINGS = {
+  low: (v) => Number.isInteger(v) && v >= 21 && v <= 108,
+  high: (v) => Number.isInteger(v) && v >= 21 && v <= 108,
+  tol: (v) => num(v, 1, 200),
+  diff: (v) => Object.hasOwn(DIFFICULTY, v),
+  kGuide: (v) => typeof v === 'boolean',
+  kBacking: (v) => typeof v === 'boolean',
+  kSpeed: (v) => num(v, 0.1, 4),
+  fresh: (v) => v === true,
+  kShift: (v) => obj(v, 500).every(([k, x]) => /^[\w:.-]{1,80}$/.test(k) && Number.isInteger(x) && Math.abs(x) <= 24),
+};
+// Unknown and device settings are dropped rather than rejected, so a newer app's link still works.
+export function cleanSettings(raw) {
+  const out = {};
+  for (const [k, v] of obj(raw, 64)) if (Object.hasOwn(SETTINGS, k) && SETTINGS[k](v)) out[k] = k === 'kShift' ? { ...v } : v;
+  return out;
+}
+
+// What a merge brought in, for the "+120 XP, 3 lessons, 5 days" summary.
+export function mergeSummary(before, after) {
+  const changed = (a, b) => Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).length;
+  return { xp: Math.round(after.xp - before.xp), lessons: changed(before.lessons, after.lessons), days: changed(before.days, after.days) };
+}
+
+// Link payload: 'z' + base64url of deflate-raw JSON, or 'j' + base64url of plain JSON where the
+// browser can't compress. The size caps stop a crafted link from inflating into hundreds of megabytes.
+const MAX_LINK = 400_000, MAX_JSON = 2_000_000;
+const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function pipe(bytes, stream, limit) {
+  const chunks = [], reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) { reader.cancel(); throw new Error('too large'); }
+    chunks.push(value);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+export async function encodeSync(stats, settings) {
+  const shared = Object.fromEntries(Object.entries(settings).filter(([k]) => !DEVICE_KEYS.includes(k)));
+  const json = new TextEncoder().encode(JSON.stringify({ app: 'sing', v: 1, stats, settings: shared }));
+  if (typeof CompressionStream === 'function') {
+    try { return `z${b64(await pipe(json, new CompressionStream('deflate-raw'), Infinity))}`; } catch { /* fall through to plain */ }
+  }
+  return `j${b64(json)}`;
+}
+
+// Returns { stats, settings } cleaned, or throws: the caller changes nothing on a throw.
+export async function decodeSync(code) {
+  must(typeof code === 'string' && code.length > 1 && code.length <= MAX_LINK && /^[zj][\w-]+$/.test(code), 'link');
+  const bytes = unb64(code.slice(1));
+  let json;
+  if (code[0] === 'z') {
+    must(typeof DecompressionStream === 'function', 'browser: cannot unpack');
+    json = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_JSON);
+  } else json = bytes;
+  const p = JSON.parse(new TextDecoder().decode(json));
+  must(p?.app === 'sing' && p.v === 1, 'payload');
+  return { stats: cleanStats(p.stats), settings: cleanSettings(p.settings ?? {}) };
+}
