@@ -40,11 +40,11 @@ const FRONT = `
   <ellipse cx="58" cy="84" rx="26" ry="16" fill="url(#pOrange)"/>`;
 
 // Folded wing in shoulder space (origin = shoulder, tip back and down towards +x +y): green coverts
-// over darker green flight feathers whose tips are grey-green with pale edges.
+// over darker green flight feathers; only the last feather's tip is grey-green with a pale edge.
 const WING = `
   <path d="M-8 0C6-12 30-8 46 6C58 18 64 34 66 52C50 46 32 38 18 30C2 20-12 10-8 0Z" fill="url(#pFlight)"/>
-  <path d="M40 30C50 36 58 44 66 52C54 48 44 44 34 38Z" fill="#6b7866"/>
-  <path d="M44 34L64 50M38 36L60 49" stroke="#d6dbd4" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M52 41C58 45 62 48 66 52C58 50 52 47 46 44Z" fill="#6b7866"/>
+  <path d="M52 44L64 51" stroke="#d6dbd4" stroke-width="1.2" stroke-linecap="round"/>
   <path d="M-8 0C6-12 30-8 44 6C50 14 52 24 50 32C36 32 20 26 8 18C-2 12-10 8-8 0Z" fill="url(#pGreen)"/>`;
 
 export const MODEL = {
@@ -77,7 +77,9 @@ export const MODEL = {
     <linearGradient id="pLime"><stop stop-color="#b3de3d"/></linearGradient>
     <linearGradient id="pYellow"><stop stop-color="#ffcf2e"/></linearGradient>
     <linearGradient id="pOrange"><stop stop-color="#fa852e"/></linearGradient>
-    <linearGradient id="pCrown"><stop stop-color="#8f6b33"/></linearGradient>
+    <linearGradient id="pNape"><stop stop-color="#fac733"/></linearGradient>
+    <linearGradient id="pCrown"><stop stop-color="#9e9e38"/></linearGradient>
+    <linearGradient id="pMask"><stop stop-color="#8f5e30"/></linearGradient>
     <linearGradient id="pRing"><stop stop-color="#fcfaf5"/></linearGradient>
     <linearGradient id="pBeak"><stop stop-color="#eb2b33"/></linearGradient>
     <linearGradient id="pHat"><stop stop-color="#e02933"/></linearGradient>
@@ -89,9 +91,7 @@ export const MODEL = {
   body: `
     <g class="wingFar"><g transform="translate(116 80) rotate(10) scale(.9)" opacity=".9">${WING}</g></g>
     <g class="tail">
-      <path d="M138 130C154 138 168 148 178 160C174 167 166 169 160 166C150 160 142 154 134 148Z" fill="#3db345"/>
-      <path d="M160 145C168 150 174 155 178 160C174 167 166 169 160 166C156 163 152 160 148 157Z" fill="#6fb5a5"/>
-      <path d="M150 150C160 155 170 160 177 162" fill="none" stroke="#8ad4c6" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M138 130C154 138 168 148 178 160C174 167 166 169 160 166C150 160 142 154 134 148Z" fill="#6fb5a5"/>
     </g>
     <g class="legs" fill="none" stroke="#a3a6b8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M112 160L114 186M114 186L104 188M114 186L106 191M114 186L122 188M114 186L120 191"/>
@@ -101,13 +101,17 @@ export const MODEL = {
     <g class="wingNear"><g transform="translate(110 94)">${WING}</g></g>
     <g class="head">
       <g clip-path="url(#pClipHead)">
-        <rect x="0" y="0" width="200" height="200" fill="url(#pCrown)"/>
-        <ellipse cx="52" cy="44" rx="12" ry="9" fill="#db6b33"/>
+        <rect x="0" y="0" width="200" height="200" fill="url(#pNape)"/>
+        <ellipse cx="88" cy="28" rx="40" ry="18" fill="url(#pCrown)"/>
+        <ellipse cx="54" cy="84" rx="22" ry="12" fill="url(#pOrange)"/>
+        <ellipse cx="60" cy="59" rx="27" ry="23" fill="url(#pMask)"/>
+        <ellipse cx="48" cy="71" rx="16" ry="14" fill="#a3522b"/>
       </g>
       <ellipse cx="74" cy="70" rx="6" ry="4" fill="#c4614d"/>
       <circle cx="66" cy="54" r="14.5" fill="url(#pRing)"/>
       <g class="mouth"><path d="M46 62L34 68L46 72Z" fill="#73293a"/></g>
-      <path class="beakLo" d="M50 62C44 62 38 64 35 69C39 74 46 74 50 71Z" fill="#c71f2b"/>
+      <path d="M52.5 42V64" stroke="#f7f2eb" stroke-width="2.6" stroke-linecap="round"/>
+      <path class="beakLo" d="M50 62C44 62 38 64 35 69C39 74 46 74 50 71Z" fill="url(#pBeak)"/>
       <path class="beakUp" d="M51 42C41 38 29 44 28 56C27 64 30 70 34 74C34 68 37 64 42 64L51 64Z" fill="url(#pBeak)"/>
       <g class="eye">
         <g class="bead">

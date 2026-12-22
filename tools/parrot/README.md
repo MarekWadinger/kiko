@@ -15,7 +15,7 @@ Stills and videos of Kiko, the lovebird mascot, straight from the live 3D bird i
 
 ## How the 3D bird is built
 
-Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green back and wings, lime belly, yellow breast, orange face under an olive-brown cap, a short deep red beak with a pale hooked tip, white eye-rings, grey-green wingtips with pale edges, a short seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
+Kiko is a Fischer's lovebird (*Agapornis fischeri*) modelled on a real pet: green back and wings, lime belly, yellow breast, an orange patch on the front of the neck, a yellow nape and greenish-olive crown, an olive-brown mask round the eyes and down under the beak, a short red hooked beak with a thin line of bare white skin at its base, white eye-rings, the last flight feather grey-green with a pale edge, a short flat seafoam-teal tail and zygodactyl grey feet. Its flat toy style matches Pip, the robin in the sibling singing app, and it keeps the same joints, so either model plays the other's animations.
 
 `<kiko-bird>` raymarches a signed distance field in a fragment shader (plain WebGL 1, no libraries). The files split model from animation:
 
