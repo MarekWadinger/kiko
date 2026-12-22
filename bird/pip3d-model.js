@@ -290,7 +290,8 @@ float wingSpread(float lift) { return smoothstep(15.0, 75.0, lift); }
 vec3 tailQ(vec3 q) {
   vec3 s = rotX(q - vec3(0.0, 0.4, -0.26), 0.45);
   s.y *= 1.5;
-  s.x *= mix(1.0, 0.9, clamp(-s.z / 0.4, 0.0, 1.0));
+  // Narrower towards the tip across, so seen from behind it tapers too instead of ending in a knob.
+  s.x *= mix(1.0, 1.45, clamp(-s.z / 0.4, 0.0, 1.0));
   return s;
 }
 float dTail(vec3 q) { return sdRoundCone(tailQ(q), vec3(0.0), vec3(0.0, 0.0, -0.4), 0.09, 0.066) / 1.5; }
