@@ -19,7 +19,7 @@ MOODS = ["idle", "talk", "sing", "happy", "wave", "sleep", "angry"]
 SCRIPT = """async ([size, frames, mood, level]) => {
   document.body.innerHTML = `<kiko-bird calm mood="${mood}" size="${size}" view="three-quarter"></kiko-bird>`;
   const b = document.querySelector('kiko-bird');
-  const { getRenderer } = await import('./pip3d-render.js');
+  const { getRenderer } = await import('./bird/pip3d-render.js');
   const gl = getRenderer().gl;
   const px = new Uint8Array(4);
   const run = (n) => {
@@ -48,7 +48,7 @@ async def main() -> None:
             browser = await p.webkit.launch()
             page = await browser.new_page(device_scale_factor=2)
             await page.goto(base + "/?pipHQ")
-            await page.add_script_tag(url=base + "/mascot.js", type="module")
+            await page.add_script_tag(url=base + "/bird/mascot.js", type="module")
             await page.wait_for_function("customElements.get('kiko-bird') !== undefined")
             for level, label in ((0, "full"), (2, "low")):
                 for mood in MOODS:

@@ -50,7 +50,7 @@ async def clip(page: Page, frames: Path, n0: int, name: str, view: str, fps: int
         mood, secs = name.removesuffix("-mood"), MOODS[name]
     else:
         action = name
-        secs = await page.evaluate(f"(async () => (await import('./pip3d-anim.js')).ACTIONS['{name}'].dur)()") + 0.6
+        secs = await page.evaluate(f"(async () => (await import('./bird/pip3d-anim.js')).ACTIONS['{name}'].dur)()") + 0.6
     await page.evaluate(
         """([mood, view, turn, cap]) => {
           const b = document.querySelector('kiko-bird');
