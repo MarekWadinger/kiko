@@ -72,7 +72,7 @@
   import { KikoBird } from './mascot.js';
   const params = new URLSearchParams(location.search);
   const grid = document.getElementById('grid');
-  for (const mood of ['idle', 'sing', 'happy', 'sad', 'think', 'wave']) {
+  for (const mood of ['idle', 'talk', 'sing', 'happy', 'sad', 'think', 'wave', 'cozy', 'angry', 'sleep']) {
     grid.insertAdjacentHTML('beforeend', `<div class="card"><kiko-bird mood="${mood}" size="140"></kiko-bird><code>mood="${mood}"</code></div>`);
   }
   const birds = () => document.querySelectorAll('kiko-bird');
