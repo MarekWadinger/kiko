@@ -1,6 +1,6 @@
 import '../bird/mascot.js';
 import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
-import { measure, compare, scoreTake, syllables, stars as starsOf } from './speech.js';
+import { measure, compare, scoreTake, syllables, stars as starsOf, voiceGate } from './speech.js';
 import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel } from './course.js';
 import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
@@ -221,12 +221,12 @@ async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
   const stopped = new Promise((r) => { stop = r; });
   $('#actBtns').replaceChildren(h('button', { className: 'go', onclick: () => stop() }, t('■ Stop')));
   const t0 = performance.now();
-  let floor = 0, heard = 0, quiet = 0, last = t0, peak = -100, shown = -1, unpace = null;
+  const isVoice = voiceGate();
+  let heard = 0, quiet = 0, last = t0, peak = -100, shown = -1, unpace = null;
   const watch = () => {
     const now = performance.now(), dt = (now - last) / 1000, db = levelDb();
     last = now;
-    floor = floor === 0 ? db : Math.min(floor + dt * 2, db); // slowly rising minimum: the room's noise
-    const loud = db > Math.max(-55, floor + 12);
+    const loud = isVoice(db, dt);
     bar.style.width = `${meterPos(db)}%`;
     bar.classList.toggle('on', loud);
     if (loud) { heard += dt; quiet = 0; } else quiet += dt;
@@ -237,7 +237,7 @@ async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
     if (heard > 0.2) { const [cls, word] = levelWord(peak); lvl.className = `lvl ${cls}`; lvl.textContent = word; }
     const sec = Math.max(0, Math.ceil(limit - (now - t0) / 1000));
     if (sec !== shown) { shown = sec; left.textContent = t('{n} s left', { n: sec }); }
-    if ((heard > 0.4 && quiet > 1.4) || now - t0 > limit * 1000) stop();
+    if ((heard > 0.4 && quiet > 1.8) || now - t0 > limit * 1000) stop();
   };
   eng.onFrame.add(watch);
   try { await g(stopped); } finally { eng.onFrame.delete(watch); listening = false; unpace?.(); }

@@ -611,4 +611,22 @@ await test('every mouth key draws a labelled diagram; an unknown key draws nothi
   assert.equal(mouthSvg('nope', 'x'), '');
 });
 
+
+await test('the voice gate never cuts off a long take and stops in silence', async () => {
+  const { voiceGate } = await import('./speech.js');
+  const dt = 1 / 60;
+  const run = (frames) => { const g = voiceGate(); return frames.map((db) => g(db, dt)); };
+  // Room at -60, then 10 s of speech around -30 with dips to -38 between words, then silence.
+  const speech = Array.from({ length: 600 }, (_, i) => (i % 20 < 4 ? -38 : -30));
+  const a = run([...Array(30).fill(-60), ...speech, ...Array(120).fill(-60)]);
+  assert.ok(a.slice(30 + 300, 630).every(Boolean), 'still hears the voice after 5 s and more');
+  assert.ok(a.slice(-60).every((v) => !v), 'silence after the take is quiet');
+  // Speaking from the first frame: the voice must not become the floor.
+  const b = run([...speech, ...Array(120).fill(-60)]);
+  assert.ok(b.slice(0, 600).filter(Boolean).length > 590 && b.slice(-60).every((v) => !v));
+  // A noisy room at -45 is learnt and not taken for speech.
+  const c = run([...Array(600).fill(-45)]);
+  assert.ok(c.slice(-60).every((v) => !v), 'steady room noise is not speech');
+});
+
 console.log(`${passed} tests passed${process.exitCode ? ', some FAILED' : ''}`);
