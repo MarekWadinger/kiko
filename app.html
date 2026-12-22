@@ -346,6 +346,13 @@
   .overlay .hero { font-size: 56px; }
   .overlay button { font-size: 20px; padding: 18px 44px; border-radius: 18px; }
   .overlay .lang-links button { font-size: 13px; min-height: 44px; padding: 4px 10px; background: none; border: 0; color: var(--dim); text-decoration: underline; }
+  .overlay.party { z-index: 18; } /* above the activity screen, under the confetti and toasts */
+  .party .flame { font-size: 96px; line-height: 1; animation: blaze 1.2s ease-in-out infinite alternate; }
+  .party .hero { margin-top: -8px; }
+  #partyText { white-space: pre-line; }
+  @keyframes blaze { from { transform: scale(1); } to { transform: scale(1.12) rotate(-3deg); } }
+  @media (prefers-reduced-motion: reduce) { .party .flame { animation: none; } }
+  #freezes { margin-top: 4px; }
   [hidden] { display: none !important; }
   .meter { position: relative; height: 14px; border-radius: 7px; background: #1c2130; overflow: hidden; margin: 14px 0; }
   .meter i { position: absolute; inset: 0 auto 0 0; background: #3a4256; transition: width .05s; }
@@ -386,7 +393,7 @@
     <button id="todayBtn" class="go big">Start today's session</button>
 
     <div class="pair" style="margin-top:16px">
-      <div class="card"><div class="small">STREAK</div><div class="stat" id="flame"></div></div>
+      <div class="card"><div class="small">STREAK</div><div class="stat" id="flame"></div><div class="small" id="freezes"></div></div>
       <div class="card"><div class="small">TODAY</div><div class="stat" id="goalnum"></div><div class="bar goal"><div id="goalbar"></div></div></div>
     </div>
     <p class="hint" id="goaltext"></p>
@@ -532,6 +539,15 @@
 </div>
 
 <div id="toasts" role="status" aria-live="polite"></div>
+
+<div id="party" class="overlay party" role="dialog" aria-modal="true" aria-labelledby="partyTitle" hidden>
+  <sing-bird id="partyPip" mood="happy" size="120"></sing-bird>
+  <div class="flame" aria-hidden="true">🔥</div>
+  <div class="hero" id="partyTitle"></div>
+  <p class="lede" id="partyText"></p>
+  <p class="small" id="partyNext"></p>
+  <button id="partyBtn" class="go">Continue</button>
+</div>
 
 <div id="start" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTitle">
   <sing-bird id="startPip" mood="wave" size="150"></sing-bird>

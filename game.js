@@ -34,22 +34,59 @@ export function levelOf(xp) {
 
 // sec >= 300 keeps streaks from the first version, which only counted minutes sung.
 const done = (x) => (x?.xp ?? 0) >= GOAL || (x?.sec ?? 0) >= 300;
+// A frozen day (a missed day a streak freeze covered) keeps the streak going without adding to it.
+const kept = (x) => done(x) || !!x?.frozen;
 export function streak(s, today = new Date()) {
   const d = new Date(today);
   if (!done(s.days[iso(d)])) d.setDate(d.getDate() - 1); // today not done yet doesn't break it
   let n = 0;
-  while (done(s.days[iso(d)])) { n++; d.setDate(d.getDate() - 1); }
+  while (kept(s.days[iso(d)])) { if (done(s.days[iso(d)])) n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 export function bestStreak(s) {
   let best = 0, run = 0, prev = null;
-  for (const k of Object.keys(s.days).filter((k) => done(s.days[k])).sort()) {
+  for (const k of Object.keys(s.days).filter((k) => kept(s.days[k])).sort()) {
     const t = Date.parse(k); // UTC midnight, so consecutive days are exactly 86 400 000 ms apart
-    run = prev !== null && t - prev === 864e5 ? run + 1 : 1;
+    run = (prev !== null && t - prev === 864e5 ? run : 0) + (done(s.days[k]) ? 1 : 0);
     best = Math.max(best, run);
     prev = t;
   }
   return best;
+}
+
+// ---------- streak freezes ----------
+// Both counts live on the days themselves (fe: a freeze earned that day, frozen: a day one covered), so a
+// sync merge, which takes the larger value of every day field, never loses or duplicates a freeze.
+export const MAX_FREEZES = 2, FREEZE_EVERY = 7;
+export const freezes = (s) => {
+  const all = Object.values(s.days);
+  // A frozen day that another device practised after all gives its freeze back.
+  return Math.min(MAX_FREEZES, Math.max(0, all.filter((x) => x.fe).length - all.filter((x) => x.frozen && !done(x)).length));
+};
+// Covers the days missed since the last practice, if the freezes held are enough for all of them.
+// Returns how many were used (0 when there is no streak to save or too few freezes).
+export function useFreezes(s, today = new Date()) {
+  const have = freezes(s), gap = [], d = new Date(today);
+  d.setDate(d.getDate() - 1);
+  while (!kept(s.days[iso(d)]) && gap.length <= have) { gap.push(iso(d)); d.setDate(d.getDate() - 1); }
+  if (!gap.length || gap.length > have || !kept(s.days[iso(d)])) return 0;
+  for (const k of gap) day(s, k).frozen = 1;
+  return gap.length;
+}
+// Called once today's goal is reached: every 7th streak day earns a freeze, up to MAX_FREEZES held.
+export function earnFreeze(s, today = new Date()) {
+  const x = s.days[iso(today)], n = streak(s, today);
+  if (!done(x) || x.fe || !n || n % FREEZE_EVERY || freezes(s) >= MAX_FREEZES) return false;
+  x.fe = 1;
+  return true;
+}
+
+// Full XP for a new best score or a new star (25 XP a star); a replay pays a fifth, at least 5, so
+// replaying an easy lesson can't level you up.
+export const REPLAY = 0.2;
+export function lessonXP(prev, score, st) {
+  const full = Math.round(score * 100) + 25 * Math.max(0, st - (prev?.stars ?? 0));
+  return !prev?.plays || score > prev.best || st > prev.stars ? full : Math.max(5, Math.round(full * REPLAY));
 }
 
 const lessons = (s) => Object.values(s.lessons);
