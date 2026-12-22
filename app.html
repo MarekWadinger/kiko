@@ -115,6 +115,14 @@
   ol.plan li::before { content: counter(step); width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--dim);
                        display: grid; place-items: center; font-size: 13px; font-weight: 700; }
   .nudge { border-color: var(--accent); background: linear-gradient(180deg, #7c7cff14, transparent); }
+  #firstRun:not(:has(li:not([hidden]))) { display: none; }
+  .steps { margin: 8px 0 0; padding-left: 22px; }
+  .steps li { margin-top: 12px; }
+  .steps li .hint { margin: 2px 0 8px; }
+  .steps li[hidden] { display: list-item !important; color: var(--dim); } /* a done step stays, ticked */
+  .steps li[hidden] b::after { content: ' ✓'; color: var(--green); }
+  .steps li[hidden] .hint, .steps li[hidden] button { display: none; }
+  #setupNudge:not([hidden]) ~ li button.go { background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: none; }
 
   /* bottom tab bar */
   nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 2px; z-index: 4;
@@ -279,6 +287,11 @@
   .beatdots { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
   .beatdots span { width: 18px; height: 18px; border-radius: 50%; background: var(--green); }
   .beatdots .off { background: var(--yellow); } .beatdots .miss { background: #ffffff22; }
+  #actQuiz details.opts { grid-column: 1 / -1; margin: 0 0 16px; font-size: 15px; }
+  details.opts > summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
+  details.support { margin-top: 12px; }
+  details.support > summary { cursor: pointer; }
+  #actStage #cents, #actStage #hz { display: none; } /* Hz and cents stay in the Practice tuner */
   .karaoke-opts { grid-column: 1 / -1; display: grid; gap: 12px; margin: 8px 0 16px; color: var(--dim); }
   /* Lyrics read at arm's length while singing: about 31px on a 390px phone, 40px on a wide screen. */
   .lyric { grid-column: 1 / -1; font-size: clamp(26px, 8vw, 40px); font-weight: 800; line-height: 1.2; letter-spacing: -.01em; margin-top: 10px; min-height: 1.2em; color: var(--dim); overflow-wrap: anywhere; text-wrap: balance; }
@@ -353,24 +366,30 @@
     <div class="bar"><div id="xpbar"></div></div>
     <div class="hint" id="xptext"></div>
 
-    <div class="card nudge" id="setupNudge" hidden>
-      <h3>Set up your voice first</h3>
-      <p class="hint">One minute per device: I tune the microphone to your voice, so every note you sing is heard and scored right.</p>
-      <button id="setupNudgeBtn" class="go">Set up my voice</button>
+    <!-- app.js hides a step once it is done; the card goes when both are. -->
+    <div class="card nudge" id="firstRun">
+      <h3>Two quick steps before you sing</h3>
+      <ol class="steps">
+        <li id="setupNudge" hidden>
+          <b>Set up your voice</b>
+          <p class="hint">One minute per device: I tune the microphone to your voice, so every note you sing is heard and scored right.</p>
+          <button id="setupNudgeBtn" class="go">Set up my voice</button>
+        </li>
+        <li id="rangeNudge" hidden>
+          <b>Find your voice type</b>
+          <p class="hint">A one-minute range check, so every exercise fits your voice, whether you're a bass or a soprano.</p>
+          <button id="rangeNudgeBtn" class="go">Check my range</button>
+        </li>
+      </ol>
     </div>
-    <div class="card nudge" id="rangeNudge" hidden>
-      <h3>Find your voice type first</h3>
-      <p class="hint">A one-minute range check, so every exercise fits your voice, whether you're a bass or a soprano.</p>
-      <button id="rangeNudgeBtn" class="go">Check my range</button>
-    </div>
+
+    <button id="todayBtn" class="go big">Start today's session</button>
 
     <div class="pair" style="margin-top:16px">
       <div class="card"><div class="small">STREAK</div><div class="stat" id="flame"></div></div>
       <div class="card"><div class="small">TODAY</div><div class="stat" id="goalnum"></div><div class="bar goal"><div id="goalbar"></div></div></div>
     </div>
     <p class="hint" id="goaltext"></p>
-
-    <button id="todayBtn" class="go big">Start today's session</button>
 
     <div class="eyebrow">Daily quests</div>
     <div class="card"><div id="quests"></div><div id="chest"></div></div>

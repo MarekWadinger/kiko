@@ -82,11 +82,12 @@ export function translatePage(root = document.body) {
 const SK = {
   // ---------- static page (app.html) ----------
   'Difficulty': 'Náročnosť',
-  'Set up your voice first': 'Najprv si nastavte hlas',
+  'Two quick steps before you sing': 'Pred spievaním dva rýchle kroky',
+  'Set up your voice': 'Nastavte si hlas',
   'One minute per device: I tune the microphone to your voice, so every note you sing is heard and scored right.':
     'Minúta pre každé zariadenie: nastavím mikrofón na váš hlas, aby bol každý zaspievaný tón počuť a správne ohodnotený.',
   'Set up my voice': 'Nastaviť hlas',
-  'Find your voice type first': 'Najprv zistite svoj hlasový typ',
+  'Find your voice type': 'Zistite svoj hlasový typ',
   "A one-minute range check, so every exercise fits your voice, whether you're a bass or a soprano.":
     'Minútová kontrola rozsahu, aby vám každé cvičenie sedelo, či ste bas, alebo soprán.',
   'Check my range': 'Zmerať môj rozsah',
@@ -146,15 +147,18 @@ const SK = {
   'Badges': 'Odznaky',
   'Backup': 'Záloha',
   '{by}. In its original key.': '{by}. V pôvodnej tónine.',
-  '{by}. Moved {n} half step up.': ['{by}. Posunutá o {n} poltón vyššie.', '{by}. Posunutá o {n} poltóny vyššie.', '{by}. Posunutá o {n} poltónov vyššie.'],
-  '{by}. Moved {n} half step down.': ['{by}. Posunutá o {n} poltón nižšie.', '{by}. Posunutá o {n} poltóny nižšie.', '{by}. Posunutá o {n} poltónov nižšie.'],
-  'fits your range': 'sedí vo vašom rozsahu',
-  'your range is {lo}–{hi}': 'váš rozsah je {lo}–{hi}',
+  '{by}. Raised to fit your voice.': '{by}. Posunutá vyššie, aby sedela vášmu hlasu.',
+  '{by}. Lowered to fit your voice.': '{by}. Posunutá nižšie, aby sedela vášmu hlasu.',
+  '{by}. Raised.': '{by}. Posunutá vyššie.',
+  '{by}. Lowered.': '{by}. Posunutá nižšie.',
+  'fits your voice': 'sedí vášmu hlasu',
+  'high for your voice': 'na váš hlas vysoko',
+  'low for your voice': 'na váš hlas nízko',
+  'Options': 'Možnosti',
   'Key': 'Tónina',
+  'Fit my voice': 'Podľa môjho hlasu',
   'Half step down': 'O poltón nižšie',
   'Half step up': 'O poltón vyššie',
-  'Fit my range': 'Do môjho rozsahu',
-  'sound delay {ms} ms': 'oneskorenie zvuku {ms} ms',
   'Band accompaniment': 'Sprievod kapely',
   'Band instruments:': 'Nástroje kapely:',
   'piano, strings, bass and celesta from the': 'klavír, sláčiky, basa a čelesta zo',
@@ -301,10 +305,9 @@ const SK = {
   'Stay quiet for a moment…': 'Chvíľu buďte ticho…',
   'Hiss "sssss" strongly, then get quieter and quieter. Tap "I stopped" the moment you go silent.':
     'Syčte „sssss“ silno a potom čoraz tichšie. Keď stíchnete, hneď ťuknite na „Koniec“.',
-  "I couldn't tell your quietest hiss from the room. Try again a little closer to the microphone; until then I use a default.":
-    'Vaše najtichšie syčanie sa nedalo rozlíšiť od zvuku miestnosti. Skúste to znova bližšie pri mikrofóne, dovtedy použijem predvolenú hodnotu.',
-  'Saved for this device: your hiss counts down to {thr} dB (room {room} dB, faintest hiss {faint} dB).':
-    'Uložené pre toto zariadenie: syčanie sa počíta až do {thr} dB (miestnosť {room} dB, najtichšie syčanie {faint} dB).',
+  'Saved: your hiss timer is tuned to you.': 'Uložené: meranie syčania je nastavené na vás.',
+  "I couldn't hear where your hiss ends, so I'll use a standard setting. That works fine, and I won't ask again. To try once more, use \"Calibrate hiss\" in Practice.":
+    'Nebolo počuť, kde vaše syčanie končí, preto použijem bežné nastavenie. Funguje dobre a už sa nebudem pýtať. Ak to chcete skúsiť znova, použite „Kalibrácia syčania“ v časti Tréning.',
   'Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.':
     'Postavte sa vzpriamene, chodidlá na šírku bokov, kolená mierne povolené. Plecia dole, brada rovno, sánka uvoľnená. Pokrúžte plecami a vytraste ruky.',
   'The breath timer needs the microphone. Run the mic check in Practice.': 'Meranie dychu potrebuje mikrofón. Spustite nastavenie hlasu v časti Tréning.',
@@ -383,33 +386,33 @@ const SK = {
   // ---------- set up my voice ----------
   'Getting the microphone ready (it needs a few seconds to warm up)…': 'Pripravujem mikrofón (potrebuje pár sekúnd na zahriatie)…',
   'Speaker test {i}/3: stay quiet while the phone plays {note}…': 'Test reproduktora {i}/3: buďte ticho, kým telefón hrá tón {note}…',
-  'Speaker test: this phone hears sharp by {n} cents, now corrected.': 'Test reproduktora: tento telefón počuje tóny o {n} ¢ vyššie, teraz je to opravené.',
-  'Speaker test: this phone hears flat by {n} cents, now corrected.': 'Test reproduktora: tento telefón počuje tóny o {n} ¢ nižšie, teraz je to opravené.',
-  'Speaker test: pitch accurate to {n} cents.': 'Test reproduktora: výška tónu sedí (odchýlka {n} ¢).',
-  "Speaker test skipped: this browser only gives a working mic with call processing on, and that filters out the phone's own speaker. No correction needed.":
-    'Test reproduktora preskočený: tento prehliadač dáva funkčný mikrofón len so spracovaním ako pri hovore, ktoré odfiltruje vlastný reproduktor telefónu. Oprava nie je potrebná.',
-  "Speaker test: the mic didn't hear the test notes (headphones in, or volume down?), so no correction was made.":
-    'Test reproduktora: mikrofón nepočul testovacie tóny (máte zapojené slúchadlá alebo stlmený zvuk?), preto sa nič neopravilo.',
   'Sing now: a steady "aaah" at normal volume…': 'Teraz spievajte: vyrovnané „aaah“ normálnou hlasitosťou…',
-  "I heard your note ({note}) {pct} of the time with the raw microphone, and I'll keep using it.":
-    'Váš tón ({note}) bolo počuť {pct} času s nespracovaným mikrofónom, ten odteraz budem používať.',
-  "I heard your note ({note}) {pct} of the time with the call-style microphone, and I'll keep using it.":
-    'Váš tón ({note}) bolo počuť {pct} času s mikrofónom v režime hovoru, ten odteraz budem používať.',
-  'The microphone delivers almost no sound (loudest {db} dB). Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.':
-    'Mikrofón takmer nič nezachytáva (najhlasnejšie {db} dB). Skontrolujte, či ho nič nezakrýva, zatvorte iné aplikácie, ktoré používajú mikrofón, alebo skúste káblové slúchadlá s mikrofónom.',
-  'I hear sound (loudest {db} dB) but no clear note. Please copy the report at the end and send it to me.':
-    'Zvuk počujem (najhlasnejšie {db} dB), ale jasný tón nie. Prosím, skopírujte hlásenie na konci a pošlite mi ho.',
   'Soft singing': 'Tichý spev',
+  'This device heard the test notes a little off, so I corrected for it.': 'Toto zariadenie počulo testovacie tóny trochu falošne, teraz je to opravené.',
+  'This device hears notes in tune.': 'Toto zariadenie počuje tóny čisto.',
+  "This browser can't do the speaker check. That's fine: nothing needs fixing.": 'Tento prehliadač kontrolu reproduktora nezvládne. Nevadí, nič netreba opravovať.',
+  "I couldn't hear the test notes (headphones in, or volume down?). That's fine: nothing was changed.":
+    'Testovacie tóny nebolo počuť (máte zapojené slúchadlá alebo stlmený zvuk?). Nevadí, nič sa nezmenilo.',
+  'I can hear your singing clearly.': 'Váš spev počujem jasne.',
+  'The microphone hears almost nothing. Check that nothing covers it, close other apps that use the mic, or try wired headphones with a mic.':
+    'Mikrofón takmer nič nezachytáva. Skontrolujte, či ho nič nezakrýva, zatvorte iné aplikácie, ktoré používajú mikrofón, alebo skúste káblové slúchadlá s mikrofónom.',
+  'I hear sound but no clear note. Try again a little closer to the microphone. If it keeps happening, send me the "Details for support" from the last screen.':
+    'Zvuk počujem, ale jasný tón nie. Skúste to znova trochu bližšie pri mikrofóne. Ak sa to opakuje, pošlite mi „Podrobnosti pre podporu“ z poslednej obrazovky.',
+  "I didn't hear a note, so I'll use a standard setting. You can run the setup again and sing a little closer to the microphone.":
+    'Tón nebolo počuť, preto použijem bežné nastavenie. Nastavenie môžete spustiť znova a spievať trochu bližšie pri mikrofóne.',
+  'Saved: soft singing counts too.': 'Uložené: počíta sa aj tichý spev.',
+  'All set ✓': 'Všetko je pripravené ✓',
+  'I can hear you clearly.': 'Počujem vás jasne.',
+  'Soft singing counts.': 'Tichý spev sa počíta.',
+  'Soft singing uses a standard setting.': 'Tichý spev má bežné nastavenie.',
+  'Your hiss timer is tuned.': 'Meranie syčania je nastavené.',
+  'Your hiss timer uses a standard setting.': 'Meranie syčania má bežné nastavenie.',
+  'You can run this again any time from Practice.': 'Kedykoľvek to môžete zopakovať v časti Tréning.',
+  'Details for support': 'Podrobnosti pre podporu',
   'Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.':
     'Spievajte „aaah“ na pohodlnom tóne a potom čoraz tichšie, až kým neprestanete. Keď stíchnete, ťuknite na „Koniec“.',
-  "I didn't hear a note, so I kept the default cutoff. Run the setup again and sing a little closer to the microphone.":
-    'Tón nebolo počuť, preto ostáva predvolená hranica. Spustite nastavenie znova a spievajte trochu bližšie pri mikrofóne.',
-  'Saved: I hear your singing down to {db} dB (softest note {faint} dB, room {room} dB).':
-    'Uložené: váš spev počujem až do {db} dB (najtichší tón {faint} dB, miestnosť {room} dB).',
   "About a minute, once per device. Quiet room, headphones off, phone or laptop at arm's length. First the speaker plays three test notes: stay quiet. Then sing \"aaah\" twice when asked.":
     'Asi minúta, raz pre každé zariadenie. Tichá miestnosť, bez slúchadiel, telefón alebo notebook na dĺžku paže. Najprv reproduktor zahrá tri testovacie tóny: buďte ticho. Potom na výzvu dvakrát zaspievajte „aaah“.',
-  'All set: this device is calibrated to your voice. Rerun it any time from Practice.':
-    'Hotovo: toto zariadenie je nastavené na váš hlas. Kedykoľvek to môžete zopakovať v časti Tréning.',
 
   // ---------- sing along ----------
   'Guide melody (use headphones for an honest score)': 'Vodiaca melódia (so slúchadlami bude hodnotenie presné)',
