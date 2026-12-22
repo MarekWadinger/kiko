@@ -137,7 +137,7 @@ const TEMPLATE = `
   .m-happy .wingFar { animation: flapFar .24s ease-in-out infinite alternate; }
   .m-happy .tail { animation: wag .5s ease-in-out infinite; }
   .m-happy .head { transform: rotate(6deg); }
-  .m-happy .eye { opacity: 0; }
+  .m-happy .eye, .m-happy .ring { opacity: 0; }
   .m-happy .joy, .m-happy .sparks { opacity: 1; }
   .m-happy .spark { animation: twinkle 1.2s ease-in-out infinite; }
   .m-happy .s2 { animation-delay: .4s; }
@@ -237,7 +237,7 @@ const TEMPLATE = `
   svg.a-cheer .head { animation: aCheerHead 1.5s ease-in-out; }
   svg.a-cheer .legs { animation: aTuck 1.5s ease-in-out; }
   svg.a-cheer .tail { animation: wag .3s ease-in-out 5; }
-  svg.a-cheer .eye { opacity: 0; }
+  svg.a-cheer .eye, svg.a-cheer .ring { opacity: 0; }
   svg.a-cheer .joy, svg.a-cheer .burst { opacity: 1; }
   svg.a-cheer .bit { animation: burst 1.1s ease-out .3s; }
   @keyframes aCheer {
