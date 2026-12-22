@@ -32,14 +32,19 @@ Tongue twisters marked `trad` are traditional; every other sentence was written 
 
 ## Scoring
 
-Each take is recorded on the device and measured by pure functions in [speech.js](speech.js):
+Each take is recorded on the device and measured by pure functions in [speech.js](speech.js) (`measure`, then `scoreTake`):
 
-- **Words:** the browser's speech recognition (`sk-SK` or `en-US`) gives a transcript, aligned word by word with the target. An exact word counts 1, the same word without its diacritics 0.5. Safari's recognition may send audio to Apple and Chrome's to Google, so a one-time notice explains this and a switch turns it off.
-- **On the device:** loudness in dBFS, fading endings (the last 20% more than 6 dB quieter), syllables and tempo from peaks of the level envelope, pauses, pitch range in semitones (under 3 sounds flat) and the share of energy above 4 kHz for s and sh sounds.
+- **Words:** the browser's speech recognition (`sk-SK` or `en-US`) gives a transcript, aligned word by word with the target (`compare`). An exact word counts 1, the same word without its diacritics 0.5, and each target word keeps the word heard in its place. Safari's recognition may send audio to Apple and Chrome's to Google, so a one-time notice explains this and a switch turns it off.
+- **Tempo:** the text's syllables (times the repetitions) over the talking time without pauses, counted once at least half the words were right. Twisters ask for at least the target and, from 1.4 times the target, take points off for rushing. Readings ask to stay near the target. Peaks of the level envelope are kept only as a hint, because plosives and syllabic r and l fool them ("Strč prst skrz krk" gave 8 peaks for 4 syllables). Without a transcript, a take must at least fit the text in length.
+- **Endings:** the last 20% of the speech against the rest; more than 6 dB quieter has faded.
+- **Loudness:** against the speaker's usual level when the app passes it (`ctx.refDb`), else in dBFS. An absolute level mostly reflects the mic and its automatic gain, so it counts only in lessons about loudness.
+- **Intonation:** the pitch track's direction over the last voiced half second (`finalSlope`). A yes/no question should rise and a statement fall; exclamations and wh-questions are not checked. The pitch range in semitones (under 3 sounds flat) counts as well.
+- **s and š:** each hissing stretch gets its spectral centroid (`fricatives`): about 6–9 kHz for s, z and c, 2.5–4.5 kHz for š, ž and č. In a pair ("sál – šál") the strongest stretches are matched to the two words and the score is the contrast, the s centroid over the š centroid (1.45 or more is clear). Sentences compare the s group with the š group. Slovak s – z pairs compare the voicing under the hiss instead. A text with only s-type sounds checks the centroid itself, at half weight.
+- **Pauses:** one per comma or full stop, none over 1.6 s.
 
-The parts are weighted by the lesson's focus into a score from 0 to 100%, 1–3 stars (55%, 75%, 90%) and one tip. Tongue twisters count speed only once the words are right.
+The lesson's focus parts weigh 0.4 each, words 0.35 and the rest 0.05–0.15, into a score from 0 to 100% and 1–3 stars (55%, 75%, 90%). Each part has a verdict in plain words ("Ending: faded (−8 dB)", "The question didn't rise at the end"). The tip names a missed or misheard word first, with the minimal pair's tip, then the weakest focus part, then the weakest other part. Tongue twisters count speed only once the words are right.
 
-Limits: syllable counts from loudness peaks miss syllables in very fast or soft speech, the sibilant check suffers when the phone's voice processing cuts high frequencies, and word checks depend on the browser's recogniser. The score is a coach's estimate, not a speech assessment.
+Checked against macOS's Slovak voice Laura: "sál – šál" and "koza – koža" score their contrast in full, while "sál – sál" and "šál – šál" score none. Limits: the centroids suffer when the phone's voice processing cuts high frequencies, English yes/no questions do not always rise, and word checks depend on the browser's recogniser. The score is a coach's estimate, not a speech assessment.
 
 ## Sync between devices
 

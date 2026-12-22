@@ -1,9 +1,12 @@
 import '../bird/mascot.js';
-import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled } from './engine.js';
+import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
 import { measure, compare, scoreTake, syllables, stars as starsOf } from './speech.js';
-import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, READINGS, TW_LEVELS, twKey, twLevel } from './course.js';
+import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel } from './course.js';
 import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
+import { mouthSvg } from './mouth.js';
+import { pacer, breathMeter, isBreathStep } from './pace.js';
+import { soundsCard } from './skills.js';
 
 translatePage();
 document.title = t('Kiko Talk');
@@ -35,14 +38,18 @@ const lessonTitle = (l) => `${l.id.split(':')[1]} ${l.title}`;
 
 // ---------- feedback ----------
 const tally = (k, n = 1) => { const d = day(stats); d[k] = (d[k] ?? 0) + n; };
-let toastQ = Promise.resolve();
+let toastQ = Promise.resolve(), toastGen = 0;
 function toast(text) {
+  const gen = toastGen;
   toastQ = toastQ.then(() => new Promise((done) => {
+    if (gen !== toastGen) { done(); return; }
     const el = h('div', { className: 'toast' }, text);
     $('#toasts').append(el);
     setTimeout(() => { el.remove(); done(); }, 2200);
   }));
 }
+// A toast belongs to the screen that raised it: drop shown and queued ones when the screen changes.
+const clearToasts = () => { toastGen++; $('#toasts').replaceChildren(); };
 function confetti() {
   for (let i = 0; i < 40; i++) {
     const c = h('i', { className: 'cf' });
@@ -85,15 +92,22 @@ function act({ title, step = '', text = '', progress = null }) {
   $('#actStep').textContent = step;
   $('#actText').textContent = text;
   $('#actBar').style.width = progress === null ? '0' : `${progress * 100}%`;
-  for (const id of ['#actBig', '#actTimer', '#actStage', '#actResult', '#actBtns']) $(id).replaceChildren();
+  for (const id of ['#actBig', '#actHow', '#actTimer', '#actStage', '#actResult', '#actBtns']) $(id).replaceChildren();
+  $('#actHow').hidden = true;
+  $('#act').classList.remove('done');
+  if (bird().getAttribute('size') !== '150') bird().setAttribute('size', '150');
   bird().setAttribute('mood', 'idle');
+  bird().say('', 0); // last screen's line must not hang over this one
 }
-// Shows buttons and resolves with the index of the one tapped.
-const buttons = (...labels) => new Promise((r) => $('#actBtns').replaceChildren(
-  ...labels.map((l, i) => h('button', { className: i ? '' : 'go', onclick: () => r(i) }, l))));
+// Shows buttons and resolves with the id of the one tapped. opts: [{ id, label, go, sm }].
+const choose = (opts) => new Promise((r) => $('#actBtns').replaceChildren(
+  ...opts.map((o) => h('button', { className: [o.go ? 'go' : '', o.sm ? 'sm' : ''].join(' ').trim(), onclick: () => r(o.id) }, o.label))));
+// Shows buttons and resolves with the index of the one tapped; the first is the main one.
+const buttons = (...labels) => choose(labels.map((label, i) => ({ id: i, label, go: !i })));
 
 async function run(flow) {
   cancel();
+  clearToasts();
   const tok = token();
   $('#act').hidden = false;
   $('#act').scrollTop = 0;
@@ -107,6 +121,7 @@ async function run(flow) {
 }
 function closeAct() {
   cancel();
+  clearToasts();
   listening = false;
   $('#act').hidden = true;
   persist();
@@ -121,27 +136,80 @@ function showTarget(text, reps = 1) {
   text.split(/(\s+)/).forEach((part) => box.append(/\S/.test(part) && /[\p{L}\p{N}]/u.test(part) ? h('span', { className: 'w' }, part) : part));
   $('#actBig').replaceChildren(box, ...(reps > 1 ? [h('div', { className: 'reps' }, tn(reps, '{n} time in a row', '{n} times in a row'))] : []));
 }
-function colourWords(per) {
-  $('#actBig').querySelectorAll('.w').forEach((el, i) => {
-    const v = per[i] ?? 0;
+// Colours each word; tapping a word that wasn't right shows what the recogniser heard instead.
+function colourWords(box, cmp, out) {
+  box.querySelectorAll('.w').forEach((el, i) => {
+    const v = cmp.per[i] ?? 0;
     el.classList.add(v >= 0.99 ? 'hit' : v >= 0.5 ? 'near' : 'miss');
+    if (v >= 0.99) return;
+    el.onclick = () => {
+      const heard = cmp.heard?.[i];
+      out.textContent = heard ? t('{word}: heard “{heard}”', { word: el.textContent, heard }) : t('{word}: not heard', { word: el.textContent });
+    };
   });
 }
 
 // The model: Kiko says it with the device's voice for the course language, if it has one.
-async function model(g, text, rate) {
+const SLOW = 0.6;
+const modelRate = (rate) => (rate ? Math.min(1.3, Math.max(0.7, rate / 4.5)) : 0.95);
+// Minimal pairs ("ship – sheep") are said word by word with a gap, so the contrast is audible.
+const pieces = (text) => { const p = text.split(/\s+[–-]\s+/); return p.length > 1 && p.every((x) => x.split(/\s+/).length <= 2) ? p : [text]; };
+async function sayModel(text, voiceRate, alive = () => true) {
+  let ok = true;
+  for (const [i, p] of pieces(text).entries()) {
+    if (i) await sleep(0.7);
+    if (!alive()) return ok;
+    ok = (await speak(p, COURSE.tts, voiceRate)) && ok;
+  }
+  return ok;
+}
+async function model(g, text, rate, voiceRate = modelRate(rate)) {
   if (!voiceFor(COURSE.tts)) return false;
   mood('talk');
-  const ok = await g(speak(text, COURSE.tts, rate ? Math.min(1.3, Math.max(0.7, rate / 4.5)) : 0.95));
+  const unpace = rate ? pacer($('#actBig'), text, rate, COURSE.lang) : null; // the target pace, whatever the voice's speed
+  const tok = token();
+  let ok;
+  try { ok = await g(sayModel(text, voiceRate, () => tok === token())); } finally { unpace?.(); }
   mood('idle');
   return ok;
 }
+// Playback on the result screen runs outside the flow: a newer tap or leaving the screen stops it.
+let playGen = 0;
+const stopPlay = () => { playGen++; hush(); };
+function playRow(text, goal, take) {
+  const voice = !!voiceFor(COURSE.tts), row = h('div', { className: 'row playrow' });
+  const add = (label, fn) => row.append(h('button', { onclick: async () => {
+    stopPlay();
+    const n = playGen, alive = () => n === playGen;
+    await fn(alive);
+    if (alive()) bird().setAttribute('mood', 'idle');
+  } }, label));
+  const me = () => playSamples(take.samples, take.sr);
+  const kiko = (rate) => (alive) => { bird().setAttribute('mood', 'talk'); return sayModel(text, rate, alive); };
+  if (take?.samples?.length) add(t('▶ Me'), me);
+  if (voice && text) {
+    add(t('▶ Kiko'), kiko(modelRate(goal.rate)));
+    add(t('🐢 Slow'), kiko(SLOW));
+    if (take?.samples?.length) add(t('▶ Kiko, then me'), async (alive) => { await kiko(modelRate(goal.rate))(alive); await sleep(0.4); if (alive()) await me(); });
+  }
+  return row;
+}
 
-// Records one take: stops on Done, at the time limit, or after 1.4 s of quiet once speech was heard.
-async function capture(g, { text = '', reps = 1, maxSec = null }) {
-  const live = h('div', { className: 'live' }), bar = h('i'), said = h('p', {}, t('Microphone warming up…'));
-  live.append(h('div', { className: 'meter' }, bar), said);
+// The loudness the meter marks as good, in dBFS. Below QUIET_DB the on-device measures get unreliable;
+// above the band the phone's mic starts to clip.
+const QUIET_DB = -45, GOOD_DB = [-35, -12];
+const meterPos = (db) => Math.max(0, Math.min(100, ((db + 70) / 60) * 100));
+const levelWord = (db) => (db < QUIET_DB ? ['bad', t('Too quiet: come closer')] : db < GOOD_DB[0] ? ['meh', t('A little louder')]
+  : db > GOOD_DB[1] ? ['meh', t('Too loud: move back a little')] : ['ok', t('Good level')]);
+
+// Records one take: stops on Stop, at the time limit, or after 1.4 s of quiet once speech was heard.
+async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
+  const bar = h('i'), band = h('span', { className: 'band', style: `left:${meterPos(GOOD_DB[0])}%;width:${meterPos(GOOD_DB[1]) - meterPos(GOOD_DB[0])}%` });
+  const lvl = h('small', { className: 'lvl' }), left = h('small', { className: 'left' }), said = h('p', {}, t('Getting the microphone ready…'));
+  const note = h('small', { className: 'small' }, t('It stops by itself when you go quiet.'));
+  const live = h('div', { className: 'live' }, h('div', { className: 'meter' }, band, bar), h('div', { className: 'split meta' }, lvl, left), said, note);
   $('#actStage').replaceChildren(live);
+  live.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // the how-to card can push the meter under the buttons
   if (!eng.mic) said.textContent = t('Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.', { error: eng.error || t('not allowed') });
   if (warming()) await g(micReady());
   said.textContent = t('Speak now…');
@@ -151,21 +219,28 @@ async function capture(g, { text = '', reps = 1, maxSec = null }) {
   bird().setAttribute('mood', 'talk');
   let stop;
   const stopped = new Promise((r) => { stop = r; });
-  $('#actBtns').replaceChildren(h('button', { className: 'go', onclick: () => stop() }, t('Done')));
+  $('#actBtns').replaceChildren(h('button', { className: 'go', onclick: () => stop() }, t('■ Stop')));
   const t0 = performance.now();
-  let floor = 0, heard = 0, quiet = 0, last = t0;
+  let floor = 0, heard = 0, quiet = 0, last = t0, peak = -100, shown = -1, unpace = null;
   const watch = () => {
     const now = performance.now(), dt = (now - last) / 1000, db = levelDb();
     last = now;
     floor = floor === 0 ? db : Math.min(floor + dt * 2, db); // slowly rising minimum: the room's noise
     const loud = db > Math.max(-55, floor + 12);
-    bar.style.width = `${Math.max(0, Math.min(100, ((db + 70) / 60) * 100))}%`;
+    bar.style.width = `${meterPos(db)}%`;
     bar.classList.toggle('on', loud);
     if (loud) { heard += dt; quiet = 0; } else quiet += dt;
+    // The pace guide starts with the voice, so a slow start doesn't leave the learner behind it.
+    if (loud && rate && !unpace) unpace = pacer($('#actBig'), Array(reps).fill(text).join(' '), rate, COURSE.lang);
+    // The level verdict follows a slowly falling peak, so it doesn't flicker in the gaps between words.
+    peak = Math.max(db, peak - dt * 20);
+    if (heard > 0.2) { const [cls, word] = levelWord(peak); lvl.className = `lvl ${cls}`; lvl.textContent = word; }
+    const sec = Math.max(0, Math.ceil(limit - (now - t0) / 1000));
+    if (sec !== shown) { shown = sec; left.textContent = t('{n} s left', { n: sec }); }
     if ((heard > 0.4 && quiet > 1.4) || now - t0 > limit * 1000) stop();
   };
   eng.onFrame.add(watch);
-  try { await g(stopped); } finally { eng.onFrame.delete(watch); listening = false; }
+  try { await g(stopped); } finally { eng.onFrame.delete(watch); listening = false; unpace?.(); }
   bird().setAttribute('mood', 'think');
   said.className = '';
   said.textContent = t('Listening back…');
@@ -181,64 +256,146 @@ function scoreIt(item, goal, { samples, sr, transcript }) {
   const focus = new Set(goal.focus ?? []);
   const m = measure(samples, sr, { pitch: true, sib: focus.has('sib') });
   // An empty transcript with clear sound means the recogniser failed, not the speaker.
-  const cmp = transcript === null || (transcript === '' && m.voiced) ? null : compare(item.text, transcript, { reps: goal.reps ?? 1, alts: item.alts ?? {} });
-  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp });
-  recordTake(stats, { score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? m.rate : null, hits: cmp?.hits ?? 0 });
+  // Nothing voiced: no words to check, so none turn red. An empty transcript with clear sound means
+  // the recogniser failed, not the speaker.
+  const cmp = !m.voiced || transcript === null || transcript === '' ? null : compare(item.text, transcript, { reps: goal.reps ?? 1, alts: item.alts ?? {} });
+  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp, ctx: { pairTip: item.tip } });
+  recordTake(stats, { score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? res.rate : null, hits: cmp?.hits ?? 0, skill: goal.skill });
   // A tongue twister counts for the speed badge once its words were right.
-  if (goal.need && m.rate && res.stars && (!cmp || cmp.accuracy >= 0.8)) stats.fast = Math.max(stats.fast, Math.floor(m.rate * 10) / 10);
+  if (goal.need && res.rate && res.stars && (!cmp || cmp.accuracy >= 0.8)) stats.fast = Math.max(stats.fast, Math.floor(res.rate * 10) / 10);
   return { ...res, m, cmp, transcript };
 }
 
-const tipText = (tip) => (tip.n !== undefined ? tn(tip.n, tip.one, tip.key, { n: num(tip.n, Number.isInteger(tip.n) ? 0 : 1) }) : t(tip.key));
+const tipLine = (tip) => h('div', { className: 'tipline' }, tipText(tip), ...(tip.extra ? [h('small', { lang: COURSE.lang }, tip.extra)] : []));
+const tipText = (tip) => (tip.n !== undefined ? tn(tip.n, tip.one, tip.key, { ...fmtVars(tip.vars), n: num(tip.n, Number.isInteger(tip.n) ? 0 : 1) }) : t(tip.key, fmtVars(tip.vars)));
 const starRow = (n, cls = '') => h('div', { className: `stars ${cls}` }, ...[1, 2, 3].map((i) => h('span', { className: i <= n ? 'on' : '', style: `animation-delay:${i * 0.2}s` }, '★')));
 
-function showTake(res, goal, text) {
-  if (res.cmp) colourWords(res.cmp.per);
-  const m = res.m, parts = [];
-  const part = (label, value, ok) => parts.push(h('div', { className: ok ? '' : 'bad' }, label, h('b', {}, value)));
+const partName = (k) => ({ words: t('Words'), syl: t('Syllables'), tempo: t('Tempo'), end: t('Ending'), loud: t('Loudness'), pitch: t('Melody'), sib: t('Hiss'), pause: t('Pauses'), intonation: t('Intonation'), length: t('Length') })[k] ?? k;
+const partVal = (v) => (typeof v === 'number' ? v : v?.score ?? v?.value ?? null);
+// What a take is scored on most: the lesson's focus, the target tempo, and words for tongue twisters.
+function focusOf(goal) {
+  const f = new Set(goal.focus ?? []);
+  if (goal.rate) f.add('tempo');
+  if (goal.need) f.add('words');
+  if (!f.size) { f.add(asrOn() ? 'words' : 'length'); f.add('end'); }
+  return f;
+}
+
+// The lesson's how-to stays on screen for every take, so each try has something to aim at.
+// coach: a lesson or a pair set ({ desc, how: { place, feel, listen, mistake }, mouth }).
+function showHow(coach, goal, item) {
+  const box = $('#actHow'), how = coach?.how ?? {}, tip = item?.tip;
+  const p = (icon, text) => (text ? h('p', {}, h('span', { 'aria-hidden': 'true' }, `${icon} `), text) : null);
+  const more = how.feel || how.mistake ? h('details', {}, h('summary', {}, t('More')), p('✋', how.feel), p('⚠️', how.mistake)) : null;
+  box.lang = COURSE.lang;
+  box.replaceChildren(...[
+    coach?.desc ? h('b', {}, coach.desc) : null,
+    p('👄', how.place), p('👂', how.listen), p('💡', tip), more,
+    h('div', { className: 'scored' }, h('small', {}, t('Scored on')), ...[...focusOf(goal)].map((k) => h('span', { className: 'chip' }, partName(k)))),
+  ].filter(Boolean));
+  // mouth.js draws the mouth position for coach.mouth into this box.
+  box.dataset.mouth = coach?.mouth ?? '';
+  box.insertAdjacentHTML('afterbegin', mouthSvg(coach?.mouth, how.place ?? coach?.desc ?? ''));
+  box.hidden = false;
+}
+
+// Numbers in the course's style: 4.1 -> "4,1" in Slovak, whole numbers as they are.
+const fmtVars = (vars = {}) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'number' ? num(v, Number.isInteger(v) ? 0 : 1) : v]));
+// A plain verdict per part: speech.js's own when it gives one, else good or not from the part score.
+function verdictOf(res, k) {
+  const v = res.verdicts?.[k] ?? res.parts[k]?.verdict;
+  if (v) return { ok: v.ok, text: t(v.key, fmtVars(v.vars)) }; // its key names the part
+  const x = partVal(res.parts[k]);
+  return { ok: x === null ? null : x >= 0.85, text: x === null ? '–' : x >= 0.85 ? t('good') : t('needs work'), own: true };
+}
+
+// The result of one take, top to bottom: score, one fix, the words, playback, then plain verdicts.
+function showTake(res, goal, item, take) {
+  const m = res.m, focus = focusOf(goal), box = $('#actBig').querySelector('.target'), heardOut = h('p', { className: 'small heardword' });
+  // A smaller Kiko on the result, so score, fix, words and verdicts fit above the buttons on a phone.
+  $('#act').classList.add('done');
+  bird().setAttribute('size', '100');
+  box.classList.toggle('long', item.text.length > 60);
+  $('#actText').textContent = '';
+  $('#actHow').hidden = true;
+  if (res.cmp) colourWords(box, res.cmp, heardOut);
+  const misses = box.querySelectorAll('.w.miss, .w.near').length;
+  if (misses && res.cmp) heardOut.textContent = t('Tap a coloured word to see what was heard.');
+  // Only what this take is about: the focus parts, and any part that failed. A focus part shows even
+  // at zero (no pauses made is still a verdict on pauses).
+  const failed = (k) => verdictOf(res, k).ok === false;
+  const isFocus = (k) => (res.focus?.length ? res.focus.includes(k) : focus.has(k));
+  const keys = Object.keys(res.parts).filter((k) => isFocus(k) || failed(k));
+  const rows = keys.map((k) => {
+    const v = verdictOf(res, k);
+    return h('div', { className: `verdict ${v.ok === true ? 'ok' : v.ok === false ? 'bad' : ''}` },
+      h('span', { 'aria-hidden': 'true' }, v.ok === true ? '✓' : v.ok === false ? '✗' : '•'), v.own ? h('b', {}, partName(k)) : null, h('span', {}, v.text));
+  });
+  const raw = [];
+  const part = (label, value, ok) => raw.push(h('div', { className: ok ? '' : 'bad' }, label, h('b', {}, value)));
+  const okPart = (k) => !(k in res.parts) || !failed(k);
   if (m.voiced) {
-    if (res.cmp) part(t('Words'), pct(res.cmp.accuracy), res.parts.words >= 0.85);
-    part(t('Syllables'), `${m.syl} / ${syllables(text, COURSE.lang) * (goal.reps ?? 1)}`, res.parts.syl >= 0.85);
-    if (m.rate) part(goal.rate ? t('Tempo (target {n})', { n: num(goal.rate, 1) }) : t('Tempo'), t('{n} syl/s', { n: num(m.rate, 1) }), res.parts.tempo === undefined || res.parts.tempo >= 0.85);
-    part(t('Ending'), m.drop > 1 ? `−${num(m.drop, 0)} dB` : t('steady'), res.parts.end >= 0.85);
-    part(t('Loudness'), `${num(m.db, 0)} dBFS`, res.parts.loud >= 0.85);
-    if (m.pitchSt !== null) part(t('Melody'), t('{n} semitones', { n: num(m.pitchSt, 1) }), res.parts.pitch === undefined || res.parts.pitch >= 0.85);
-    if (m.sib !== null) part(t('Hiss'), pct(m.sib), res.parts.sib === undefined || res.parts.sib >= 0.85);
-    if (m.pauses.length) part(t('Pauses'), String(m.pauses.length), res.parts.pause === undefined || res.parts.pause >= 0.85);
+    if (res.cmp) part(t('Words'), pct(res.cmp.accuracy), okPart('words'));
+    // m.syl and m.rate count level peaks, only a hint: the tempo shown is speech.js's, from the text.
+    const rate = res.rate;
+    if (rate) part(goal.rate ? t('Tempo (target {n})', { n: num(goal.rate, 1) }) : t('Tempo'), t('{n} syl/s', { n: num(rate, 1) }), okPart('tempo'));
+    part(t('Ending'), m.drop > 1 ? `−${num(m.drop, 0)} dB` : t('steady'), okPart('end'));
+    part(t('Loudness'), `${num(m.db, 0)} dBFS`, okPart('loud'));
+    if (m.pitchSt !== null) part(t('Melody'), t('{n} semitones', { n: num(m.pitchSt, 1) }), okPart('pitch'));
+    if (m.sib !== null) part(t('Hiss'), pct(m.sib), okPart('sib'));
+    if (m.pauses.length || focus.has('pause')) part(t('Pauses'), String(m.pauses.length), okPart('pause'));
   }
-  $('#actStage').replaceChildren(
-    ...(res.transcript ? [h('div', { className: 'live' }, h('p', { className: 'heard' }, quote(res.transcript)))] : []),
-  );
+  const notes = [];
+  if (m.voiced && asrOn() && !res.cmp) notes.push(t("The word check didn't work this time: this score comes from the sound alone."));
+  if (!asrOn()) notes.push(t('Speech recognition is off: the score comes from the measures on this device.'));
+  $('#actStage').replaceChildren();
   $('#actResult').replaceChildren(
-    starRow(res.stars, 'sm'),
-    h('div', { className: 'huge' }, pct(res.score)),
-    h('div', { className: 'tipline' }, tipText(res.tip)),
-    h('div', { className: 'parts' }, ...parts),
-    ...(asrOn() ? [] : [h('p', { className: 'small' }, t('Speech recognition is off: the score comes from the measures on this device.'))]),
+    h('div', { className: 'scoreline' }, starRow(res.stars, 'sm'), h('b', { className: 'score' }, pct(res.score))),
+    tipLine(res.tip),
+    box, heardOut,
+    playRow(item.text, goal, take),
+    ...(rows.length ? [h('div', { className: 'verdicts' }, ...rows)] : []),
+    ...notes.map((n) => h('p', { className: 'small' }, n)),
+    ...(raw.length || res.transcript ? [h('details', { className: 'nums' }, h('summary', {}, t('Details')),
+      ...(res.transcript ? [h('p', { className: 'heard' }, t('Heard: {text}', { text: quote(res.transcript) }))] : []),
+      h('div', { className: 'parts' }, ...raw))] : []),
   );
-  mood(res.stars >= 2 ? 'happy' : res.stars ? 'idle' : 'sad', t(res.stars === 3 ? 'Crystal clear!' : res.stars ? 'Good, once more?' : "Let's try again!"));
-  if (res.stars === 3) bird().play('cheer');
+  $('#actBig').replaceChildren();
+  // Kiko's line must agree with the tip: praise only when no part needs work.
+  const clean = m.voiced && !Object.keys(res.parts).some(failed);
+  mood(res.stars >= 2 ? 'happy' : res.stars ? 'idle' : 'sad',
+    t(!m.voiced ? "I couldn't hear you." : clean && res.stars === 3 ? 'Crystal clear!' : res.stars >= 2 ? 'Good! One thing to polish.' : res.stars ? 'Good, once more?' : "Let's try again!"));
+  if (res.stars === 3 && clean) bird().play('cheer');
 }
 
 // One item from start to a kept take: model, speak, result, then go on or try again.
-// Returns the result, or null when skipped.
-async function takeItem(g, item, { title, step, progress, goal = {}, text }) {
+// coach: the how-to to keep on screen. onScored(res) books each take before its result shows.
+// after(res): the result's buttons as [{ id, label, go }]; 'again' records once more.
+// Returns the result with the chosen button's id as choice, or null when skipped.
+async function takeItem(g, item, { title, step, progress, goal = {}, text, coach = null, onScored = null, after = null }) {
   goal = goalFor(goal);
   const intro = text ?? (goal.rate ? tn(goal.rate, 'Say it at {n} syllable a second.', 'Say it at {n} syllables a second.', { n: num(goal.rate, Number.isInteger(goal.rate) ? 0 : 1) }) : t('Listen, then say it clearly.'));
   let modelled = false;
+  clearToasts();
   for (;;) {
     act({ title, step, text: intro, progress });
     showTarget(item.text, goal.reps ?? 1);
+    showHow(coach, goal, item);
     if (!modelled) { modelled = true; await model(g, item.text, goal.rate); }
     const voice = !!voiceFor(COURSE.tts);
-    const b = await g(buttons(t('🎙️ Speak'), ...(voice ? [t('▶ Listen')] : []), t('Skip')));
-    if (voice && b === 1) { await model(g, item.text, goal.rate); continue; }
-    if (b > 0) return null;
-    const take = await capture(g, { text: item.text, reps: goal.reps ?? 1 });
+    const b = await g(choose([{ id: 'speak', label: t('🎙️ Speak'), go: true },
+      ...(voice ? [{ id: 'listen', label: t('▶ Listen') }, { id: 'slow', label: t('🐢 Slow'), sm: true }] : []), { id: 'skip', label: t('Skip'), sm: true }]));
+    if (b === 'listen') { await model(g, item.text, goal.rate); continue; }
+    if (b === 'slow') { await model(g, item.text, goal.rate, SLOW); continue; }
+    if (b === 'skip') return null;
+    const take = await capture(g, { text: item.text, reps: goal.reps ?? 1, rate: goal.rate });
     const res = scoreIt(item, goal, take);
-    showTake(res, goal, item.text);
     persist();
-    if (await g(buttons(t('Next'), t('Try again'))) === 0) return res;
+    onScored?.(res);
+    showTake(res, goal, item, take);
+    const c = await g(choose(after ? after(res) : [{ id: 'next', label: t('Next'), go: res.stars > 0 }, { id: 'again', label: t('Try again'), go: !res.stars }]));
+    stopPlay();
+    if (c !== 'again') return { ...res, choice: c };
   }
 }
 
@@ -258,13 +415,14 @@ function showResult(title, res, extra = '') {
   act({ title, progress: 1 });
   $('#actResult').append(
     starRow(res.stars),
-    h('div', { className: 'huge' }, pct(res.score)),
+    // A warm-up isn't measured, so it shows as done rather than as a percentage.
+    res.warm ? h('p', {}, t('Warm-up done: your mouth is ready to speak.')) : h('div', { className: 'huge' }, pct(res.score)),
     h('p', {}, [extra, res.stars ? '' : t('55% earns a star. Try again!')].filter(Boolean).join(' ')),
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
   if (res.stars) confetti();
-  mood(res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nicely spoken!' : "Let's try again!"));
+  mood(res.stars ? 'happy' : 'sad', t(res.warm ? 'Warmed up!' : res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nicely spoken!' : "Let's try again!"));
   if (res.stars) bird().play(res.stars === 3 ? 'cheer' : 'hop');
 }
 
@@ -274,29 +432,41 @@ async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) 
     act({ title, step: `${i + 1}/${steps.length}`, text: '', progress: progressOf(i) });
     $('#actBig').replaceChildren(h('div', { className: 'target', lang: COURSE.lang }, s.text));
     mood('happy');
+    // A step can change while the eyes are off the screen (mid-yawn, eyes closed): beep, buzz and say it.
+    beep();
+    navigator.vibrate?.(80);
+    speak(s.text, COURSE.tts);
     let over = false;
+    // A breath step times the hiss from the microphone, and its timer waits while the hiss lasts.
+    const br = isBreathStep(s) ? breathMeter($('#actStage'), eng, levelDb, day(stats).mpt ?? 0) : null;
     const skip = buttons(t('Next'));
     const timer = (async () => {
-      for (let left = s.sec; left > 0 && !over; left--) {
-        $('#actTimer').textContent = `${left} s`;
+      for (let left = s.sec; (left > 0 || br?.busy()) && !over; left--) {
+        $('#actTimer').textContent = `${Math.max(0, left)} s`;
         if (left % 3 === 0 || left === s.sec) bird().play(s.move);
         await sleep(1);
       }
     })();
-    await g(Promise.race([skip, timer]));
-    over = true;
+    try { await g(Promise.race([skip, timer])); } finally {
+      over = true;
+      const sec = br?.stop();
+      if (sec) day(stats).mpt = Math.max(day(stats).mpt ?? 0, sec); // best breath of the day, merged as a maximum
+    }
   }
   tally('warm');
 }
 
+const WARM_SCORE = 0.55; // exactly one star
 async function lessonFlow(g, lesson) {
   if (lesson.kind === 'warm') {
     await warmSteps(g, lesson.items, lessonTitle(lesson));
-    return finish(lesson.id, 1, { course: true });
+    // Nothing in a warm-up is measured, so it can't earn 2 or 3 stars for quality. Doing it earns the
+    // one star that opens the next lesson.
+    return { ...finish(lesson.id, WARM_SCORE, { course: true }), warm: true };
   }
   const scores = [];
   for (const [i, item] of lesson.items.entries()) {
-    const r = await takeItem(g, item, { title: lessonTitle(lesson), step: `${i + 1}/${lesson.items.length}`, progress: i / lesson.items.length, goal: lesson.goal });
+    const r = await takeItem(g, item, { title: lessonTitle(lesson), step: `${i + 1}/${lesson.items.length}`, progress: i / lesson.items.length, goal: { ...lesson.goal, skill: lesson.id }, coach: lesson });
     if (r) scores.push(r.score);
   }
   if (lesson.kind === 'twister' && scores.length) tally('tw');
@@ -339,13 +509,16 @@ function todaySession() {
     for (const s of plan) {
       if (s.kind === 'warm') { await warmSteps(g, s.steps, `${title} · ${t('Warm-up')}`, (i) => (k + i / s.steps.length) / total); k++; continue; }
       const items = s.kind === 'drill' ? s.items : s.kind === 'twister' ? [{ text: s.tw.text, alts: s.tw.alts }] : [{ text: s.reading.text }];
-      const goal = s.kind === 'drill' ? s.lesson.goal : s.kind === 'twister' ? { rate: s.rate, mode: 'min', need: 0.7 } : { rate: s.reading.rate, mode: 'band', focus: ['pause', 'end'] };
+      const goal = s.kind === 'drill' ? { ...s.lesson.goal, skill: s.lesson.id } : s.kind === 'twister' ? { rate: s.rate, mode: 'min', need: 0.7 } : { rate: s.reading.rate, mode: 'band', focus: ['pause', 'end'] };
       for (const item of items) {
-        const r = await takeItem(g, item, { title: `${title} · ${planName(s)}`, step: `${k + 1}/${total}`, progress: prog(), goal });
+        // XP is booked when a take is scored, so a level-up toast shows on its result; a retry only
+        // tops it up to the best take's worth.
+        let paid = 0;
+        const onScored = (r) => { const due = Math.round(r.score * 15); if (due > paid) { xp += gain(due - paid); paid = due; } };
+        const r = await takeItem(g, item, { title: `${title} · ${planName(s)}`, step: `${k + 1}/${total}`, progress: prog(), goal, coach: s.kind === 'drill' ? s.lesson : null, onScored });
         k++;
         if (!r) continue;
         scores.push(r.score);
-        xp += gain(Math.round(r.score * 15));
         if (s.kind === 'twister') {
           tally('tw');
           const key = twKey(lang, s.tw.id), lv = TW_LEVELS.indexOf(s.rate), rec = stats.lessons[key] ?? {};
@@ -377,29 +550,33 @@ function openTwister(tw, level) {
   run(async (g) => {
     for (;;) {
       const rate = TW_LEVELS[level], goal = { rate, mode: 'min', need: 0.7 };
-      const r = await takeItem(g, { text: tw.text, alts: tw.alts }, { title: t('Tongue twister'), step: tn(rate, '{n} syllable/s', '{n} syllables/s'), goal });
-      if (!r) return;
-      tally('tw');
-      const key = twKey(lang, tw.id), rec = stats.lessons[key] ?? {};
-      stats.lessons[key] = { ...rec, [`l${level}`]: Math.max(rec[`l${level}`] ?? 0, r.stars) };
-      gain(Math.round(r.score * 20));
-      checkBadges();
-      persist();
-      const up = r.stars && level < TW_LEVELS.length - 1;
-      const b = await g(buttons(...(up ? [tn(TW_LEVELS[level + 1], 'Faster: {n} syllable/s', 'Faster: {n} syllables/s')] : []), t('Again'), t('Done')));
-      const c = up ? b : b + 1;
-      if (c === 2) return;
-      if (c === 0) level++;
+      // Every take is booked; the result shows one row: faster (once it earned a star), again, done.
+      const onScored = (r) => {
+        tally('tw');
+        const key = twKey(lang, tw.id), rec = stats.lessons[key] ?? {};
+        stats.lessons[key] = { ...rec, [`l${level}`]: Math.max(rec[`l${level}`] ?? 0, r.stars) };
+        gain(Math.round(r.score * 20));
+        checkBadges();
+        persist();
+      };
+      const after = (r) => {
+        const up = r.stars > 0 && level < TW_LEVELS.length - 1;
+        return [...(up ? [{ id: 'up', label: tn(TW_LEVELS[level + 1], 'Faster: {n} syllable/s', 'Faster: {n} syllables/s'), go: true }] : []),
+          { id: 'again', label: t('Again'), go: !r.stars }, { id: 'done', label: t('Done'), go: r.stars > 0 && !up }];
+      };
+      const r = await takeItem(g, { text: tw.text, alts: tw.alts }, { title: t('Tongue twister'), step: tn(rate, '{n} syllable/s', '{n} syllables/s'), goal, onScored, after });
+      if (!r || r.choice === 'done') return;
+      level++;
     }
   });
 }
 
 // A practice set: a list of items scored one by one and booked under id.
-function openSet(id, title, items, goal = {}) {
+function openSet(id, title, items, goal = {}, coach = null) {
   run(async (g) => {
     const scores = [];
     for (const [i, item] of items.entries()) {
-      const r = await takeItem(g, item, { title, step: `${i + 1}/${items.length}`, progress: i / items.length, goal });
+      const r = await takeItem(g, item, { title, step: `${i + 1}/${items.length}`, progress: i / items.length, goal, coach });
       if (r) scores.push(r.score);
     }
     if (!scores.length) return;
@@ -415,13 +592,21 @@ function micCheck() {
     const take = await capture(g, { maxSec: 10 });
     const m = measure(take.samples, take.sr, { pitch: true, sib: true });
     const row = (label, v) => h('div', {}, label, h('b', {}, v));
-    $('#actStage').replaceChildren(...(take.transcript ? [h('div', { className: 'live' }, h('p', { className: 'heard' }, quote(take.transcript)))] : []));
-    $('#actResult').replaceChildren(m.voiced
-      ? h('div', { className: 'parts' }, row(t('Loudness'), `${num(m.db, 0)} dBFS`), row(t('Tempo'), m.rate ? t('{n} syl/s', { n: num(m.rate, 1) }) : '–'),
+    // The verdict comes first; the numbers are for the curious.
+    const [cls, verdict] = !m.voiced || m.db < QUIET_DB ? ['bad', t('Too quiet: come closer and speak up.')]
+      : m.db > GOOD_DB[1] ? ['meh', t('Very loud: move back a little.')] : ['ok', t('I can hear you clearly.')];
+    $('#act').classList.add('done');
+    $('#actText').textContent = '';
+    $('#actStage').replaceChildren();
+    $('#actResult').replaceChildren(
+      h('p', { className: `verdictline ${cls}` }, verdict),
+      ...(take.transcript ? [h('p', { className: 'heard' }, t('Heard: {text}', { text: quote(take.transcript) }))] : asrOn() && m.voiced ? [h('p', { className: 'small' }, t("The word check didn't work this time."))] : []),
+      playRow('', {}, take),
+      ...(m.voiced ? [h('details', { className: 'nums' }, h('summary', {}, t('Details')), h('div', { className: 'parts' }, row(t('Loudness'), `${num(m.db, 0)} dBFS`), row(t('Tempo'), m.rate ? t('{n} syl/s', { n: num(m.rate, 1) }) : '–'),
         row(t('Melody'), m.pitchSt === null ? '–' : t('{n} semitones', { n: num(m.pitchSt, 1) })), row(t('Hiss'), m.sib === null ? '–' : pct(m.sib)),
-        row(t('Recording'), `${num(take.samples.length / take.sr, 1)} s · ${num(take.sr / 1000, 1)} kHz`))
-      : h('p', {}, t('Nothing was heard. Speak up, closer to the microphone.')));
-    mood(m.voiced ? 'happy' : 'sad');
+        row(t('Recording'), `${num(take.samples.length / take.sr, 1)} s · ${num(take.sr / 1000, 1)} kHz`)))] : []),
+    );
+    mood(cls === 'ok' ? 'happy' : 'sad', verdict);
     await g(buttons(t('Done')));
   });
 }
@@ -607,7 +792,7 @@ function renderPractice() {
   }));
   $('#pairList').replaceChildren(...PAIRS[lang].map((p) => {
     const id = `pr:${lang}:${p.id}`;
-    return h('button', { className: 'pick', onclick: () => openSet(id, p.title, p.pairs.map((text) => ({ text }))) },
+    return h('button', { className: 'pick', onclick: () => openSet(id, p.title, p.pairs.map((text) => ({ text, tip: pairTip(lang, text) }))) },
       h('span', {}, h('b', { lang: COURSE.lang }, p.title), h('small', { lang: COURSE.lang }, p.pairs.join(' · '))), h('em', {}, starsText(stats.lessons[id]?.stars ?? 0)));
   }));
   $('#readList').replaceChildren(...READINGS[lang].map((r) => {
@@ -672,9 +857,11 @@ function renderProgress() {
   const short = (k) => date(k, { day: 'numeric', month: 'short' });
   const days = Object.entries(stats.days).sort(([a], [b]) => a.localeCompare(b));
   $('#charts').replaceChildren(
+    soundsCard(stats, lang, openLesson),
     lineChart(t('Score'), days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, t("Average score of each day's takes. Higher is better.")),
     lineChart(t('Words right'), days.filter(([, d]) => d.an).map(([k, d]) => ({ label: short(k), v: d.acc / d.an })), pct, t('Share of words the speech recognition understood.')),
     lineChart(t('Tempo'), days.filter(([, d]) => d.rn).map(([k, d]) => ({ label: short(k), v: d.rate / d.rn })), (v) => t('{n} syl/s', { n: num(v, 1) }), t('Average syllables a second, without pauses.')),
+    ...(days.some(([, d]) => d.mpt) ? [lineChart(t('Breath on sss'), days.filter(([, d]) => d.mpt).map(([k, d]) => ({ label: short(k), v: d.mpt })), (v) => `${num(v, 1)} s`, t('Longest breath out on sss each day, in seconds. Longer is better.'))] : []),
   );
   const facts = { streak: st, level: lv.level };
   $('#badges').replaceChildren(...BADGES.map((b) => {

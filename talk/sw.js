@@ -1,12 +1,12 @@
 // Network first so updates arrive at once; the cache keeps the app working offline.
 // Every URL is relative, so the worker serves its own folder (talk/ inside the Kiko site), and it
 // deletes only its own old caches: Kiko Sing's caches on the same origin start with 'sing'.
-const CACHE = 'kiko-talk-v2';
+const CACHE = 'kiko-talk-v3';
 
 // Everything app.html loads (app.js and its imports), plus both landing pages, so one visit is enough to go offline.
 const CORE = [
   'app.html', './', 'index.html', 'sk/', 'sk/index.html', 'manifest.webmanifest',
-  'app.js', 'course.js', 'engine.js', 'game.js', 'i18n.js', 'pitch.js', 'speech.js',
+  'app.js', 'course.js', 'engine.js', 'game.js', 'i18n.js', 'mouth.js', 'pace.js', 'pitch.js', 'skills.js', 'speech.js',
   '../bird/mascot.js', '../bird/mascot2d.js', '../bird/pip-model.js', '../bird/pip3d-anim.js', '../bird/pip3d-model.js',
   '../bird/pip3d-render.js', '../bird/pip3d-rig.js',
   'icon-180.png', 'icon-192.png', 'icon-512.png',

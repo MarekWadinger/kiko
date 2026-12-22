@@ -165,11 +165,53 @@
   .live .meter { position: relative; height: 12px; border-radius: 6px; background: #1c2130; overflow: hidden; }
   .live .meter i { position: absolute; inset: 0 auto 0 0; background: var(--faint); transition: width .06s; }
   .live .meter i.on { background: var(--green); }
+  /* the good loudness band, drawn over the level bar */
+  .live .meter .band { position: absolute; top: 0; bottom: 0; z-index: 1; border-inline: 2px solid var(--fg); background: #ffffff14; }
+  .live .meta { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .live .meta small { font-size: 13px; color: var(--dim); }
+  .lvl.ok, .verdictline.ok { color: var(--green); }
+  .lvl.meh, .verdictline.meh { color: var(--yellow); }
+  .lvl.bad, .verdictline.bad { color: var(--red); }
+  .verdictline { font-size: 22px; font-weight: 750; margin: 8px 0; }
+  .how { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent-2); border-radius: 14px; padding: 10px 14px; margin: 8px 0; font-size: 15px; color: var(--dim); }
+  .how b { display: block; color: var(--fg); font-weight: 650; }
+  .how p { margin: 4px 0 0; }
+  .how details { margin-top: 4px; font-size: 14px; }
+  .how summary { cursor: pointer; color: var(--accent); }
+  .how .scored { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .how .scored small { color: var(--faint); font-size: 12px; }
+  .how .mouth { float: right; width: 104px; height: 104px; margin: 0 0 4px 10px; border-radius: 12px; }
+  .how .scored { clear: both; }
+  .chip { font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--fg); }
   .live p { margin: 8px 0 0; min-height: 1.4em; color: var(--dim); }
   .live .heard { color: var(--fg); font-style: italic; }
   #actBtns { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); z-index: 1; }
   #actBtns:empty { display: none; }
-  #actBtns button { flex: 1; min-width: 120px; padding: 15px; }
+  #actBtns { flex-wrap: wrap; }
+  #actBtns button { flex: 1 1 0; min-width: 0; padding: 15px 8px; white-space: nowrap; }
+  #actBtns button.sm { flex: 0 1 auto; padding: 15px 12px; }
+  /* Three or more choices: the main one gets its own full row, the rest share the next row equally. */
+  #actBtns:has(> button:nth-child(3)) > button:first-child { flex-basis: 100%; }
+  #actBtns:has(> button:nth-child(3)) > button:not(:first-child) { flex: 1 1 0; }
+  /* the result screen: a smaller Kiko and room below for the sticky buttons, so it fits a phone */
+  .act.done .coach { min-height: 0; padding-top: 30px; }
+  #actResult .target.long { font-size: 18px; font-weight: 700; line-height: 1.4; }
+  .act.done .wrap { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  #actResult .target { font-size: clamp(22px, 6vw, 32px); margin: 8px 0 0; }
+  .target .w.miss, .target .w.near { cursor: pointer; }
+  .heardword { min-height: 1.5em; margin: 10px 0 6px; }
+  .tipline small { display: block; margin-top: 6px; color: var(--dim); font-size: 14px; }
+  .scoreline { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .scoreline .score { font-size: 40px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .playrow { justify-content: center; margin: 6px 0; }
+  .playrow button { padding: 8px 12px; font-size: 14px; }
+  .verdicts { text-align: left; margin: 10px 0; }
+  .verdict { display: grid; grid-template-columns: 20px auto 1fr; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--dim); }
+  .verdict b { color: var(--fg); font-weight: 650; }
+  .verdict.ok > span:first-child { color: var(--green); }
+  .verdict.bad > span:first-child { color: var(--red); }
+  details.nums { text-align: left; }
+  details.nums .heard { color: var(--fg); font-style: italic; }
   #actResult { text-align: center; }
   .stars { font-size: 60px; letter-spacing: 8px; color: #2a3040; }
   .stars.sm { font-size: 30px; letter-spacing: 4px; }
@@ -210,7 +252,8 @@
   .badge .bar { display: block; height: 4px; border-radius: 2px; background: #ffffff14; margin-top: 8px; overflow: hidden; }
   .badge .bar span { display: block; height: 100%; background: var(--tier, #7c7cff); }
 
-  #toasts { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; }
+  /* bottom, above the tab bar and the sticky buttons: the top holds the header and Kiko's bubble */
+  #toasts { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
   .toast { background: var(--surface-2); border: 1px solid var(--gold); padding: 11px 18px; border-radius: 14px; z-index: 20; font-weight: 650; animation: pop .4s both; box-shadow: 0 10px 40px #0008; }
   .cf { position: fixed; top: -12px; width: 8px; height: 14px; z-index: 19; animation: fall 2.2s ease-in forwards; pointer-events: none; border-radius: 2px; }
   @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
@@ -337,6 +380,7 @@
     <div class="coach"><kiko-bird id="actBird" size="150" bubble="left"></kiko-bird></div>
     <p id="actText"></p>
     <div id="actBig"></div>
+    <div id="actHow" class="how" hidden></div>
     <div id="actTimer"></div>
     <div id="actStage"></div>
     <div id="actResult"></div>
