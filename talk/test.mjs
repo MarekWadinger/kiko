@@ -888,4 +888,71 @@ await test('every analyzer text has a Slovak translation', () => {
   assert.deepEqual(keys.filter((k) => !(k in SK)), []);
 });
 
+// ---------- warm-up checks ----------
+{
+  const { CHECKS, warmDetector } = await import('./warmcheck.js');
+  // Own noise: the shared rnd() above loses precision in doubles and repeats, which reads as pitch.
+  let ws = 7;
+  const wn = () => ((ws = (Math.imul(ws, 1664525) + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
+  const gen = (sec, f, room = 0.0005) => Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => f(i / SR) + room * wn());
+  const tone = (f0, w) => (t) => { let s = 0; for (let k = 1; k * f0 < 8000; k++) s += w(k * f0, k) * Math.sin(2 * Math.PI * k * f0 * t); return s; };
+  const bump = (f, c, bw) => Math.exp(-(((f - c) / bw) ** 2));
+  const flutter = (t) => (0.5 - 0.5 * Math.cos(2 * Math.PI * 25 * t)) ** 1.5; // deep 25 Hz lip flap
+  const SIG = {
+    trill: (room) => gen(7, (t) => 0.1 * tone(120, (f, k) => 1 / k)(t) * flutter(t), room),
+    hum: (room) => gen(7, tone(150, (f, k) => 0.1 / k ** 2), room),
+    hiss: () => gen(7, () => 0.1 * wn()),
+    aaa: () => gen(7, tone(130, (f) => 0.05 * (0.15 + bump(f, 800, 150) + 0.7 * bump(f, 1200, 150)))),
+    iu: () => gen(7, (t) => (t % 1 < 0.5 ? tone(150, (f) => 0.1 * (bump(f, 300, 150) + 0.3 * bump(f, 2500, 300))) : tone(150, (f) => 0.1 * (bump(f, 300, 150) + 0.5 * bump(f, 700, 150))))(t)),
+    bursts: () => gen(7, (t) => (t % 0.3 < 0.04 ? 0.2 * wn() : 0)),
+    silence: () => gen(7, () => 0),
+  };
+  // Odd chunk sizes, so state must carry across feed() calls.
+  const run = (kind, x) => {
+    const d = warmDetector(kind, SR), sizes = [1000, 2048, 333, 4096];
+    for (let o = 0, j = 0; o < x.length; o += sizes[j++ % 4]) d.feed(x.subarray(o, o + sizes[j % 4]));
+    return d.progress();
+  };
+
+  await test('warm-up checks cover the four kinds and refuse others', () => {
+    assert.deepEqual(CHECKS, ['trill', 'bursts', 'hum', 'vowels']);
+    assert.throws(() => warmDetector('yodel', SR));
+    assert.deepEqual(warmDetector('hum', SR).progress(), { got: 0, need: 6, done: false, live: false });
+  });
+
+  await test('trill: a voiced or breathy 25 Hz flutter counts, steady sounds and speech do not', () => {
+    const p = run('trill', SIG.trill());
+    assert.ok(p.done && p.live && p.got > 6, `voiced trill ${p.got}`);
+    assert.ok(run('trill', gen(7, (t) => 0.2 * wn() * flutter(t))).done, 'unvoiced trill');
+    assert.ok(run('trill', SIG.trill(0.01)).done, 'trill over room noise');
+    for (const k of ['hum', 'hiss', 'aaa', 'silence']) assert.equal(run('trill', SIG[k]()).got, 0, k);
+    assert.ok(run('trill', speech({ sec: 7 })).got < 0.5, 'syllables at 4 Hz are not a trill');
+  });
+
+  await test('bursts: separated pops count once each, steady sound once at most', () => {
+    const p = run('bursts', SIG.bursts());
+    assert.ok(p.got >= 23 && p.got <= 24, `one per burst, ${p.got} of 24`); // the first is already on when the mic opens
+    assert.ok(p.done && p.live && p.need === 8);
+    for (const k of ['hum', 'hiss', 'aaa']) assert.ok(run('bursts', SIG[k]()).got <= 1, k);
+    assert.equal(run('bursts', SIG.silence()).got, 0);
+  });
+
+  await test('hum: a soft pitched "mmm" counts, hiss and open "aaa" do not', () => {
+    const p = run('hum', SIG.hum());
+    assert.ok(p.done && p.live && p.got > 6.5, `hum ${p.got}`);
+    assert.ok(run('hum', SIG.hum(0.01)).done, 'hum over room noise');
+    for (const k of ['hiss', 'aaa', 'bursts', 'silence']) assert.equal(run('hum', SIG[k]()).got, 0, k);
+  });
+
+  await test('vowels: i–u every half second counts switches, a steady hum does not', () => {
+    const p = run('vowels', SIG.iu());
+    assert.equal(p.got, 13); // 14 halves in 7 s, one switch between each pair
+    assert.ok(p.done && p.live);
+    for (const k of ['hum', 'hiss', 'trill', 'silence']) assert.ok(run('vowels', SIG[k]()).got <= 1, k);
+    // A switch needs each vowel held 150 ms: a 50 ms flicker is not one.
+    const flicker = gen(2, (t) => (t % 0.1 < 0.05 ? tone(150, (f) => 0.1 * (bump(f, 300, 150) + 0.3 * bump(f, 2500, 300))) : tone(150, (f) => 0.1 * bump(f, 300, 150)))(t));
+    assert.equal(run('vowels', flicker).got, 0);
+  });
+}
+
 console.log(`${passed} tests passed${process.exitCode ? ', some FAILED' : ''}`);

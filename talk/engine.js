@@ -51,8 +51,15 @@ const WARM_MS = 4500, LIVE_DB = -70, LIVE_MS = 100;
 export const warming = () => !live && performance.now() - openedAt < WARM_MS;
 export const micReady = async () => { while (warming()) await sleep(0.1); };
 
-// The capture: every block of samples goes to the takes being recorded.
-const takes = new Set();
+// The capture: every block of samples goes to the takes being recorded and to the taps.
+const takes = new Set(), taps = new Set();
+// Calls fn with each block of mic samples until the returned unsubscribe, or cancel(), runs.
+export function onSamples(fn) {
+  const off = () => { taps.delete(fn); stoppers.delete(off); };
+  taps.add(fn);
+  stoppers.add(off);
+  return off;
+}
 function connectMic(stream) {
   micSource?.disconnect();
   proc?.disconnect();
@@ -65,7 +72,7 @@ function connectMic(stream) {
   micSource.connect(analyser);
   // ScriptProcessor is deprecated but runs everywhere, Safari included, without a worklet file.
   proc = eng.ctx.createScriptProcessor(4096, 1, 1);
-  proc.onaudioprocess = (e) => { if (takes.size) { const d = new Float32Array(e.inputBuffer.getChannelData(0)); takes.forEach((t) => t.push(d)); } };
+  proc.onaudioprocess = (e) => { if (takes.size || taps.size) { const d = new Float32Array(e.inputBuffer.getChannelData(0)); takes.forEach((t) => t.push(d)); taps.forEach((f) => f(d)); } };
   micSource.connect(proc);
   // Safari can skip nodes that lead nowhere: route both to the speakers at zero volume.
   const mute = eng.ctx.createGain();

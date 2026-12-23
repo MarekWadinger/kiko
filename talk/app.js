@@ -1,11 +1,12 @@
 import '../bird/mascot.js';
-import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
+import { eng, startAudio, revive, micReady, warming, record, onSamples, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
 import { measure, compare, scoreTake, syllables, stars as starsOf, voiceGate } from './speech.js';
 import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel, twHeld, bookTwister } from './course.js';
 import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 import { mouthSvg } from './mouth.js';
 import { pacer, breathMeter, isBreathStep } from './pace.js';
+import { warmDetector } from './warmcheck.js';
 import { soundsCard } from './skills.js';
 import { analyze, measureFree, fillers } from './analyzer.js';
 import { PROMPTS } from './course.js';
@@ -510,19 +511,24 @@ function showResult(title, res, extra = '') {
   act({ title, progress: 1 });
   $('#actResult').append(
     starRow(res.stars),
-    // A warm-up isn't measured, so it shows as done rather than as a percentage.
-    res.warm ? h('p', {}, t('Warm-up done: your mouth is ready to speak.')) : h('div', { className: 'huge' }, pct(res.score)),
-    h('p', {}, [extra, res.stars ? '' : t('55% earns a star. Try again!')].filter(Boolean).join(' ')),
+    // A warm-up isn't measured, so it shows as done, or as how many sound steps Kiko heard.
+    res.warm ? h('p', {}, res.stars ? t('Warm-up done: your mouth is ready to speak.')
+      : `${t('Heard {got} of {need} sound steps.', { got: res.warm.heard, need: res.warm.checked })} ${t('Kiko needs to hear each one for the star.')}`)
+      : h('div', { className: 'huge' }, pct(res.score)),
+    h('p', {}, [extra, res.stars || res.warm ? '' : t('55% earns a star. Try again!')].filter(Boolean).join(' ')),
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : ''}`),
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
   if (res.stars) confetti();
-  mood(res.stars ? 'happy' : 'sad', t(res.warm ? 'Warmed up!' : res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nicely spoken!' : "Let's try again!"));
+  mood(res.stars ? 'happy' : 'sad', t(res.warm && res.stars ? 'Warmed up!' : res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nicely spoken!' : "Let's try again!"));
   if (res.stars) bird().play(res.stars === 3 ? 'cheer' : 'hop');
 }
 
-// A guided warm-up: each step for its time while Kiko shows the move; Next skips ahead.
+// A guided warm-up: each step for its time while Kiko shows the move. A sound step (s.check) listens
+// through warmcheck.js and ends once heard; past its time it waits, and Next skips it unheard. A silent
+// step ends on Done or at its time. Returns how many sound steps there were and how many were heard.
 async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) {
+  let checked = 0, heard = 0;
   for (const [i, s] of steps.entries()) {
     act({ title, step: `${i + 1}/${steps.length}`, text: '', progress: progressOf(i) });
     $('#actBig').replaceChildren(h('div', { className: 'target', lang: COURSE.lang }, s.text));
@@ -531,24 +537,56 @@ async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) 
     beep();
     navigator.vibrate?.(80);
     speak(s.text, COURSE.tts);
-    let over = false;
+    let over = false, done = false, off = null, ok;
+    const heardIt = new Promise((r) => { ok = r; });
     // A breath step times the hiss from the microphone, and its timer waits while the hiss lasts.
     const br = isBreathStep(s) ? breathMeter($('#actStage'), eng, levelDb, day(stats).mpt ?? 0) : null;
-    const skip = buttons(t('Next'));
+    const listens = !!s.check && eng.mic;
+    if (s.check) {
+      if (listens) checked++; // ponytail: without a mic a sound step can't be checked, so it can't block the star
+      const note = h('p', { role: 'status', 'aria-live': 'polite' }), dot = h('span', { className: 'dot', 'aria-hidden': 'true' });
+      $('#actStage').append(h('div', { className: 'live warm' }, dot, note));
+      note.textContent = listens ? t('Getting the microphone ready…') : t("Microphone off: Kiko can't hear this one.");
+      if (listens) (async () => {
+        await micReady(); // a fresh mic's first seconds of digital silence must not count against the step
+        if (over) return;
+        const d = warmDetector(s.check, eng.ctx.sampleRate), secs = s.check === 'trill' || s.check === 'hum';
+        off = onSamples((x) => {
+          d.feed(x);
+          const p = d.progress(), v = { got: Math.min(p.need, Math.floor(p.got)), need: p.need };
+          const txt = secs ? t('Heard: {got} / {need} s', v) : t('Heard: {got} / {need}', v);
+          if (note.textContent !== txt) note.textContent = txt;
+          dot.classList.toggle('on', p.live);
+          bird().level = p.live ? 0.7 : 0;
+          if (p.done && !done) { done = true; ok(); }
+        });
+      })();
+    } else if (!br) $('#actStage').append(h('div', { className: 'live' }, h('p', {}, t("Kiko can't hear this one — tap Done when you've done it."))));
+    const skip = buttons(t(s.check || br ? 'Next' : 'Done'));
     const timer = (async () => {
-      for (let left = s.sec; (left > 0 || br?.busy()) && !over; left--) {
-        $('#actTimer').textContent = `${Math.max(0, left)} s`;
+      for (let left = s.sec; (left > 0 || br?.busy() || listens) && !over; left--) {
+        $('#actTimer').textContent = left > 0 || !listens ? `${Math.max(0, left)} s` : t('Keep going…');
         if (left % 3 === 0 || left === s.sec) bird().play(s.move);
         await sleep(1);
       }
     })();
-    try { await g(Promise.race([skip, timer])); } finally {
+    try { await g(Promise.race([skip, timer, heardIt])); } finally {
       over = true;
+      off?.();
+      bird().level = 0;
       const sec = br?.stop();
       if (sec) day(stats).mpt = Math.max(day(stats).mpt ?? 0, sec); // best breath of the day, merged as a maximum
     }
+    if (done) {
+      heard++;
+      beep(1320);
+      bird().play('cheer');
+      mood('happy', t('Heard it!'));
+      await g(sleep(0.9));
+    }
   }
-  tally('warm');
+  if (heard === checked) tally('warm');
+  return { checked, heard };
 }
 
 const WARM_SCORE = 0.55; // exactly one star
@@ -558,10 +596,10 @@ async function lessonFlow(g, lesson) {
     return best === null ? null : finish(lesson.id, best, { course: true });
   }
   if (lesson.kind === 'warm') {
-    await warmSteps(g, lesson.items, lessonTitle(lesson));
-    // Nothing in a warm-up is measured, so it can't earn 2 or 3 stars for quality. Doing it earns the
-    // one star that opens the next lesson.
-    return { ...finish(lesson.id, WARM_SCORE, { course: true }), warm: true };
+    const w = await warmSteps(g, lesson.items, lessonTitle(lesson));
+    // A warm-up's quality isn't measured, so it can't earn 2 or 3 stars. Every sound step heard earns
+    // the one star that opens the next lesson; a skipped one earns none.
+    return { ...finish(lesson.id, w.heard === w.checked ? WARM_SCORE : 0, { course: true }), warm: w };
   }
   const scores = [];
   for (const [i, item] of lesson.items.entries()) {
@@ -606,7 +644,12 @@ function todaySession() {
     await g(buttons(t('Start')));
     let xp = 0;
     for (const s of plan) {
-      if (s.kind === 'warm') { await warmSteps(g, s.steps, `${title} · ${t('Warm-up')}`, (i) => (k + i / s.steps.length) / total); k++; continue; }
+      if (s.kind === 'warm') {
+        const w = await warmSteps(g, s.steps, `${title} · ${t('Warm-up')}`, (i) => (k + i / s.steps.length) / total);
+        if (w.heard < w.checked) toast(t('Heard {got} of {need} sound steps.', { got: w.heard, need: w.checked }));
+        k++;
+        continue;
+      }
       const items = s.kind === 'drill' ? s.items : s.kind === 'twister' ? [{ text: s.tw.text, alts: s.tw.alts }] : [{ text: s.reading.text }];
       const goal = s.kind === 'drill' ? { ...s.lesson.goal, skill: s.lesson.id } : s.kind === 'twister' ? { rate: s.rate, mode: 'min', need: 0.7 } : { rate: s.reading.rate, mode: 'band', focus: ['pause', 'end'] };
       for (const item of items) {
