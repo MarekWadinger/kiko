@@ -5,7 +5,7 @@ export const GOAL = 100; // XP a day to keep the streak: about one Today session
 export const iso = (d = new Date()) => d.toLocaleDateString('sv'); // local YYYY-MM-DD
 
 // Fills in fields missing from older saves.
-export const fresh = (s = {}) => ({ xp: 0, days: {}, lessons: {}, badges: {}, skills: {}, words: 0, clean: 0, fast: 0, sessions: 0, ...s });
+export const fresh = (s = {}) => ({ xp: 0, days: {}, lessons: {}, badges: {}, skills: {}, talks: [], words: 0, clean: 0, fast: 0, sessions: 0, ...s });
 export const day = (s, d = iso()) => (s.days[d] ??= { sec: 0 });
 
 export function addXP(s, n, d) {
@@ -18,8 +18,23 @@ export function addXP(s, n, d) {
 // rate: syllables a second, or null when too short to tell; hits: words said right.
 // skill: the course lesson the take belongs to ("sk:4.1"), booked per day in s.skills for
 // "Sounds to work on"; days older than SKILL_DAYS drop out of that lesson so it stays small.
+// Trends, booked per day as [count, sum] like acc and rate: drop, how many dB the ending faded
+// (as dn, drop); tempo, the rate over the target rate (tn, tempo); sib, whether the s and sh
+// contrast came out clear (sn, sib: the clear ones). Each is null when the take did not measure it.
 export const SKILL_DAYS = 60;
-export function recordTake(s, { score, acc = null, rate = null, hits = 0, skill = null }, d) {
+
+// Speech analyzer takes, newest last: { at: '2026-12-23T10:15:02', lang, score, pace, conf, pause,
+// struct } as whole percentages (an area is null when it couldn't be measured) and fill, the filler
+// count (null without a transcript). Only the last TALKS_MAX are kept.
+export const TALKS_MAX = 50;
+const TALK_AREAS = ['pace', 'conf', 'pause', 'struct'];
+export function recordTalk(s, { at, lang, score, pace = null, conf = null, pause = null, struct = null, fill = null }) {
+  const pc = (x) => (x === null ? null : Math.round(x * 100));
+  s.talks = [...(s.talks ?? []), { at, lang, score, pace: pc(pace), conf: pc(conf), pause: pc(pause), struct: pc(struct), fill }].slice(-TALKS_MAX);
+}
+// The previous take in this language, to compare with ("+8 vs last time").
+export const lastTalk = (s, lang) => (s.talks ?? []).findLast((x) => x.lang === lang) ?? null;
+export function recordTake(s, { score, acc = null, rate = null, hits = 0, skill = null, drop = null, tempo = null, sib = null }, d) {
   const x = day(s, d);
   if (skill) {
     const dk = d ?? iso(), m = (s.skills ??= {})[skill] ??= {}, e = m[dk] ??= { n: 0, sum: 0 };
@@ -38,6 +53,9 @@ export function recordTake(s, { score, acc = null, rate = null, hits = 0, skill 
     if (acc >= 0.999) { x.clean = (x.clean ?? 0) + 1; s.clean++; }
   }
   if (rate !== null) { x.rn = (x.rn ?? 0) + 1; x.rate = (x.rate ?? 0) + rate; }
+  if (drop !== null) { x.dn = (x.dn ?? 0) + 1; x.drop = (x.drop ?? 0) + drop; }
+  if (tempo !== null) { x.tn = (x.tn ?? 0) + 1; x.tempo = (x.tempo ?? 0) + tempo; }
+  if (sib !== null) { x.sn = (x.sn ?? 0) + 1; x.sib = (x.sib ?? 0) + (sib ? 1 : 0); }
   x.words = (x.words ?? 0) + hits;
   s.words += hits;
 }
@@ -150,7 +168,7 @@ const DATE = /^\d{4}-\d\d-\d\d$/;
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const sumXP = (days) => Object.values(days).reduce((s, d) => s + (d.xp ?? 0), 0);
 // Counters that belong together, [count, sum]: take the pair with more samples, then the larger sum.
-const PAIRS = [['n', 'sum'], ['an', 'acc'], ['rn', 'rate']];
+const PAIRS = [['n', 'sum'], ['an', 'acc'], ['rn', 'rate'], ['dn', 'drop'], ['tn', 'tempo'], ['sn', 'sib']];
 const pick = (a, b, n, sum) => ((a?.[n] ?? 0) !== (b?.[n] ?? 0) ? ((a?.[n] ?? 0) > (b?.[n] ?? 0) ? a : b) : (a?.[sum] ?? 0) >= (b?.[sum] ?? 0) ? a : b);
 
 function mergeDay(a = {}, b = {}) {
@@ -179,6 +197,8 @@ export function mergeStats(a, b) {
     ...a, // keeps this device's fields that sync doesn't know about
     xp: Math.round((sumXP(days) + loose) * 1000) / 1000,
     days,
+    // Per field max: lesson stars and bests, and each twister rung's stars, best score, best rate and
+    // capped count of good takes (bookTwister in course.js).
     lessons: mergeMap(a.lessons, b.lessons, (x = {}, y = {}) => mergeMap(x, y, (p, q) => Math.max(p ?? 0, q ?? 0))),
     // Per lesson and day, the [n, sum] pair with more takes, like the day tallies above.
     skills: mergeMap(a.skills, b.skills, (x = {}, y = {}) => mergeMap(x, y, (p, q) => { const w = pick(p, q, 'n', 'sum'); return { n: w.n, sum: w.sum }; })),
@@ -188,6 +208,8 @@ export function mergeStats(a, b) {
     clean: Math.max(a.clean, b.clean),
     fast: Math.max(a.fast, b.fast),
     sessions: Math.max(a.sessions, b.sessions),
+    // A take is the same take on both devices when its time and language match.
+    talks: [...new Map([...a.talks, ...b.talks].map((x) => [`${x.at} ${x.lang}`, x])).values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-TALKS_MAX),
   };
 }
 
@@ -218,14 +240,18 @@ export function cleanStats(raw) {
   if ('xp' in s) { must(num(s.xp, 0, 1e9), 'xp'); out.xp = s.xp; }
   out.days = Object.fromEntries(obj(s.days ?? {}, MAX).map(([k, d]) => {
     must(DATE.test(k), 'day');
-    return [k, Object.fromEntries(obj(d, 32).map(([f, v]) => {
+    const day = Object.fromEntries(obj(d, 32).map(([f, v]) => {
       must(/^[a-z]\w{0,15}$/i.test(f) && (f === 'chest' ? typeof v === 'boolean' : num(v, -1e7, 1e7)), 'day field');
       return [f, v];
-    }))];
+    }));
+    // The trend charts divide by these counts, and a clear-contrast count can never pass its takes.
+    for (const n of ['dn', 'tn', 'sn']) if (n in day) must(Number.isInteger(day[n]) && day[n] >= 0, 'trend count');
+    if ('sib' in day) must(day.sib >= 0 && day.sib <= (day.sn ?? 0), 'trend sib');
+    return [k, day];
   }));
   out.lessons = Object.fromEntries(obj(s.lessons ?? {}, MAX).map(([k, l]) => {
     must(/^[\w:.-]{1,80}$/.test(k), 'lesson id');
-    return [k, Object.fromEntries(obj(l, 16).map(([f, v]) => { must(/^[a-z]\w{0,15}$/i.test(f) && num(v, 0, 1e7), 'lesson'); return [f, v]; }))];
+    return [k, Object.fromEntries(obj(l, 32).map(([f, v]) => { must(/^[a-z]\w{0,15}$/i.test(f) && num(v, 0, 1e7), 'lesson'); return [f, v]; }))];
   }));
   out.skills = Object.fromEntries(obj(s.skills ?? {}, MAX).map(([k, m]) => {
     must(/^[\w:.-]{1,80}$/.test(k), 'skill id');
@@ -236,6 +262,15 @@ export function cleanStats(raw) {
   }));
   out.badges = Object.fromEntries(obj(s.badges ?? {}, 256).map(([k, v]) => { must(/^[a-z]{1,16}(:\d)?$/.test(k) && typeof v === 'string' && v.length <= 32, 'badge'); return [k, v]; }));
   for (const k of ['words', 'clean', 'fast', 'sessions']) if (k in s) { must(num(s[k], 0, 1e7), k); out[k] = s[k]; }
+  if ('talks' in s) {
+    must(Array.isArray(s.talks) && s.talks.length <= TALKS_MAX, 'talks');
+    const pcOk = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100);
+    out.talks = s.talks.map((x) => {
+      must(x && typeof x.at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/.test(x.at) && ['sk', 'en'].includes(x.lang) && pcOk(x.score) && x.score !== null
+        && TALK_AREAS.every((k) => pcOk(x[k] ?? null)) && (x.fill === null || x.fill === undefined || (Number.isInteger(x.fill) && x.fill >= 0 && x.fill <= 1000)), 'talk');
+      return { at: x.at, lang: x.lang, score: x.score, ...Object.fromEntries(TALK_AREAS.map((k) => [k, x[k] ?? null])), fill: x.fill ?? null };
+    });
+  }
   return fresh(out);
 }
 

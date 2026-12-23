@@ -196,8 +196,9 @@ export function listen(lang, onText = () => {}) {
   const R = Recognition();
   if (!R || asrBroken) return { stop: async () => null };
   let finals = '', interim = '', failed = false, ended = false, done;
-  const confs = [];
+  const confs = [], parts = [];
   eng.asrConf = null;
+  eng.asrParts = parts;
   const over = new Promise((r) => { done = r; });
   let rec;
   try {
@@ -210,7 +211,8 @@ export function listen(lang, onText = () => {}) {
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i], text = r[0]?.transcript ?? '';
-        if (r.isFinal) { finals += ` ${text}`; if (r[0]?.confidence > 0) confs.push(r[0].confidence); } else interim += ` ${text}`;
+        // Each final result keeps its confidence with the words it covers, for the per-word marks.
+        if (r.isFinal) { finals += ` ${text}`; parts.push({ text, conf: r[0]?.confidence ?? 0 }); if (r[0]?.confidence > 0) confs.push(r[0].confidence); } else interim += ` ${text}`;
       }
       onText(`${finals} ${interim}`.trim());
     };
@@ -254,7 +256,9 @@ export function voiceFor(lang) {
 }
 // Speaks text in the course's language; resolves true when done, false when no voice could.
 // Never throws: without synthesis the app shows the text only.
-export function speak(text, lang, rate = 0.95) {
+// onStart() runs when the voice starts; onWord(charIndex) at each word boundary, where the voice
+// sends them (not every voice does), so the result screen can light the word being said.
+export function speak(text, lang, rate = 0.95, { onStart, onWord } = {}) {
   return new Promise((resolve) => {
     let v;
     try { v = voiceFor(lang); } catch { v = null; }
@@ -271,6 +275,8 @@ export function speak(text, lang, rate = 0.95) {
       stoppers.add(stopIt);
       u.onend = () => end(true);
       u.onerror = () => end(false);
+      if (onStart) u.onstart = () => { if (!settled) onStart(); };
+      if (onWord) u.onboundary = (e) => { if (!settled && (e.name ?? 'word') === 'word') onWord(e.charIndex); };
       // Safari sometimes never fires onend: give up after a generous estimate.
       setTimeout(() => end(true), 2500 + text.length * 120);
       speechSynthesis.speak(u);

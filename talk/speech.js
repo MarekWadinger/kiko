@@ -499,10 +499,46 @@ export function scoreTake({ text, lang = 'sk', goal = {}, m, cmp = null, ctx = {
 export const stars = (score) => (score >= 0.9 ? 3 : score >= 0.75 ? 2 : score >= 0.55 ? 1 : 0);
 
 // The single most useful thing to fix, as { key, vars?, n?, one?, extra? } for t(): first a word
-// the recogniser missed or misheard (with the pair's tip as extra), then the weakest of the lesson's
-// focus parts, then the weakest other part under 80%, else praise.
-// res: scoreTake's result with m and cmp. ctx: { pairTip }.
+// the recogniser missed or misheard (with the tip of the pair as extra), then the weakest focus part
+// of the lesson, then the weakest other part under 80%, else praise.
+// res: the result of scoreTake with m and cmp. ctx: { pairTip, seen }.
+// No apostrophes in comments from here on: test.mjs scans this part for quoted tip texts.
+// A tip with other wordings in TIP_ALTS also carries base, its first wording: the app counts how
+// often each base was shown in ctx.seen ({ [base]: n }) and the next take gets the next wording,
+// so the same problem never gets the same sentence twice in a row.
 export function tipFor(res, goal = {}, ctx = {}) {
+  const tip = firstTip(res, goal, ctx), alts = TIP_ALTS[tip.key];
+  if (!alts) return tip;
+  const i = (ctx.seen?.[tip.key] ?? 0) % (alts.length + 1), out = { ...tip, base: tip.key };
+  if (i) { out.key = alts[i - 1]; if (tip.one) out.one = TIP_ALTS[tip.one][i - 1]; }
+  return out;
+}
+
+// Each list holds the other wordings of one tip, a different concrete cue each time. A plural tip
+// lists its singular form under its own key, in the same order.
+const TIP_ALTS = {
+  'Accuracy first, then speed: say every word clearly, then speed up.': ['Slow it right down until every word lands, then build the speed back up.', 'Clean beats quick: say it right three times slowly before you race.'],
+  "Some words got lost. Say every sound and don't swallow the endings.": ['Some words went missing. Give each word its own small push, endings included.', 'A few words blurred together. Leave a hair of space between them and finish each one.'],
+  'The words came through, but not clearly. Slow down and open your mouth on every vowel.': ['The words were there, but blurred. Drop your jaw a finger wide on each vowel.', 'Close, but mumbled. Move your lips more than feels natural, as if for a lip reader.'],
+  'A little faster: the target is {n} syllables a second.': ['Pick up the pace: the aim is {n} syllables a second.', 'Keep the words, just put them closer together: aim for {n} syllables a second.'],
+  'A little faster: the target is {n} syllable a second.': ['Pick up the pace: the aim is {n} syllable a second.', 'Keep the words, just put them closer together: aim for {n} syllable a second.'],
+  'Slow down: speed must never cost clarity.': ['Ease off the speed: a clear sentence sounds faster than a rushed one.', 'Too fast: let each syllable finish before the next one starts.'],
+  'Say the whole text once, at an easy pace.': ['Read the text through once, start to finish, without rushing.', 'One calm run through the whole text is all it takes.'],
+  'Your sentence endings faded: keep your breath up to the last syllable.': ['Aim the last word at the back wall, as firmly as the first.', 'Say the last word as loud as the first: the point of a sentence sits at its end.'],
+  'Speak louder, from the belly, as if to the back of the room.': ['Fill the room: breathe low into your belly and let the voice ride on that air.', 'Imagine someone across the street has to hear you, without shouting.'],
+  'Your voice sounded flat: let the melody of the sentence rise and fall.': ['Paint the sentence: go up on the important word, down at the end.', 'Tell it like a story to a child, with bigger ups and downs than feel natural.'],
+  'Let the question rise on the last word.': ['Lift your voice on the last word, as if you really want the answer.', 'End the question on a higher note than you started on.'],
+  'Let the statement settle down on the last word.': ['Land the last word low and firm, like putting down a full stop.', 'Let your voice drop at the end: you know what you are saying.'],
+  'Let {b} buzz: a hand on your throat feels the voice, {a} is only air.': ['Add voice to {b}: it buzzes like a bee, while {a} hisses like a tyre.', 'Hum into {b} and only whisper {a}: the same mouth, voice on and off.'],
+  'Sharpen the {a}: teeth together, tongue forward, a thin stream of air.': ['Make {a} thinner and higher: smile a little and push the air through a narrow gap.', 'For a crisp {a}, bring the tongue tip close behind the upper teeth.'],
+  'Make {a} and {b} clearly different: tongue forward and a smile for {a}, tongue back and lips pushed out for {b}.': ['Smile for {a}, pout for {b}: the lips alone make much of the difference.', 'Glide slowly from {a} to {b} and feel the tongue slide back, then jump between them.'],
+  'Your s and sh sounds were weak: teeth together, tongue forward, a sharp stream of air.': ['Give the hissing sounds more air, as if blowing out a candle with them.', 'Hold each s and sh a moment longer and hiss it clearly.'],
+  'The pauses were too long: keep the thread of the sentence.': ['Keep pauses short, a breath and not a stop, so the listener stays with you.', 'Breathe at the comma, then carry straight on.'],
+  'Pause briefly at commas and full stops, and take a breath.': ['Give the full stops room: a short silence helps the listener follow.', 'Treat each comma as a small breath and each full stop as a longer one.'],
+  'Excellent: clear, steady and right on target.': ['Superb: every word clear and the pace just right.', 'Spot on: crisp words, steady breath and a firm finish.'],
+};
+
+function firstTip(res, goal, ctx) {
   const { parts = {}, cmp = null, m = {} } = res, focus = new Set(res.focus ?? []);
   if (cmp) {
     const wrong = cmp.per.map((v, k) => ({ v, k })).filter((x) => x.v < 1);

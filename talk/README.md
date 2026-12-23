@@ -7,9 +7,9 @@ A diction trainer in the browser, in English and Slovak (Slovak UI: Kiko Hovor).
 | Tab | What you do |
 | --- | --- |
 | Today | A daily session of about 8 minutes: a warm-up, two drills, a tongue twister and a reading; three daily quests with a reward chest; difficulty from Easy to Hard |
-| Course | 33 lessons in 8 units on a winding path, 1–3 stars each; one star opens the next |
-| Exercises | Tongue twisters at 3 to 6 syllables a second, minimal pairs, reading passages and a microphone check |
-| Progress | Tier, level, XP, streak, charts of score, word accuracy and tempo, badges, settings, sync and backup |
+| Course | 35 lessons in 8 units on a winding path, 1–3 stars each; one star opens the next |
+| Exercises | Tongue twisters at 3 to 6 syllables a second, minimal pairs, reading passages, the speech analyzer and a microphone check |
+| Progress | Tier, level, XP, streak, charts of score, word accuracy and tempo, plus ending fade, tempo against target and s/š contrast once measured, badges, settings, sync and backup |
 
 The language picked on the welcome screen or in Progress sets both the UI and the course. Each course keeps its own stars; XP, level and streak are shared.
 
@@ -26,7 +26,7 @@ Both courses in [course.js](course.js) share one structure (unit sizes and lesso
 | 5 | Mäkké ď ť ň ľ, soft de te ne le | V and W, R and L |
 | 6 | Slabikotvorné r, ŕ, l, ĺ (vlk, vŕba) | S, sh, z and clusters (strengths, sixths) |
 | 7 | Jazykolamy at 3, 4 and 5 syllables a second | Tongue twisters at 3, 4 and 5 syllables a second |
-| 8 | Prednes: tempo, pauses, projection, intonation | Delivery: the same |
+| 8 | Prednes: tempo, pauses, projection, intonation, then Analýza reči | Delivery: the same, then the speech analyzer |
 
 Tongue twisters marked `trad` are traditional; every other sentence was written for the app.
 
@@ -45,6 +45,17 @@ Each take is recorded on the device and measured by pure functions in [speech.js
 The lesson's focus parts weigh 0.4 each, words 0.35 and the rest 0.05–0.15, into a score from 0 to 100% and 1–3 stars (55%, 75%, 90%). Each part has a verdict in plain words ("Ending: faded (−8 dB)", "The question didn't rise at the end"). The tip names a missed or misheard word first, with the minimal pair's tip, then the weakest focus part, then the weakest other part. Tongue twisters count speed only once the words are right.
 
 Checked against macOS's Slovak voice Laura: "sál – šál" and "koza – koža" score their contrast in full, while "sál – sál" and "šál – šál" score none. Limits: the centroids suffer when the phone's voice processing cuts high frequencies, English yes/no questions do not always rise, and word checks depend on the browser's recogniser. The score is a coach's estimate, not a speech assessment.
+
+## Speech analyzer
+
+Free speech for up to a minute on a prompt (12 per language in `PROMPTS` in [course.js](course.js)) or on any topic, from Exercises or as lesson 8.6. The take stops at 60 s or after 4 s of quiet. [analyzer.js](analyzer.js) (`measureFree`, then `analyze`) gives a score from 0 to 100, each area Good (70% or more) or Improve, 2–3 tips for the next take and the filler words, and the result compares with the last take in that language ("+8 vs last time"). There is no reference text, so pronunciation is not scored.
+
+- **Pace (25%):** the transcript's syllables over the talking time; best at 4–5 a second, fine at 3.5–5.5. Without a transcript, level peaks stand in. A pace that barely changes between 10 s windows (peak rhythm varying under 5%) costs a little, as it sounds read out.
+- **Confidence (30%):** the pitch range (under 3 semitones is flat, 6 or more full marks), windows that went flat, volume spread between windows (over 5 dB is uneven) and faded endings.
+- **Pauses (25%):** pauses of 0.25 s or more per minute (8–30 is easy to follow), pauses over 2 s and the longest one (over 3 s sounds stuck), and filler words per minute (over 2 is noticed).
+- **Structure (20%, a hint):** at least 30 s, about 50 words, an opening phrase in the first fifth ("today", "dobrý deň") and a closing one in the last quarter ("so", "to sum up", "takže", "ďakujem"). A take under 30 s has its score capped.
+
+Fillers: um, uh, er, hm, you know, I mean, kind of, sort of, basically; ehm, hm, eee, akože, proste, vlastne. "like" and "teda" count only between commas and Slovak "no" never, since they are real words too. Recognisers often drop um and uh from the transcript, so the count is a lower bound. Delivery lessons show the filler count on each result too. Each take is kept in `talks` (the last 50, merged as a union across devices).
 
 ## Sync between devices
 
