@@ -3,54 +3,55 @@
 // the course's language; UI text around it goes through t() in app.js.
 // Tongue twisters marked trad are traditional; every other sentence was written for this app.
 
-// One lesson. kind: warm (timed, guided, no scoring) | say (words and sentences) | pairs (minimal
+// One lesson. kind: warm (timed and guided; its sound steps are checked by ear, see warmcheck.js) | say (words and sentences) | pairs (minimal
 // pairs) | twister | read | free (a minute of free speech on one of the
 // items as a prompt, scored by analyzer.js). goal: what the score weighs, see scoreTake in speech.js.
 const L = (id, kind, title, desc, items, goal = {}) => ({ id, kind, title, desc, items, goal });
 // Lessons also get, from SK_HOW and EN_HOW below, a how card {place, feel, listen, mistake} and
 // usually a mouth diagram key, one of MOUTHS.
 export const MOUTHS = ['open', 'spread', 'round', 'lips', 'tip', 'back', 's', 'sh', 'soft', 'th', 'v', 'w', 'r', 'l'];
-// A warm-up step: what to do, for how long, and the parrot's move (an action of <kiko-bird>).
-const W = (text, sec, move) => ({ text, sec, move });
+// A warm-up step: what to do, for how long, the parrot's move (an action of <kiko-bird>), and the
+// sound warmcheck.js listens for ('trill' | 'bursts' | 'hum' | 'vowels'); a silent step has none.
+const W = (text, sec, move, check) => ({ text, sec, move, check });
 
 const SK_WARM = {
   lips: [
-    W('Úsmev, potom našpúlené pery: i – u, i – u.', 20, 'nod'),
-    W('Vrčte perami ako koník: brrrr.', 15, 'shake'),
+    W('Úsmev, potom našpúlené pery: i – u, i – u.', 20, 'nod', 'vowels'),
+    W('Vrčte perami ako koník: brrrr.', 15, 'shake', 'trill'),
     W('Nafúknite líca a prehadzujte vzduch zľava doprava.', 15, 'flap'),
-    W('Pošlite pusu na koniec miestnosti: pú, pú, pú.', 15, 'wave'),
+    W('Pošlite pusu na koniec miestnosti: pú, pú, pú.', 15, 'wave', 'bursts'),
   ],
   tongue: [
     W('Krúžte jazykom po zuboch, päťkrát každým smerom.', 20, 'spin'),
     W('Špičkou jazyka sa skúste dotknúť nosa a potom brady.', 15, 'nod'),
-    W('Cvakajte jazykom ako kôň: klap, klap, klap.', 15, 'hop'),
-    W('Rýchlo za sebou: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance'),
+    W('Cvakajte jazykom ako kôň: klap, klap, klap.', 15, 'hop', 'bursts'),
+    W('Rýchlo za sebou: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance', 'bursts'),
   ],
   jaw: [
     W('Krúživo si masírujte žuvacie svaly pred ušami.', 20, 'nod'),
     W('Naplno zívnite s otvorenými ústami.', 10, 'flap'),
     W('Pomaly vydychujte na sss, kým vám stačí dych.', 20, 'shake'),
-    W('Hmkajte so zatvorenými ústami: mmm. Pery vám jemne brnia.', 15, 'dance'),
+    W('Hmkajte so zatvorenými ústami: mmm. Pery vám jemne brnia.', 15, 'dance', 'hum'),
   ],
 };
 const EN_WARM = {
   lips: [
-    W('Smile wide, then pucker: ee – oo, ee – oo.', 20, 'nod'),
-    W('Blow through loose lips like a horse: brrrr.', 15, 'shake'),
+    W('Smile wide, then pucker: ee – oo, ee – oo.', 20, 'nod', 'vowels'),
+    W('Blow through loose lips like a horse: brrrr.', 15, 'shake', 'trill'),
     W('Puff out your cheeks and push the air from left to right.', 15, 'flap'),
-    W('Blow a kiss to the back of the room: poo, poo, poo.', 15, 'wave'),
+    W('Blow a kiss to the back of the room: poo, poo, poo.', 15, 'wave', 'bursts'),
   ],
   tongue: [
     W('Circle your tongue around your teeth, five times each way.', 20, 'spin'),
     W('Reach the tip of your tongue up to your nose, then down to your chin.', 15, 'nod'),
-    W('Click your tongue like a trotting horse: clop, clop, clop.', 15, 'hop'),
-    W('Fast, one after another: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance'),
+    W('Click your tongue like a trotting horse: clop, clop, clop.', 15, 'hop', 'bursts'),
+    W('Fast, one after another: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance', 'bursts'),
   ],
   jaw: [
     W('Massage the chewing muscles in front of your ears in small circles.', 20, 'nod'),
     W('Yawn fully, mouth wide open.', 10, 'flap'),
     W('Breathe out slowly on sss for as long as your breath lasts.', 20, 'shake'),
-    W('Hum with your lips closed: mmm. Feel them buzz.', 15, 'dance'),
+    W('Hum with your lips closed: mmm. Feel them buzz.', 15, 'dance', 'hum'),
   ],
 };
 const warmAll = (w) => [w.lips[1], w.lips[3], w.tongue[0], w.tongue[3], w.jaw[1], w.jaw[3]];
