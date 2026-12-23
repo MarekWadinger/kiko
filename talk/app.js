@@ -1,18 +1,28 @@
 import '../bird/mascot.js';
 import { eng, startAudio, revive, micReady, warming, record, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
 import { measure, compare, scoreTake, syllables, stars as starsOf, voiceGate } from './speech.js';
-import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel } from './course.js';
+import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel, twHeld, bookTwister } from './course.js';
 import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 import { mouthSvg } from './mouth.js';
 import { pacer, breathMeter, isBreathStep } from './pace.js';
 import { soundsCard } from './skills.js';
+import { analyze, measureFree, fillers } from './analyzer.js';
+import { PROMPTS } from './course.js';
+import { recordTalk, lastTalk } from './game.js';
+import { voicedRuns, wordTimes, wordConfs, UNSURE } from './follow.js';
 
 translatePage();
 document.title = t('Kiko Talk');
 
 const $ = (s) => document.querySelector(s);
-const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
+// Props become DOM properties, except dashed names like aria-hidden, which only exist as attributes.
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (k.includes('-')) e.setAttribute(k, v); else e[k] = v;
+  e.append(...kids.filter((k) => k !== null && k !== undefined));
+  return e;
+};
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const quote = (s) => (lang === 'sk' ? `„${s}“` : `“${s}”`);
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -100,8 +110,10 @@ function act({ title, step = '', text = '', progress = null }) {
   bird().say('', 0); // last screen's line must not hang over this one
 }
 // Shows buttons and resolves with the id of the one tapped. opts: [{ id, label, go, sm }].
-const choose = (opts) => new Promise((r) => $('#actBtns').replaceChildren(
-  ...opts.map((o) => h('button', { className: [o.go ? 'go' : '', o.sm ? 'sm' : ''].join(' ').trim(), onclick: () => r(o.id) }, o.label))));
+// pickNow answers the open choose() from outside its row (the twister ladder); a settled one ignores it.
+let pickNow = () => {};
+const choose = (opts) => new Promise((r) => { pickNow = r; $('#actBtns').replaceChildren(
+  ...opts.map((o) => h('button', { className: [o.go ? 'go' : '', o.sm ? 'sm' : ''].join(' ').trim(), onclick: () => r(o.id) }, o.label))); });
 // Shows buttons and resolves with the index of the one tapped; the first is the main one.
 const buttons = (...labels) => choose(labels.map((label, i) => ({ id: i, label, go: !i })));
 
@@ -137,12 +149,16 @@ function showTarget(text, reps = 1) {
   $('#actBig').replaceChildren(box, ...(reps > 1 ? [h('div', { className: 'reps' }, tn(reps, '{n} time in a row', '{n} times in a row'))] : []));
 }
 // Colours each word; tapping a word that wasn't right shows what the recogniser heard instead.
-function colourWords(box, cmp, out) {
+// A word the recogniser was unsure of (confs[i] under UNSURE) gets a dotted mark and a tap too.
+function colourWords(box, cmp, out, confs = []) {
   box.querySelectorAll('.w').forEach((el, i) => {
-    const v = cmp.per[i] ?? 0;
+    const v = cmp.per[i] ?? 0, conf = confs[i];
     el.classList.add(v >= 0.99 ? 'hit' : v >= 0.5 ? 'near' : 'miss');
-    if (v >= 0.99) return;
+    const unsure = v >= 0.5 && conf > 0 && conf < UNSURE;
+    if (unsure) { el.classList.add('unsure'); el.title = t('Dotted: the recogniser was unsure of this word.'); }
+    if (v >= 0.99 && !unsure) return;
     el.onclick = () => {
+      if (v >= 0.99) { out.textContent = t('{word}: heard, but only {n} % sure', { word: el.textContent, n: Math.round(conf * 100) }); return; }
       const heard = cmp.heard?.[i];
       out.textContent = heard ? t('{word}: heard “{heard}”', { word: el.textContent, heard }) : t('{word}: not heard', { word: el.textContent });
     };
@@ -154,12 +170,15 @@ const SLOW = 0.6;
 const modelRate = (rate) => (rate ? Math.min(1.3, Math.max(0.7, rate / 4.5)) : 0.95);
 // Minimal pairs ("ship – sheep") are said word by word with a gap, so the contrast is audible.
 const pieces = (text) => { const p = text.split(/\s+[–-]\s+/); return p.length > 1 && p.every((x) => x.split(/\s+/).length <= 2) ? p : [text]; };
-async function sayModel(text, voiceRate, alive = () => true) {
-  let ok = true;
+// hooks(piece, offset): speak()'s { onStart, onWord } for a piece starting at offset in text.
+async function sayModel(text, voiceRate, alive = () => true, hooks = null) {
+  let ok = true, from = 0;
   for (const [i, p] of pieces(text).entries()) {
     if (i) await sleep(0.7);
     if (!alive()) return ok;
-    ok = (await speak(p, COURSE.tts, voiceRate)) && ok;
+    const off = text.indexOf(p, from);
+    from = off + p.length;
+    ok = (await speak(p, COURSE.tts, voiceRate, hooks?.(p, off) ?? {})) && ok;
   }
   return ok;
 }
@@ -176,21 +195,82 @@ async function model(g, text, rate, voiceRate = modelRate(rate)) {
 // Playback on the result screen runs outside the flow: a newer tap or leaving the screen stops it.
 let playGen = 0;
 const stopPlay = () => { playGen++; hush(); };
-function playRow(text, goal, take) {
+// Lights the target's words in time with a playback, each in the colour it was judged (hit, near,
+// miss stay on the spans). ▶ Me: times estimated by follow.js::wordTimes from the take's voiced
+// stretches. ▶ Kiko: the voice's word boundaries; voices without them get syllables at the voice's
+// speed, about 4.5 a second at rate 1 as modelRate assumes. Reduced motion: only the static colours.
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function follow(box, text, reps) {
+  const ws = [...box.querySelectorAll('.w')];
+  if (!ws.length || reducedMotion()) return null;
+  // Where each word starts in text, split the way showTarget splits it.
+  const starts = [];
+  let o = 0;
+  for (const part of text.split(/(\s+)/)) { if (/\S/.test(part) && /[\p{L}\p{N}]/u.test(part)) starts.push(o); o += part.length; }
+  if (starts.length !== ws.length) return null;
+  const syl = ws.map((w) => syllables(w.textContent, COURSE.lang));
+  const wordAt = (c) => { let k = 0; while (k + 1 < starts.length && starts[k + 1] <= c) k++; return k; };
+  let raf = 0;
+  // now: the word being said, or -1 in a pause; words before upTo are already said.
+  const light = (now, upTo = now) => { box.classList.add('follow'); ws.forEach((w, i) => { w.classList.toggle('now', i === now); w.classList.toggle('past', i < upTo); }); };
+  const run = (times, alive) => {
+    cancelAnimationFrame(raf);
+    const t0 = performance.now(), end = times[times.length - 1].to;
+    const frame = () => {
+      if (!alive()) return;
+      const sec = (performance.now() - t0) / 1000, cur = times.find((x) => sec >= x.from && sec < x.to);
+      const said = times.filter((x) => x.to <= sec).pop();
+      if (cur) light(cur.i);
+      else light(-1, sec >= end ? ws.length : said ? said.i + 1 : 0);
+      if (sec < end) raf = requestAnimationFrame(frame);
+    };
+    frame();
+  };
+  return {
+    off() { cancelAnimationFrame(raf); box.classList.remove('follow'); ws.forEach((w) => w.classList.remove('now', 'past')); },
+    take(tk, alive) {
+      const times = wordTimes(Array(reps).fill(syl).flat(), voicedRuns(tk.samples, tk.sr)).map((x, k) => ({ ...x, i: k % ws.length }));
+      if (times.length) run(times, alive);
+    },
+    // speak() hooks for each piece sayModel says: boundaries win over the estimate once one arrives.
+    kiko(rate, alive) {
+      return (piece, off) => {
+        const a = wordAt(off), b = wordAt(off + piece.length - 1), idx = Array.from({ length: b - a + 1 }, (_, k) => a + k);
+        let bounded = false;
+        return {
+          onStart() {
+            if (bounded || !alive()) return;
+            const dur = idx.reduce((s, i) => s + Math.max(0.5, syl[i]), 0) / (4.5 * rate);
+            run(wordTimes(idx.map((i) => syl[i]), [[0, dur]]).map((x, k) => ({ ...x, i: idx[k] })), () => alive() && !bounded);
+          },
+          onWord(ci) {
+            if (!alive()) return;
+            bounded = true;
+            cancelAnimationFrame(raf);
+            light(wordAt(off + ci));
+          },
+        };
+      };
+    },
+  };
+}
+// box: the coloured target, whose words light up in time with the playback (see follow()).
+function playRow(text, goal, take, box = null) {
   const voice = !!voiceFor(COURSE.tts), row = h('div', { className: 'row playrow' });
+  const fw = box && text ? follow(box, text, goal.reps ?? 1) : null;
   const add = (label, fn) => row.append(h('button', { onclick: async () => {
     stopPlay();
     const n = playGen, alive = () => n === playGen;
     await fn(alive);
-    if (alive()) bird().setAttribute('mood', 'idle');
+    if (alive()) { bird().setAttribute('mood', 'idle'); fw?.off(); }
   } }, label));
-  const me = () => playSamples(take.samples, take.sr);
-  const kiko = (rate) => (alive) => { bird().setAttribute('mood', 'talk'); return sayModel(text, rate, alive); };
+  const me = (alive = () => true) => { fw?.take(take, alive); return playSamples(take.samples, take.sr); };
+  const kiko = (rate) => (alive) => { bird().setAttribute('mood', 'talk'); return sayModel(text, rate, alive, fw?.kiko(rate, alive)); };
   if (take?.samples?.length) add(t('▶ Me'), me);
   if (voice && text) {
     add(t('▶ Kiko'), kiko(modelRate(goal.rate)));
     add(t('🐢 Slow'), kiko(SLOW));
-    if (take?.samples?.length) add(t('▶ Kiko, then me'), async (alive) => { await kiko(modelRate(goal.rate))(alive); await sleep(0.4); if (alive()) await me(); });
+    if (take?.samples?.length) add(t('▶ Kiko, then me'), async (alive) => { await kiko(modelRate(goal.rate))(alive); await sleep(0.4); if (alive()) await me(alive); });
   }
   return row;
 }
@@ -202,8 +282,9 @@ const meterPos = (db) => Math.max(0, Math.min(100, ((db + 70) / 60) * 100));
 const levelWord = (db) => (db < QUIET_DB ? ['bad', t('Too quiet: come closer')] : db < GOOD_DB[0] ? ['meh', t('A little louder')]
   : db > GOOD_DB[1] ? ['meh', t('Too loud: move back a little')] : ['ok', t('Good level')]);
 
-// Records one take: stops on Stop, at the time limit, or after 1.4 s of quiet once speech was heard.
-async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
+// Records one take: stops on Stop, at the time limit, or after quietSec of quiet once speech was heard.
+// quietSec: free speech needs longer, since a speaker stops to think between points.
+async function capture(g, { text = '', reps = 1, maxSec = null, rate = null, quietSec = 1.8 }) {
   const bar = h('i'), band = h('span', { className: 'band', style: `left:${meterPos(GOOD_DB[0])}%;width:${meterPos(GOOD_DB[1]) - meterPos(GOOD_DB[0])}%` });
   const lvl = h('small', { className: 'lvl' }), left = h('small', { className: 'left' }), said = h('p', {}, t('Getting the microphone ready…'));
   const note = h('small', { className: 'small' }, t('It stops by itself when you go quiet.'));
@@ -237,7 +318,7 @@ async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
     if (heard > 0.2) { const [cls, word] = levelWord(peak); lvl.className = `lvl ${cls}`; lvl.textContent = word; }
     const sec = Math.max(0, Math.ceil(limit - (now - t0) / 1000));
     if (sec !== shown) { shown = sec; left.textContent = t('{n} s left', { n: sec }); }
-    if ((heard > 0.4 && quiet > 1.8) || now - t0 > limit * 1000) stop();
+    if ((heard > 0.4 && quiet > quietSec) || now - t0 > limit * 1000) stop();
   };
   eng.onFrame.add(watch);
   try { await g(stopped); } finally { eng.onFrame.delete(watch); listening = false; unpace?.(); }
@@ -246,10 +327,13 @@ async function capture(g, { text = '', reps = 1, maxSec = null, rate = null }) {
   said.textContent = t('Listening back…');
   const take = rec.stop();
   const transcript = asr ? await g(asr.stop()) : null;
-  return { ...take, transcript, conf: asr ? eng.asrConf : null };
+  return { ...take, transcript, conf: asr ? eng.asrConf : null, parts: asr ? eng.asrParts ?? null : null };
 }
 
 const goalFor = (goal) => ({ ...goal, rate: goal.rate ? Math.round(goal.rate * DIFFICULTY[diff()].rate * 10) / 10 : undefined });
+
+// How often each tip was shown this session, so a repeated problem gets the next wording.
+const tipSeen = (() => { try { return JSON.parse(sessionStorage.getItem('talk.tipSeen')) ?? {}; } catch { return {}; } })();
 
 // Scores a recorded take and books it.
 function scoreIt(item, goal, { samples, sr, transcript, conf = null }) {
@@ -259,8 +343,12 @@ function scoreIt(item, goal, { samples, sr, transcript, conf = null }) {
   // Nothing voiced: no words to check, so none turn red. An empty transcript with clear sound means
   // the recogniser failed, not the speaker.
   const cmp = !m.voiced || transcript === null || transcript === '' ? null : compare(item.text, transcript, { reps: goal.reps ?? 1, alts: item.alts ?? {} });
-  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp, ctx: { pairTip: item.tip, conf } });
-  recordTake(stats, { score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? res.rate : null, hits: cmp?.hits ?? 0, skill: goal.skill });
+  const res = scoreTake({ text: item.text, lang: COURSE.lang, goal, m, cmp, ctx: { pairTip: item.tip, conf, seen: tipSeen } });
+  if (res.tip.base) { tipSeen[res.tip.base] = (tipSeen[res.tip.base] ?? 0) + 1; sessionStorage.setItem('talk.tipSeen', JSON.stringify(tipSeen)); }
+  recordTake(stats, {
+    score: res.score, acc: cmp?.accuracy ?? null, rate: m.voiced ? res.rate : null, hits: cmp?.hits ?? 0, skill: goal.skill,
+    drop: m.voiced ? Math.max(0, m.drop) : null, tempo: goal.rate && res.rate ? res.rate / goal.rate : null, sib: res.sib ? res.sib.part >= 0.8 : null,
+  });
   // A tongue twister counts for the speed badge once its words were right.
   if (goal.need && res.rate && res.stars && (!cmp || cmp.accuracy >= 0.8)) stats.fast = Math.max(stats.fast, Math.floor(res.rate * 10) / 10);
   return { ...res, m, cmp, transcript };
@@ -318,7 +406,7 @@ function showTake(res, goal, item, take) {
   box.classList.toggle('long', item.text.length > 60);
   $('#actText').textContent = '';
   $('#actHow').hidden = true;
-  if (res.cmp) colourWords(box, res.cmp, heardOut);
+  if (res.cmp) colourWords(box, res.cmp, heardOut, wordConfs(res.cmp.heard, take?.parts));
   const misses = box.querySelectorAll('.w.miss, .w.near').length;
   if (misses && res.cmp) heardOut.textContent = t('Tap a coloured word to see what was heard.');
   // Only what this take is about: the focus parts, and any part that failed. A focus part shows even
@@ -344,6 +432,8 @@ function showTake(res, goal, item, take) {
     if (m.pitchSt !== null) part(t('Melody'), t('{n} semitones', { n: num(m.pitchSt, 1) }), okPart('pitch'));
     if (m.sib !== null) part(t('Hiss'), pct(m.sib), okPart('sib'));
     if (m.pauses.length || focus.has('pause')) part(t('Pauses'), String(m.pauses.length), okPart('pause'));
+    // Delivery lessons (unit 8) count fillers too; the analyzer scores them in free speech.
+    if (res.transcript && goal.skill?.startsWith(`${COURSE.lang}:8.`)) { const f = fillers(res.transcript, COURSE.lang, m.dur).total; part(t('Filler words'), String(f), f === 0); }
   }
   const notes = [];
   if (m.voiced && asrOn() && !res.cmp) notes.push(t("The word check didn't work this time: this score comes from the sound alone."));
@@ -353,7 +443,7 @@ function showTake(res, goal, item, take) {
     h('div', { className: 'scoreline' }, starRow(res.stars, 'sm'), h('b', { className: 'score' }, pct(res.score))),
     tipLine(res.tip),
     box, heardOut,
-    playRow(item.text, goal, take),
+    playRow(item.text, goal, take, box),
     ...(rows.length ? [h('div', { className: 'verdicts' }, ...rows)] : []),
     ...notes.map((n) => h('p', { className: 'small' }, n)),
     ...(raw.length || res.transcript ? [h('details', { className: 'nums' }, h('summary', {}, t('Details')),
@@ -372,7 +462,9 @@ function showTake(res, goal, item, take) {
 // coach: the how-to to keep on screen. onScored(res) books each take before its result shows.
 // after(res): the result's buttons as [{ id, label, go }]; 'again' records once more.
 // Returns the result with the chosen button's id as choice, or null when skipped.
-async function takeItem(g, item, { title, step, progress, goal = {}, text, coach = null, onScored = null, after = null }) {
+// deco(res) adds to the screen before a take (res null) and on its result; a choice it makes through
+// pickNow ('lv:2') ends the item with that choice.
+async function takeItem(g, item, { title, step, progress, goal = {}, text, coach = null, onScored = null, after = null, deco = null }) {
   goal = goalFor(goal);
   const intro = text ?? (goal.rate ? tn(goal.rate, 'Say it at {n} syllable a second.', 'Say it at {n} syllables a second.', { n: num(goal.rate, Number.isInteger(goal.rate) ? 0 : 1) }) : t('Listen, then say it clearly.'));
   let modelled = false;
@@ -381,6 +473,7 @@ async function takeItem(g, item, { title, step, progress, goal = {}, text, coach
     act({ title, step, text: intro, progress });
     showTarget(item.text, goal.reps ?? 1);
     showHow(coach, goal, item);
+    deco?.(null);
     if (!modelled) { modelled = true; await model(g, item.text, goal.rate); }
     const voice = !!voiceFor(COURSE.tts);
     const b = await g(choose([{ id: 'speak', label: t('🎙️ Speak'), go: true },
@@ -388,11 +481,13 @@ async function takeItem(g, item, { title, step, progress, goal = {}, text, coach
     if (b === 'listen') { await model(g, item.text, goal.rate); continue; }
     if (b === 'slow') { await model(g, item.text, goal.rate, SLOW); continue; }
     if (b === 'skip') return null;
+    if (String(b).startsWith('lv:')) return { choice: b };
     const take = await capture(g, { text: item.text, reps: goal.reps ?? 1, rate: goal.rate });
     const res = scoreIt(item, goal, take);
     persist();
     onScored?.(res);
     showTake(res, goal, item, take);
+    deco?.(res);
     const c = await g(choose(after ? after(res) : [{ id: 'next', label: t('Next'), go: res.stars > 0 }, { id: 'again', label: t('Try again'), go: !res.stars }]));
     stopPlay();
     if (c !== 'again') return { ...res, choice: c };
@@ -458,6 +553,10 @@ async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) 
 
 const WARM_SCORE = 0.55; // exactly one star
 async function lessonFlow(g, lesson) {
+  if (lesson.kind === 'free') {
+    const best = await analyzerLoop(g, { title: lessonTitle(lesson), lesson });
+    return best === null ? null : finish(lesson.id, best, { course: true });
+  }
   if (lesson.kind === 'warm') {
     await warmSteps(g, lesson.items, lessonTitle(lesson));
     // Nothing in a warm-up is measured, so it can't earn 2 or 3 stars for quality. Doing it earns the
@@ -521,8 +620,8 @@ function todaySession() {
         scores.push(r.score);
         if (s.kind === 'twister') {
           tally('tw');
-          const key = twKey(lang, s.tw.id), lv = TW_LEVELS.indexOf(s.rate), rec = stats.lessons[key] ?? {};
-          if (lv >= 0) stats.lessons[key] = { ...rec, [`l${lv}`]: Math.max(rec[`l${lv}`] ?? 0, r.stars) };
+          const key = twKey(lang, s.tw.id), lv = TW_LEVELS.indexOf(s.rate);
+          if (lv >= 0) stats.lessons[key] = bookTwister(stats.lessons[key], lv, { ...r, acc: r.cmp?.accuracy ?? null }).rec;
         }
       }
     }
@@ -546,27 +645,55 @@ function todaySession() {
 }
 
 // ---------- free practice ----------
+const RUNGS = () => [t('Slow'), t('Steady'), t('Fast'), t('Rapid')];
+// "PB 92% · 4.0/s": a rung's best score, and its best rate with the words right.
+const pbText = (rec, i) => (rec?.[`p${i}`] ? [t('PB {score}', { score: pct(rec[`p${i}`]) }), ...(rec[`r${i}`] ? [t('{n}/s', { n: num(rec[`r${i}`], 1) })] : [])].join(' · ') : '');
+// The speed ladder: held rungs ticked, open ones tappable, the rest locked until the one below holds.
+function ladder(rec, level, top) {
+  return h('div', { className: 'ladder', role: 'group', ariaLabel: t('Speed ladder') }, ...TW_LEVELS.map((rate, i) => {
+    const open = i <= top, held = twHeld(rec, i);
+    return h('button', { className: `rung${i === level ? ' on' : ''}${held ? ' held' : ''}`, disabled: !open, ariaPressed: String(i === level), onclick: () => pickNow(`lv:${i}`) },
+      h('b', {}, `${held ? '✓ ' : open ? '' : '🔒 '}${RUNGS()[i]}`), h('small', {}, tn(rate, '{n} syllable/s', '{n} syllables/s')),
+      // Two short lines: a rung is a quarter of a phone's width.
+      h('small', { className: 'pb' }, rec?.[`p${i}`] ? t('PB {score}', { score: pct(rec[`p${i}`]) }) : ' '), h('small', { className: 'pb' }, rec?.[`r${i}`] ? t('{n}/s', { n: num(rec[`r${i}`], 1) }) : ' '));
+  }));
+}
+
+// level: the rung to start on. The ladder on every screen switches rungs; Faster shows once the
+// rung holds, and a new best or a newly held rung gets one line from Kiko instead of a toast.
 function openTwister(tw, level) {
+  const key = twKey(lang, tw.id);
   run(async (g) => {
     for (;;) {
       const rate = TW_LEVELS[level], goal = { rate, mode: 'min', need: 0.7 };
-      // Every take is booked; the result shows one row: faster (once it earned a star), again, done.
+      let news = null;
       const onScored = (r) => {
         tally('tw');
-        const key = twKey(lang, tw.id), rec = stats.lessons[key] ?? {};
-        stats.lessons[key] = { ...rec, [`l${level}`]: Math.max(rec[`l${level}`] ?? 0, r.stars) };
+        const b = bookTwister(stats.lessons[key], level, { ...r, acc: r.cmp?.accuracy ?? null });
+        stats.lessons[key] = b.rec;
+        news = b;
         gain(Math.round(r.score * 20));
         checkBadges();
         persist();
       };
-      const after = (r) => {
-        const up = r.stars > 0 && level < TW_LEVELS.length - 1;
-        return [...(up ? [{ id: 'up', label: tn(TW_LEVELS[level + 1], 'Faster: {n} syllable/s', 'Faster: {n} syllables/s'), go: true }] : []),
-          { id: 'again', label: t('Again'), go: !r.stars }, { id: 'done', label: t('Done'), go: r.stars > 0 && !up }];
+      const deco = (r) => {
+        const rec = stats.lessons[key], el = ladder(rec, level, twLevel(stats.lessons, lang, tw.id));
+        if (!r) { $('#actBig').append(el); return; }
+        const up = news?.up && level < TW_LEVELS.length - 1;
+        const line = up ? t('Unlocked: {name}!', { name: RUNGS()[level + 1] }) : news?.pb ? t('New personal best: {score}!', { score: pct(rec[`p${level}`]) }) : '';
+        if (line) { el.prepend(h('p', { className: 'pbnew' }, `🏅 ${line}`)); mood('happy', line); bird().play('cheer'); }
+        const top = $('#actResult .scoreline');
+        if (top) top.after(el); else $('#actResult').prepend(el);
       };
-      const r = await takeItem(g, { text: tw.text, alts: tw.alts }, { title: t('Tongue twister'), step: tn(rate, '{n} syllable/s', '{n} syllables/s'), goal, onScored, after });
+      const after = () => {
+        const up = twHeld(stats.lessons[key], level) && level < TW_LEVELS.length - 1;
+        return [...(up ? [{ id: 'up', label: tn(TW_LEVELS[level + 1], 'Faster: {n} syllable/s', 'Faster: {n} syllables/s'), go: true }] : []),
+          { id: 'again', label: t('Again'), go: !up }, { id: 'done', label: t('Done') }];
+      };
+      const r = await takeItem(g, { text: tw.text, alts: tw.alts }, { title: t('Tongue twister'), step: `${RUNGS()[level]} · ${tn(rate, '{n} syllable/s', '{n} syllables/s')}`, goal, onScored, after, deco });
       if (!r || r.choice === 'done') return;
-      level++;
+      if (r.choice === 'up') level++;
+      else if (String(r.choice).startsWith('lv:')) level = Number(r.choice.slice(3));
     }
   });
 }
@@ -581,6 +708,95 @@ function openSet(id, title, items, goal = {}, coach = null) {
     }
     if (!scores.length) return;
     showResult(title, finish(id, mean(scores)));
+    await g(buttons(t('Done')));
+  });
+}
+
+// ---------- speech analyzer ----------
+// A minute of free speech on a prompt, scored by analyzer.js on four areas with tips, then try
+// again and compare with the last take. analyzerLoop returns the visit's best score (0..1) or null.
+const AREA_NAME = { pace: 'Pace', confidence: 'Confidence', pauses: 'Pauses', structure: 'Structure' };
+const randomPrompt = (not) => { const ps = PROMPTS[COURSE.lang].filter((p) => p !== not); return ps[Math.floor(Math.random() * ps.length)]; };
+function analyzerHow(lesson) {
+  const box = $('#actHow'), how = lesson?.how ?? {};
+  const p = (icon, text) => (text ? h('p', {}, h('span', { 'aria-hidden': 'true' }, `${icon} `), text) : null);
+  box.lang = COURSE.lang;
+  box.dataset.mouth = '';
+  box.replaceChildren(...[p('💡', how.place), p('👂', how.listen), p('⚠️', how.mistake),
+    h('div', { className: 'scored' }, h('small', {}, t('Scored on')), ...Object.values(AREA_NAME).map((k) => h('span', { className: 'chip' }, t(k))))].filter(Boolean));
+  box.hidden = false;
+}
+function showPrompt(title, prompt) {
+  act({ title, text: t('Speak freely for up to a minute on this topic, or on your own.') });
+  $('#actBig').replaceChildren(h('div', { className: 'target long', lang: COURSE.lang }, prompt));
+}
+function showAnalysis(res, prev, take) {
+  $('#act').classList.add('done');
+  bird().setAttribute('size', '100');
+  $('#actText').textContent = '';
+  $('#actHow').hidden = true;
+  $('#actStage').replaceChildren();
+  const delta = prev && res.voiced ? res.score - prev.score : null;
+  const vs = delta === null ? null : h('small', { className: `vs ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}` },
+    delta === 0 ? t('same as last time') : t('{d} vs last time', { d: `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` }));
+  const rows = res.areas ? Object.entries(res.areas).map(([k, a]) => h('div', { className: `verdict ${a.ok === true ? 'ok' : a.ok === false ? 'bad' : ''}` },
+    h('span', { 'aria-hidden': 'true' }, a.ok === true ? '✓' : a.ok === false ? '✗' : '•'),
+    h('b', {}, `${t(AREA_NAME[k])} · ${a.ok === true ? t('Good') : a.ok === false ? t('Improve') : t('Not measured')}`),
+    // The verdict texts start with the area name, which the bold label already shows: "Pace: 4 syllables…" -> "4 syllables…".
+    h('span', {}, t(a.key, fmtVars(a.vars)).replace(/^[^:]{1,20}:\s*/, '')))) : [];
+  const f = res.fillers;
+  const fillLine = !res.voiced ? null : !f ? t('Filler words: not checked without speech recognition')
+    : f.total ? t('Filler words: {n} ({list})', { n: f.total, list: f.top.map(([w, n]) => `${w} ×${n}`).join(', ') }) : t('Filler words: none heard');
+  const notes = [];
+  if (res.voiced && !take.transcript) notes.push(asrOn() ? t("The word check didn't work this time: pace and structure come from the sound alone.") : t('Speech recognition is off: pace and structure come from the sound alone.'));
+  $('#actResult').replaceChildren(
+    h('div', { className: 'scoreline' }, h('b', { className: 'score' }, res.voiced ? String(res.score) : '–'), h('small', {}, '/ 100'), vs),
+    ...res.tips.map(tipLine),
+    ...(rows.length ? [h('div', { className: 'verdicts' }, ...rows)] : []),
+    ...(fillLine ? [h('p', { className: 'small fillers' }, fillLine)] : []),
+    playRow('', {}, take),
+    ...notes.map((n) => h('p', { className: 'small' }, n)),
+    ...(take.transcript ? [h('details', { className: 'nums' }, h('summary', {}, t('Details')), h('p', { className: 'heard', lang: COURSE.lang }, t('Heard: {text}', { text: quote(take.transcript) })))] : []),
+  );
+  $('#actBig').replaceChildren();
+  mood(!res.voiced ? 'sad' : res.score >= 80 ? 'happy' : 'idle', t(!res.voiced ? "I couldn't hear you." : res.score >= 80 ? 'A confident talk!' : res.score >= 60 ? 'Good! Try one tip next time.' : "Let's try again!"));
+  if (res.score >= 85) bird().play('cheer');
+}
+async function analyzerLoop(g, { title, lesson = null }) {
+  let prompt = randomPrompt(), best = null;
+  for (;;) {
+    showPrompt(title, prompt);
+    analyzerHow(lesson);
+    const b = await g(choose([{ id: 'speak', label: t('🎙️ Speak'), go: true }, { id: 'other', label: t('🔀 Another topic') }, { id: 'done', label: t('Done'), sm: true }]));
+    if (b === 'other') { prompt = randomPrompt(prompt); continue; }
+    if (b === 'done') return best;
+    for (;;) {
+      $('#actHow').hidden = true;
+      const take = await capture(g, { maxSec: 60, quietSec: 4 });
+      const m = measureFree(take.samples, take.sr);
+      const res = analyze(m, take.transcript, take.conf, COURSE.lang);
+      const prev = lastTalk(stats, COURSE.lang);
+      if (res.voiced) {
+        const a = res.areas;
+        recordTalk(stats, { at: new Date().toLocaleString('sv').replace(' ', 'T'), lang: COURSE.lang, score: res.score, pace: a.pace.score, conf: a.confidence.score, pause: a.pauses.score, struct: a.structure.score, fill: res.fillers?.total ?? null });
+        recordTake(stats, { score: res.score / 100, rate: a.pace.value, skill: lesson?.id ?? null });
+        best = Math.max(best ?? 0, res.score / 100);
+      }
+      persist();
+      showAnalysis(res, prev, take);
+      const c = await g(choose([{ id: 'again', label: t('Try again'), go: res.score < 80 }, { id: 'other', label: t('🔀 Another topic') }, { id: 'done', label: t('Done'), go: res.score >= 80 }]));
+      stopPlay();
+      if (c === 'done') return best;
+      if (c === 'other') { prompt = randomPrompt(prompt); break; }
+      showPrompt(title, prompt);
+    }
+  }
+}
+function openAnalyzer() {
+  run(async (g) => {
+    const title = t('Speech analyzer'), best = await analyzerLoop(g, { title });
+    if (best === null) return;
+    showResult(title, finish(`an:${COURSE.lang}`, best));
     await g(buttons(t('Done')));
   });
 }
@@ -677,7 +893,7 @@ $('#asrNoticeToggle').onchange = (e) => { settings.asr = e.target.checked; persi
 $('#asrNoticeOk').onclick = () => { settings.asrSeen = true; persist(); render(); };
 
 const UNIT_COLORS = ['#7c7cff', '#2bb5a0', '#e0a52b', '#e0607e', '#e07b39', '#3d9be0', '#a06bff', '#3ddc84'];
-const KIND_ICON = { warm: '🤸', say: '🗣️', pairs: '⚖️', twister: '🌀', read: '📖' };
+const KIND_ICON = { warm: '🤸', say: '🗣️', pairs: '⚖️', twister: '🌀', read: '📖', free: '🎤' };
 const SWING = [0, 52, 78, 52, 0, -52, -78, -52]; // the path's sideways offsets, in px
 function renderCourse() {
   const all = lessonsOf(lang), next = nextLesson(lang, stats.lessons), got = all.reduce((s, l) => s + (stats.lessons[l.id]?.stars ?? 0), 0);
@@ -784,11 +1000,13 @@ const starsText = (n) => (n ? '★'.repeat(n) : '');
 function renderPractice() {
   $('#twList').replaceChildren(...TWISTERS[lang].map((tw) => {
     const lv = twLevel(stats.lessons, lang, tw.id), rec = stats.lessons[twKey(lang, tw.id)] ?? {};
-    const best = TW_LEVELS.map((_, i) => rec[`l${i}`] ?? 0);
+    // The badge shows the fastest rung with a best; the dots, which rungs hold.
+    const pbAt = TW_LEVELS.findLastIndex((_, i) => rec[`p${i}`]);
     return h('button', { className: 'pick', onclick: () => openTwister(tw, lv) },
       h('span', {}, h('b', { lang: COURSE.lang }, tw.text), h('small', {}, tn(TW_LEVELS[lv], 'Next: {n} syllable a second', 'Next: {n} syllables a second'),
         h('span', { className: `tag${tw.trad ? '' : ' own'}` }, t(tw.trad ? 'traditional' : 'practice sentence')))),
-      h('em', {}, best.map((b, i) => (b ? `${TW_LEVELS[i]}${starsText(b)}` : '')).filter(Boolean).join(' ')));
+      h('em', { className: 'twbest' }, h('span', { className: 'dots', ariaLabel: t('Speed ladder') }, TW_LEVELS.map((_, i) => (twHeld(rec, i) ? '●' : '○')).join('')),
+        ...(pbAt >= 0 ? [h('small', {}, `${RUNGS()[pbAt]} · ${pbText(rec, pbAt)}`)] : [])));
   }));
   $('#pairList').replaceChildren(...PAIRS[lang].map((p) => {
     const id = `pr:${lang}:${p.id}`;
@@ -856,12 +1074,18 @@ function renderProgress() {
   );
   const short = (k) => date(k, { day: 'numeric', month: 'short' });
   const days = Object.entries(stats.days).sort(([a], [b]) => a.localeCompare(b));
+  const trend = (n, v, fmt, title, sub) => (days.some(([, d]) => d[n]) ? [lineChart(title, days.filter(([, d]) => d[n]).map(([k, d]) => ({ label: short(k), v: v(d) })), fmt, sub)] : []);
   $('#charts').replaceChildren(
     soundsCard(stats, lang, openLesson),
     lineChart(t('Score'), days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, t("Average score of each day's takes. Higher is better.")),
     lineChart(t('Words right'), days.filter(([, d]) => d.an).map(([k, d]) => ({ label: short(k), v: d.acc / d.an })), pct, t('Share of words the speech recognition understood.')),
     lineChart(t('Tempo'), days.filter(([, d]) => d.rn).map(([k, d]) => ({ label: short(k), v: d.rate / d.rn })), (v) => t('{n} syl/s', { n: num(v, 1) }), t('Average syllables a second, without pauses.')),
     ...(days.some(([, d]) => d.mpt) ? [lineChart(t('Breath on sss'), days.filter(([, d]) => d.mpt).map(([k, d]) => ({ label: short(k), v: d.mpt })), (v) => `${num(v, 1)} s`, t('Longest breath out on sss each day, in seconds. Longer is better.'))] : []),
+    // Trends from each take, drawn once there is something to draw.
+    // Fade is drawn below zero, so a line climbing towards 0 dB reads as better, like the other charts.
+    ...trend('dn', (d) => -d.drop / d.dn, (v) => (v > -0.05 ? '0 dB' : `−${num(-v, 1)} dB`), t('Ending fade'), t('How much quieter your sentence endings got. Closer to 0 dB is better.')),
+    ...trend('tn', (d) => d.tempo / d.tn, pct, t('Tempo vs target'), t('Your tempo as a share of the target. 100% is right on it.')),
+    ...trend('sn', (d) => d.sib / d.sn, pct, t('s and sh contrast'), t('Share of takes where s and sh sounded clearly different. Higher is better.')),
   );
   const facts = { streak: st, level: lv.level };
   $('#badges').replaceChildren(...BADGES.map((b) => {
@@ -975,6 +1199,7 @@ function goTab(tab) {
 document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
 $('#todayBtn').onclick = todaySession;
 $('#micCheck').onclick = micCheck;
+$('#analyzer').onclick = openAnalyzer;
 document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { persist(); setLang(b.dataset.lang); }));
 // While the welcome screen shows, the app behind it is out of reach for keyboard and screen readers.
 const behindStart = () => [...document.body.children].filter((el) => el.id !== 'start' && el.tagName !== 'SCRIPT');

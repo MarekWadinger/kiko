@@ -4,7 +4,8 @@
 // Tongue twisters marked trad are traditional; every other sentence was written for this app.
 
 // One lesson. kind: warm (timed, guided, no scoring) | say (words and sentences) | pairs (minimal
-// pairs) | twister | read. goal: what the score weighs, see scoreTake in speech.js.
+// pairs) | twister | read | free (a minute of free speech on one of the
+// items as a prompt, scored by analyzer.js). goal: what the score weighs, see scoreTake in speech.js.
 const L = (id, kind, title, desc, items, goal = {}) => ({ id, kind, title, desc, items, goal });
 // Lessons also get, from SK_HOW and EN_HOW below, a how card {place, feel, listen, mistake} and
 // usually a mouth diagram key, one of MOUTHS.
@@ -200,6 +201,38 @@ export const READINGS = {
   ],
 };
 
+// Prompts for the speech analyzer: a minute of free speech, no text to read.
+export const PROMPTS = {
+  sk: [
+    'Predstavte sa za jednu minútu.',
+    'Opíšte miesto, kam sa najradšej vraciate.',
+    'Presvedčte nás, aby sme vyskúšali váš koníček.',
+    'Porozprávajte o knihe alebo filme, ktorý vás zaujal.',
+    'Ako vyzerá váš ideálny víkend?',
+    'Čo by ste zmenili vo svojom meste, keby ste mohli?',
+    'Opíšte človeka, ktorý vás niečo dôležité naučil.',
+    'Vysvetlite niekomu, ako sa pripravuje vaše obľúbené jedlo.',
+    'Porozprávajte o ceste, na ktorú nezabudnete.',
+    'Akú zručnosť by ste sa chceli naučiť a prečo?',
+    'Prečo sa oplatí ráno vstávať skôr? Alebo neoplatí?',
+    'Opíšte svoj bežný pracovný alebo školský deň.',
+  ],
+  en: [
+    'Introduce yourself in one minute.',
+    'Describe the place you like to go back to most.',
+    'Convince us to try your hobby.',
+    'Tell us about a book or film that stayed with you.',
+    'What does your perfect weekend look like?',
+    'What would you change about your town if you could?',
+    'Describe someone who taught you something important.',
+    'Explain how to cook your favourite dish.',
+    'Tell us about a trip you will never forget.',
+    'Which skill would you like to learn, and why?',
+    'Is getting up early worth it? Make your case.',
+    'Describe an ordinary day at your work or school.',
+  ],
+};
+
 const SAY = (texts) => texts.map((text) => ({ text }));
 
 // kiko: the decorative parrot beside the unit's path, a mood then <kiko-bird> actions or pauses in
@@ -253,6 +286,7 @@ const SK_UNITS = [
     L('sk:8.3', 'read', 'Konce viet', 'Posledné slovo vety je často najdôležitejšie: nestíšte ho.', SAY(['Ďakujem, že ste ma vypočuli až do konca.', 'Každú vetu dopovedzte celým hlasom.']), { focus: ['end'] }),
     L('sk:8.4', 'read', 'Hlasitosť', 'Hovorte, akoby ste chceli, aby vás počul aj posledný rad. Nekričte, oprite hlas o dych.', SAY(['Dobrý deň, vitajte všetci na dnešnom stretnutí!', 'Počujú ma aj v poslednom rade?']), { focus: ['loud', 'end'] }),
     L('sk:8.5', 'read', 'Intonácia', 'Otázka áno – nie stúpa, otázka s kto, kedy, prečo klesá, oznamovacia veta tiež. Nech hlas žije.', SAY(['Prídete zajtra na večeru?', 'Kedy prídete na večeru?', 'To je ale krásny deň!', 'Nie, nie dnes. Zajtra.']), { focus: ['pitch'] }),
+    L('sk:8.6', 'free', 'Analýza reči', 'Minúta voľnej reči na tému: tempo, istota, pauzy a stavba.', SAY(PROMPTS.sk), { free: true }),
   ] },
 ];
 
@@ -305,6 +339,7 @@ const EN_UNITS = [
     L('en:8.3', 'read', 'Sentence endings', 'The last word is often the most important one: don\'t let it fade.', SAY(['Thank you for listening right to the end.', 'Finish every sentence with your full voice.']), { focus: ['end'] }),
     L('en:8.4', 'read', 'Projection', 'Speak so the back row hears you. Don\'t shout: support the voice with your breath.', SAY(['Good morning, and welcome to today\'s meeting!', 'Can the people at the back hear me?']), { focus: ['loud', 'end'] }),
     L('en:8.5', 'read', 'Intonation', 'A yes/no question rises; a wh-question and a statement fall; an exclamation has energy.', SAY(['Are you coming to dinner tomorrow?', 'When are you coming to dinner?', 'What a beautiful day!', 'No, not today. Tomorrow.']), { focus: ['pitch'] }),
+    L('en:8.6', 'free', 'Speech analyzer', 'A minute of free speech on a topic: pace, confidence, pauses and structure.', SAY(PROMPTS.en), { free: true }),
   ] },
 ];
 
@@ -345,6 +380,7 @@ const SK_HOW = {
   'sk:8.3': H(null, 'Na posledné slovo si nechajte dosť dychu.', 'Brucho drží dych až do konca vety.', 'Posledné slovo je rovnako hlasné ako prvé.', 'Stíšenie na konci: posledné slovo povedzte celým hlasom.'),
   'sk:8.4': H(null, 'Ústa otvorené, hlas smeruje dopredu, ramená voľné.', 'Hlas sa opiera o dych z brucha, hrdlo je voľné.', 'Hlas je silný, ale nie tvrdý ani krikľavý.', 'Tlačenie z hrdla: silu berte z dychu, nie zo stiahnutého hrdla.'),
   'sk:8.5': H(null, 'Hlas stúpa na konci otázky áno – nie, inak na konci klesá.', 'Melódia je voľná a prirodzená, nie nacvičená.', 'Prídete? stúpa, Kedy prídete? klesá.', 'Stúpanie pri každej otázke: s kto, kedy, prečo hlas klesá.'),
+  'sk:8.6': H(null, 'Kým začnete, vymyslite si prvú vetu, dve myšlienky a záverečnú vetu.', 'Hovorte ako s priateľom pri stole: pokojný dych, žiadny zhon.', 'Pauzy medzi myšlienkami, hlas, ktorý stúpa aj klesá, žiadne ehm.', 'Každé ticho vypĺňate slovami ehm či akože: krátka pauza znie istejšie.'),
 };
 const EN_HOW = {
   'en:1.1': H('lips', 'Lips loose, teeth slightly apart, jaw relaxed.', 'Your lips move easily and tingle a little.', 'The brrrr sounds even, without breaks.', 'A clenched jaw: keep your teeth slightly apart.'),
@@ -380,6 +416,7 @@ const EN_HOW = {
   'en:8.3': H(null, 'Save enough breath for the last word.', 'The belly holds the breath to the end of the sentence.', 'The last word is as loud as the first.', 'Fading at the end: say the last word with your full voice.'),
   'en:8.4': H(null, 'Mouth open, voice aimed forward, shoulders loose.', 'The voice rests on breath from the belly; the throat stays free.', 'The voice is strong, but not hard or shouty.', 'Pushing from the throat: take the power from your breath.'),
   'en:8.5': H(null, 'The voice rises at the end of a yes/no question, and falls otherwise.', 'The melody is free and natural, not rehearsed.', 'Are you coming? rises; When are you coming? falls.', 'Rising on every question: with who, when, why the voice falls.'),
+  'en:8.6': H(null, 'Before you start, think of an opening sentence, two points and a closing sentence.', 'Talk as if to a friend across the table: calm breath, no rush.', 'Pauses between ideas, a voice that rises and falls, no um.', 'Filling every silence with um or like: a short pause sounds surer.'),
 };
 for (const [units, how] of [[SK_UNITS, SK_HOW], [EN_UNITS, EN_HOW]]) for (const u of units) for (const l of u.lessons) Object.assign(l, how[l.id]);
 
@@ -399,13 +436,30 @@ export function unlocked(id, done) {
 }
 export const nextLesson = (lang, done, ok = () => true) => lessonsOf(lang).find((l) => ok(l) && !(done[l.id]?.stars)) ?? lessonsOf(lang).at(-1);
 
-// Free-practice records: best stars at each twister level, keyed per course.
+// Free-practice records per twister and course, one set of fields per ladder rung i (TW_LEVELS[i]):
+// li best stars, pi best score 0..1, ri best rate with the words right, gi takes of 2+ stars (capped
+// at 2). All are maxima, so mergeStats's per-field max syncs them.
 export const twKey = (lang, id) => `tw:${lang}:${id}`;
-// The level a twister is practised at next: one above the highest level with a star.
+// A rung holds after one 3-star take or two 2-star takes: one good take can be luck, two can't.
+// A rung starred before personal bests existed (li but no pi) holds, so nobody loses a rung.
+export const twHeld = (r, i) => (r?.[`l${i}`] ?? 0) === 3 || (r?.[`g${i}`] ?? 0) >= 2 || ((r?.[`l${i}`] ?? 0) > 0 && r?.[`p${i}`] === undefined);
+// The rung a twister is practised at next: the first that doesn't hold yet; rungs below it are open.
 export function twLevel(done, lang, id) {
   const r = done[twKey(lang, id)];
-  const passed = TW_LEVELS.filter((_, i) => (r?.[`l${i}`] ?? 0) > 0).length;
-  return Math.min(passed, TW_LEVELS.length - 1);
+  let i = 0;
+  while (i < TW_LEVELS.length - 1 && twHeld(r, i)) i++;
+  return i;
+}
+// Books one take at rung i: returns the new record, whether it beat an earlier best score (pb),
+// and whether it made the rung hold just now (up). A rate counts only once the words were right.
+export function bookTwister(rec = {}, i, { score, stars, rate = null, acc = null }) {
+  const k = (f) => `${f}${i}`, out = { ...rec }, before = twHeld(rec, i);
+  if (before && (rec[k('g')] ?? 0) < 2 && rec[k('l')] !== 3) out[k('g')] = 2; // keeps an old-style hold
+  out[k('l')] = Math.max(rec[k('l')] ?? 0, stars);
+  out[k('p')] = Math.max(rec[k('p')] ?? 0, Math.round(score * 1000) / 1000);
+  if (stars >= 2) out[k('g')] = Math.min(2, (out[k('g')] ?? 0) + 1);
+  if (rate && stars > 0 && (acc === null || acc >= 0.8)) out[k('r')] = Math.max(rec[k('r')] ?? 0, Math.round(rate * 10) / 10);
+  return { rec: out, pb: (rec[k('p')] ?? 0) > 0 && out[k('p')] > rec[k('p')], up: !before && twHeld(out, i) };
 }
 
 const hash = (s) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);

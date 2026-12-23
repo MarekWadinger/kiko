@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { envelope, segment, pauses, syllablePeaks, endingDrop, pitchTrack, pitchRange, finalSlope, fricatives, measure, words, plain, syllables, compare, scoreTake, tipFor, expectedEnd, stars } from './speech.js';
-import { COURSES, lessonsOf, lessonById, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, READINGS, twLevel, twKey, TW_LEVELS, MOUTHS, pairTip } from './course.js';
+import { COURSES, lessonsOf, lessonById, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, READINGS, twLevel, twKey, twHeld, bookTwister, TW_LEVELS, MOUTHS, pairTip } from './course.js';
 import { levelXP as levelXPfor, fresh, addXP, recordTake, levelOf, streak, newBadges, dailyQuests, mergeStats, cleanStats, cleanSettings, encodeSync, decodeSync, mergeSummary, iso } from './game.js';
 import { SK, skForm } from './i18n.js';
 import { paceSyllables, breathStep } from './pace.js';
 import { weakUnits } from './skills.js';
+import { voicedRuns, wordTimes, wordConfs } from './follow.js';
 
 let passed = 0;
 const test = async (name, f) => {
@@ -371,10 +372,32 @@ await test('the tip names a misheard word first, then the lesson focus, then the
 
 await test('every verdict and tip text in speech.js has a Slovak translation', () => {
   const src = readFileSync(new URL('speech.js', import.meta.url), 'utf8');
-  const lits = [...src.slice(src.indexOf('// ---------- the score')).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((mt) => (mt[1] ?? mt[2]).replace(/\\(.)/g, '$1'));
+  // Whole-line comments go first: an apostrophe in one would pair up with the next quote.
+  const lits = [...src.slice(src.indexOf('// ---------- the score')).replace(/^\s*\/\/.*$/gm, '').matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((mt) => (mt[1] ?? mt[2]).replace(/\\(.)/g, '$1'));
   const texts = lits.filter((s) => /^[A-Z“{][^]*\s/.test(s));
   assert.ok(texts.length > 30, `found ${texts.length}`);
   assert.deepEqual(texts.filter((s) => !(s in SK)), []);
+});
+
+await test('a repeated tip comes in another wording each time, and praise rotates too', () => {
+  const text = 'Ahoj svet.', m = { ...goodTake, drop: 12 }, cmp = compare(text, text), seen = {};
+  const shown = [];
+  for (let k = 0; k < 4; k++) {
+    const { tip } = scoreTake({ text, m, cmp, ctx: { seen } });
+    shown.push(tip.key);
+    seen[tip.base] = (seen[tip.base] ?? 0) + 1;
+  }
+  assert.equal(shown[0], 'Your sentence endings faded: keep your breath up to the last syllable.');
+  for (let k = 1; k < 4; k++) assert.notEqual(shown[k], shown[k - 1]);
+  assert.equal(shown[3], shown[0]); // three wordings, then round again
+  assert.ok(shown.every((s) => s in SK));
+  const praise = new Set([0, 1, 2].map((n) => scoreTake({ text, m: goodTake, cmp, ctx: { seen: { 'Excellent: clear, steady and right on target.': n } } }).tip.key));
+  assert.equal(praise.size, 3);
+  // A plural tip swaps its singular form in step, so tn() still gets a matching pair.
+  const fast = tipFor({ parts: { tempo: 0.2 }, weights: { tempo: 0.4 }, focus: ['tempo'], rate: 2 }, { rate: 4 }, { seen: { 'A little faster: the target is {n} syllables a second.': 1 } });
+  assert.deepEqual([fast.key, fast.one], ['Pick up the pace: the aim is {n} syllables a second.', 'Pick up the pace: the aim is {n} syllable a second.']);
+  assert.ok(Array.isArray(SK[fast.one]));
+  assert.equal(tipFor({ parts: {}, cmp: compare(text, 'ahoj') }, {}, { seen: { x: 5 } }).base, undefined); // a misheard word has one wording
 });
 
 await test('stars thresholds', () => {
@@ -407,7 +430,7 @@ await test('both courses share one structure', () => {
   const shape = (c) => c.units.map((u) => u.lessons.map((l) => (l.kind === 'pairs' ? 'say' : l.kind)).join(','));
   assert.deepEqual(shape(COURSES.sk), shape(COURSES.en));
   assert.ok(COURSES.sk.units.length >= 7 && COURSES.sk.units.length <= 8);
-  for (const c of Object.values(COURSES)) for (const u of c.units) assert.ok(u.lessons.length >= 3 && u.lessons.length <= 5, u.title);
+  for (const c of Object.values(COURSES)) for (const u of c.units) assert.ok(u.lessons.length >= 3 && u.lessons.length <= 6, u.title);
 });
 
 await test('lesson ids are unique, prefixed and resolvable', () => {
@@ -448,6 +471,50 @@ await test('tongue twister levels climb with stars', () => {
   assert.equal(twLevel(done, 'sk', 'strc'), 0);
   done[twKey('sk', 'strc')] = { l0: 2, l1: 1 };
   assert.equal(TW_LEVELS[twLevel(done, 'sk', 'strc')], 5);
+});
+
+await test('a twister rung holds after one 3-star take or two 2-star takes, and keeps personal bests', () => {
+  const done = {}, key = twKey('en', 'lorry');
+  const take = (i, score, stars, rate = 3.2, acc = 1) => { const b = bookTwister(done[key], i, { score, stars, rate, acc }); done[key] = b.rec; return b; };
+  let b = take(0, 0.8, 2);
+  assert.deepEqual(b.rec, { l0: 2, p0: 0.8, g0: 1, r0: 3.2 });
+  assert.ok(!b.pb && !b.up, 'the first take is no new best, one 2-star take holds nothing');
+  assert.equal(twLevel(done, 'en', 'lorry'), 0);
+  b = take(0, 0.7, 1, 3.6, 0.5); // words wrong: no rate, and a lower score keeps the best
+  assert.deepEqual(b.rec, { l0: 2, p0: 0.8, g0: 1, r0: 3.2 });
+  b = take(0, 0.86, 2, 3.4);
+  assert.ok(b.pb && b.up);
+  assert.deepEqual(b.rec, { l0: 2, p0: 0.86, g0: 2, r0: 3.4 });
+  assert.equal(twLevel(done, 'en', 'lorry'), 1);
+  b = take(1, 0.93, 3, 4.3);
+  assert.ok(b.up && twHeld(b.rec, 1));
+  assert.equal(TW_LEVELS[twLevel(done, 'en', 'lorry')], 5);
+  // The last rung is the cap even when every rung holds.
+  for (const i of [2, 3]) take(i, 0.95, 3);
+  assert.equal(twLevel(done, 'en', 'lorry'), TW_LEVELS.length - 1);
+});
+
+await test('a rung starred before personal bests existed stays open after a new take', () => {
+  const old = { l0: 1 };
+  assert.ok(twHeld(old, 0));
+  const b = bookTwister(old, 0, { score: 0.6, stars: 1 });
+  assert.ok(twHeld(b.rec, 0) && !b.up);
+  assert.equal(twLevel({ [twKey('sk', 'strc')]: b.rec }, 'sk', 'strc'), 1);
+});
+
+await test('twister personal bests merge by maxima, idempotent and commutative, and survive cleanStats', () => {
+  const key = twKey('sk', 'strc');
+  const a = fresh({ lessons: { [key]: { l0: 3, p0: 0.92, r0: 3.4, g0: 1, l1: 1, p1: 0.6 } } });
+  const b = fresh({ lessons: { [key]: { l0: 2, p0: 0.88, r0: 3.9, g0: 2, l2: 2, p2: 0.8, r2: 5.1, g2: 1 } } });
+  const ab = mergeStats(a, b), ba = mergeStats(b, a);
+  assert.deepEqual(ab.lessons, ba.lessons);
+  assert.deepEqual(ab.lessons[key], { g0: 2, g2: 1, l0: 3, l1: 1, l2: 2, p0: 0.92, p1: 0.6, p2: 0.8, r0: 3.9, r2: 5.1 });
+  assert.deepEqual(mergeStats(ab, b), ab);
+  assert.deepEqual(mergeStats(ab, ab), ab);
+  assert.deepEqual(mergeStats(fresh({ lessons: { [key]: { l0: 1 } } }), ab).lessons[key], ab.lessons[key]); // an older save
+  // A full ladder is 16 fields: a backup or link with it must come through.
+  const full = Object.fromEntries(TW_LEVELS.flatMap((_, i) => [[`l${i}`, 3], [`p${i}`, 0.9], [`r${i}`, 4], [`g${i}`, 2]]));
+  assert.deepEqual(cleanStats({ lessons: { [key]: full } }).lessons[key], full);
 });
 
 await test('the daily plan has warm-up, two drills, a twister and a reading', () => {
@@ -581,6 +648,27 @@ await test('sync links round-trip and reject junk', async () => {
   assert.deepEqual(cleanSettings({ diff: 'nope', evil: 1 }), {});
 });
 
+await test('per-day trends book ending fade, tempo against target and s/sh contrast, and merge by the pair with more takes', () => {
+  const a = fresh(), b = fresh(), d = '2026-12-21';
+  recordTake(a, { score: 0.8, drop: 4, tempo: 0.9, sib: true }, d);
+  recordTake(a, { score: 0.6, drop: 8, tempo: 1.1, sib: false }, d);
+  recordTake(a, { score: 0.7 }, d); // nothing measured: counts stay put
+  recordTake(b, { score: 0.9, drop: 2, sib: true }, d);
+  recordTake(b, { score: 0.9, drop: 1, tempo: 1.2 }, '2026-12-22');
+  assert.deepEqual([a.days[d].dn, a.days[d].drop, a.days[d].tn, a.days[d].sn, a.days[d].sib], [2, 12, 2, 2, 1]);
+  assert.ok(Math.abs(a.days[d].tempo - 2) < 1e-9);
+  const ab = mergeStats(a, b), ba = mergeStats(b, a);
+  assert.deepEqual(ab.days, ba.days);
+  assert.deepEqual([ab.days[d].dn, ab.days[d].drop, ab.days[d].sn, ab.days[d].sib], [2, 12, 2, 1]); // a has more takes that day
+  assert.deepEqual([ab.days['2026-12-22'].tn, ab.days['2026-12-22'].tempo], [1, 1.2]);
+  assert.deepEqual(mergeStats(ab, b).days, ab.days);
+  assert.deepEqual(mergeStats(ab, ab).days, ab.days);
+  assert.deepEqual(mergeStats({ xp: 0, days: { [d]: { xp: 5 } } }, ab).days[d].drop, 12); // an older save without trends
+  assert.deepEqual(cleanStats(JSON.parse(JSON.stringify(ab))).days, ab.days);
+  assert.throws(() => cleanStats({ days: { [d]: { sn: 1, sib: 2 } } }));
+  assert.throws(() => cleanStats({ days: { [d]: { dn: 1.5, drop: 3 } } }));
+});
+
 // ---------- translations ----------
 await test('every English key used in the app has a Slovak translation', () => {
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -640,6 +728,164 @@ await test('the voice gate never cuts off a long take and stops in silence', asy
   // A noisy room at -45 is learnt and not taken for speech.
   const c = run([...Array(600).fill(-45)]);
   assert.ok(c.slice(-60).every((v) => !v), 'steady room noise is not speech');
+});
+
+// ---------- word timing for the playback highlight ----------
+await test('wordTimes shares voiced time by syllables and skips pauses', () => {
+  const t = wordTimes([1, 1, 2], [[0, 1], [2, 3]]); // 2 s voiced, 4 syllables: 0.5 s each
+  near(t[0].from, 0, 1e-9, 'first word starts with the voice');
+  near(t[0].to, 0.5, 1e-9, 'one syllable of four');
+  near(t[1].from, 0.5, 1e-9, 'second word');
+  near(t[1].to, 1, 1e-9, 'a word ending at a pause keeps the run end');
+  near(t[2].from, 2, 1e-9, 'the next word starts after the pause');
+  near(t[2].to, 3, 1e-9, 'two syllables, last word');
+  // A word straddling a pause starts before it and ends after it.
+  const s = wordTimes([3, 1], [[0, 1], [2, 3]]);
+  near(s[0].to, 2.5, 1e-9, 'straddles the pause');
+  // Slovak "v" has no syllable but still gets half of one.
+  const v = wordTimes([0, 1], [[0, 1.5]]);
+  near(v[0].to, 0.5, 1e-9, 'zero-syllable word gets a sliver');
+  assert.deepEqual(wordTimes([1], []), [], 'nothing voiced, no times');
+});
+
+await test('voicedRuns follows a take with a pause, so words land on both sides of it', () => {
+  // 0.5 s pad, voice 0–3 s with a 0.6 s gap at 1.2–1.8: runs near [0.5, 1.7] and [2.3, 3.5].
+  const runs = voicedRuns(speech({ sec: 3, rate: 4, gaps: [[1.2, 1.8]] }), SR);
+  assert.equal(runs.length, 2, JSON.stringify(runs));
+  near(runs[0][0], 0.5, 0.1, 'speech starts');
+  near(runs[0][1], 1.7, 0.1, 'pause starts');
+  near(runs[1][0], 2.3, 0.15, 'pause ends');
+  near(runs[1][1], 3.5, 0.1, 'speech ends');
+  const t = wordTimes([2, 2, 2, 2], runs); // four equal words: two before the pause, two after
+  assert.ok(t[1].to <= runs[0][1] + 0.05 && t[2].from >= runs[1][0] - 0.05, JSON.stringify(t));
+  assert.deepEqual(voicedRuns(new Float32Array(SR), SR), [], 'silence has no runs');
+});
+
+await test('wordConfs maps each final result\'s confidence onto the target words it covers', () => {
+  const cmp = compare('Strč prst skrz krk', 'strč prst skrz krk');
+  const parts = [{ text: 'strč prst', conf: 0.92 }, { text: ' skrz krk', conf: 0.55 }];
+  assert.deepEqual(wordConfs(cmp.heard, parts), [0.92, 0.92, 0.55, 0.55]);
+  // A missed word has no confidence; Safari's 0 counts as unknown.
+  const miss = compare('Strč prst skrz krk', 'strč skrz krk');
+  assert.deepEqual(wordConfs(miss.heard, [{ text: 'strč skrz krk', conf: 0 }]), [null, null, null, null]);
+  assert.deepEqual(wordConfs(miss.heard, [{ text: 'strč skrz krk', conf: 0.8 }]), [0.8, null, 0.8, 0.8]);
+  // A repeated word takes the next occurrence, not the first again.
+  assert.deepEqual(wordConfs(['the', 'cat', 'the'], [{ text: 'the cat', conf: 0.9 }, { text: 'the', conf: 0.4 }]), [0.9, 0.9, 0.4]);
+});
+
+// ---------- speech analyzer ----------
+const AN = await import('./analyzer.js');
+const GM = await import('./game.js');
+
+await test('fillers counts English hesitations and phrases, and like only between commas', () => {
+  const f = AN.fillers('Um, so I was, like, going there, you know, and uh I mean I like it', 'en', 30);
+  assert.equal(f.total, 5); // um, like, you know, uh, i mean; "I like it" is a verb
+  assert.equal(f.perMin, 10);
+  assert.equal(AN.fillers('I like cats and I like dogs', 'en', 60).total, 0);
+  assert.equal(AN.fillers('Umm, ummm, hmm', 'en', 60).top[0][0], 'um');
+  assert.deepEqual(AN.fillers('', 'en', 60), { total: 0, perMin: 0, top: [] });
+});
+
+await test('fillers counts Slovak ehm, akože, proste, and teda only between commas', () => {
+  const f = AN.fillers('Ehm, bol som akože v meste, teda, proste tam. Hm, eee, teda áno.', 'sk', 60);
+  assert.equal(f.total, 6); // ehm, akože, teda (commas), proste, hm, eee; the second teda is a real word
+  assert.equal(AN.fillers('No, prídem zajtra, teda ak bude pekne.', 'sk', 60).total, 0);
+});
+
+await test('structure cues find an opening at the start and a close at the end', () => {
+  const body = ' my point is about lakes and how quiet the water is in the evening'.repeat(3);
+  const good = AN.cues(`Hello everyone, today I talk about lakes.${body} So thank you.`, 'en');
+  assert.ok(good.open && good.close && good.words > 50);
+  const c = AN.cues(`Lakes are nice.${body} Water.`, 'en');
+  assert.equal(c.open, false);
+  assert.equal(c.close, false);
+  const sk = AN.cues('Dobrý deň, dnes vám poviem o horách. Hory sú vysoké, studené a krásne, chodím tam každé leto. Na záver ďakujem.', 'sk');
+  assert.ok(sk.open && sk.close);
+  // "so" in the middle of a talk is not a close
+  assert.equal(AN.cues(`So lakes are nice.${body} Water again.`, 'en').close, false);
+});
+
+const fakeM = (o = {}) => ({ voiced: true, dur: 45, talk: 36, rate: 4.4, db: -25, drop: 2, pitchSt: 6,
+  pauses: Array.from({ length: 12 }, (_, i) => ({ at: i * 3, len: 0.6 })),
+  win: [{ rate: 4, db: -25, st: 6 }, { rate: 4.6, db: -26, st: 5 }, { rate: 4.2, db: -24, st: 7 }, { rate: 4.9, db: -25, st: 6 }], ...o });
+// 107 syllables: 4.5 a second over 24 s of talking.
+const TALK = 'Hello, today I want to tell you about my favourite place. It is a small lake high in the mountains, where I go every summer with my family and my closest friends. '
+  + 'In the morning the water is completely still, and in the evening we sit by the fire and talk until it gets dark. The air smells of pine trees and the nights are cold, '
+  + 'so we always bring warm jackets and a big pot of tea. So thank you for listening.';
+
+await test('analyze scores a good minute high, with every area good', () => {
+  const r = AN.analyze(fakeM({ talk: 24 }), TALK, 0.9, 'en');
+  assert.ok(r.score >= 85, `score ${r.score}`);
+  for (const [k, a] of Object.entries(r.areas)) assert.equal(a.ok, true, k);
+  near(r.areas.pace.value, 4.5, 0.1, 'pace from the transcript');
+  assert.ok(r.tips.length >= 2 && r.tips.length <= 3);
+});
+
+await test('analyze flags a flat, rushed, run-on take with fillers and gives matching tips', () => {
+  const words = Array(60).fill('um basically we like do things and stuff you know').join(' ');
+  const r = AN.analyze(fakeM({ pitchSt: 1.5, talk: 20, pauses: [{ at: 5, len: 3.5 }], win: fakeM().win.map((w) => ({ ...w, st: 1.5 })) }), words, null, 'en');
+  assert.ok(r.score < 50, `score ${r.score}`);
+  assert.equal(r.areas.confidence.ok, false);
+  assert.equal(r.areas.pace.ok, false);
+  assert.equal(r.areas.pauses.ok, false);
+  assert.equal(r.areas.structure.ok, false);
+  assert.equal(r.tips.length, 3);
+  assert.ok(r.fillers.total >= 180);
+});
+
+await test('analyze without a transcript falls back to the sound, and a short take is capped', () => {
+  const r = AN.analyze(fakeM(), null, null, 'en');
+  assert.equal(r.fillers, null);
+  assert.equal(r.areas.structure.ok, null);
+  near(r.areas.pace.value, 4.4, 0.01, 'pace from level peaks');
+  const short = AN.analyze(fakeM({ dur: 12, talk: 10 }), TALK.slice(0, 80), null, 'en');
+  assert.ok(short.score <= 76, `short ${short.score}`);
+  assert.ok(short.tips.some((t) => /30 seconds/.test(t.key)));
+  assert.equal(AN.analyze({ voiced: false, dur: 3 }, '', null, 'sk').score, 0);
+});
+
+await test('measureFree cuts a long synthetic take into 10 s windows', () => {
+  const x = speech({ sec: 32, rate: 4, f0: (t) => 180 + 40 * Math.sin(t * 2), gaps: [[8, 9], [16, 17], [24, 25]] });
+  const m = AN.measureFree(x, SR);
+  assert.ok(m.voiced);
+  assert.equal(m.win.length, 3);
+  assert.ok(m.pauses.length >= 3);
+  assert.ok(m.pitchSt > 5, `pitch range ${m.pitchSt}`);
+  const r = AN.analyze(m, null, null, 'en');
+  assert.ok(r.score > 0 && r.score <= 100);
+});
+
+await test('analyzer takes are kept, merged as a union and cleaned', () => {
+  const a = GM.fresh(), b = GM.fresh();
+  GM.recordTalk(a, { at: '2026-12-23T10:00:00', lang: 'en', score: 70, pace: 0.8, conf: 0.6, pause: 0.9, struct: null, fill: 2 });
+  GM.recordTalk(b, { at: '2026-12-23T11:00:00', lang: 'en', score: 78, pace: 1, conf: 0.7, pause: 0.8, struct: 0.5, fill: 0 });
+  assert.deepEqual(a.talks[0], { at: '2026-12-23T10:00:00', lang: 'en', score: 70, pace: 80, conf: 60, pause: 90, struct: null, fill: 2 });
+  const m = GM.mergeStats(a, b);
+  assert.deepEqual(m.talks.map((x) => x.score), [70, 78]);
+  assert.deepEqual(GM.mergeStats(m, b).talks, m.talks, 'merging twice adds nothing');
+  assert.equal(GM.lastTalk(m, 'en').score, 78);
+  assert.equal(GM.lastTalk(m, 'sk'), null);
+  assert.deepEqual(GM.cleanStats(JSON.parse(JSON.stringify(m))).talks, m.talks);
+  assert.deepEqual(GM.cleanStats({}).talks, [], 'older saves get an empty list');
+  assert.throws(() => GM.cleanStats({ talks: [{ at: 'x', lang: 'en', score: 1 }] }));
+  assert.throws(() => GM.cleanStats({ talks: [{ at: '2026-12-23T10:00', lang: 'en', score: 101 }] }));
+  for (let i = 0; i < GM.TALKS_MAX + 5; i++) GM.recordTalk(a, { at: `2026-12-24T10:${String(i).padStart(2, '0')}:00`, lang: 'sk', score: 50 });
+  assert.equal(a.talks.length, GM.TALKS_MAX);
+});
+
+await test('the Delivery unit ends with the speech analyzer in both courses', () => {
+  for (const lang of ['sk', 'en']) {
+    const u = COURSES[lang].units.at(-1), l = u.lessons.at(-1);
+    assert.equal(l.kind, 'free');
+    assert.ok(l.items.length >= 10, 'ten or more prompts');
+  }
+});
+
+await test('every analyzer text has a Slovak translation', () => {
+  const src = readFileSync(new URL('analyzer.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const keys = [...src.matchAll(/'([A-Z][^'\n]*\s[^'\n]*)'|"([A-Z][^"\n]*\s[^"\n]*)"/g)].map((m) => m[1] ?? m[2]);
+  assert.ok(keys.length > 30);
+  assert.deepEqual(keys.filter((k) => !(k in SK)), []);
 });
 
 console.log(`${passed} tests passed${process.exitCode ? ', some FAILED' : ''}`);
