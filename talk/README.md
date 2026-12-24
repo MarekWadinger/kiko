@@ -6,7 +6,7 @@ A diction trainer in the browser, in English and Slovak (Slovak UI: Kiko Hovor).
 
 | Tab | What you do |
 | --- | --- |
-| Today | A daily session of about 8 minutes: a warm-up, two drills, a tongue twister and a reading; three daily quests with a reward chest; difficulty from Easy to Hard |
+| Today | A daily session of about 4 minutes: a warm-up, two drills, a tongue twister and a reading; three daily quests with a reward chest; difficulty from Easy to Hard |
 | Course | 35 lessons in 8 units on a winding path, 1–3 stars each; one star opens the next |
 | Exercises | Tongue twisters at 3 to 6 syllables a second, minimal pairs, reading passages, the speech analyzer and a microphone check |
 | Progress | Tier, level, XP, streak, charts of score, word accuracy and tempo, plus ending fade, tempo against target and s/š contrast once measured, badges, settings, sync and backup |

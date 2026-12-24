@@ -441,10 +441,10 @@ await test('lesson ids are unique, prefixed and resolvable', () => {
   }
 });
 
-await test('every lesson has content that fits 1 to 3 minutes', () => {
+await test('every lesson has content, and a warm-up fits 90 seconds with no step over 12', () => {
   for (const l of [...lessonsOf('sk'), ...lessonsOf('en')]) {
     assert.ok(l.items.length >= 2, l.id);
-    if (l.kind === 'warm') { const sec = l.items.reduce((s, x) => s + x.sec, 0); assert.ok(sec >= 50 && sec <= 180, `${l.id} ${sec}s`); }
+    if (l.kind === 'warm') { const sec = l.items.reduce((s, x) => s + x.sec, 0); assert.ok(sec >= 30 && sec <= 90 && l.items.every((x) => x.sec <= 12), `${l.id} ${sec}s`); }
     else for (const it of l.items) assert.ok(syllables(it.text, l.id.slice(0, 2)) > 0, `${l.id}: ${it.text}`);
   }
 });

@@ -95,7 +95,7 @@ const SK = {
   'TODAY': 'DNES',
   "Start today's session": 'Začať dnešné cvičenie',
   'Daily quests': 'Denné úlohy',
-  "Today's session · about 12 minutes": 'Dnešné cvičenie · asi 12 minút',
+  "Today's session · about 5 minutes": 'Dnešné cvičenie · asi 5 minút',
   'Sing along': 'Spievajte s nami',
   'Songs': 'Piesne',
   'Every song moves into your range by itself. Sing the words on the bars; every note is scored.':

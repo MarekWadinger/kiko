@@ -81,10 +81,10 @@ export const UNITS = [
     { id: '6.1', title: 'Higher or lower?', desc: 'Is the second note higher or lower than the first?', kind: 'quiz', quiz: 'hl', count: 10 },
     { id: '6.2', title: 'Big intervals', desc: 'Major 3rd, 5th and octave.', kind: 'quiz', quiz: 'interval', set: [4, 7, 12], dir: 'up', count: 10 },
     { id: '6.3', title: 'More intervals', desc: 'Six intervals, all rising.', kind: 'quiz', quiz: 'interval', set: [3, 4, 5, 7, 9, 12], dir: 'up', count: 10 },
-    { id: '6.4', title: 'All intervals', desc: 'All twelve, rising or falling.', kind: 'quiz', quiz: 'interval', set: INTERVALS.map((x) => x[0]), dir: 'mixed', count: 12 },
+    { id: '6.4', title: 'All intervals', desc: 'All twelve, rising or falling.', kind: 'quiz', quiz: 'interval', set: INTERVALS.map((x) => x[0]), dir: 'mixed', count: 10 },
   ] },
   { id: 'u7', title: 'Mastery', icon: '👑', after: 'u5', lessons: [
-    { id: '7.1', title: 'Pro scale', desc: 'Five-note scales at ±15 cents.', tol: 15, kind: 'pattern', patterns: [FIVE], keys: 5, beat: 0.6 },
+    { id: '7.1', title: 'Pro scale', desc: 'Five-note scales at ±15 cents.', tol: 15, kind: 'pattern', patterns: [FIVE], keys: 4, beat: 0.6 },
     { id: '7.2', title: 'Pro arpeggio', desc: 'Arpeggios at ±15 cents.', tol: 15, kind: 'pattern', patterns: [ARP], keys: 4, beat: 0.55 },
     { id: '7.3', title: 'Pro long notes', desc: 'Five steady seconds at ±15 cents.', tol: 15, kind: 'sustain', count: 4, secs: 5 },
     { id: '7.4', title: 'Pro echo', desc: 'Five-note tunes with big jumps at ±15 cents.', tol: 15, kind: 'melody', count: 6, len: 5, maxStep: 4, beat: 0.6 },
@@ -165,6 +165,22 @@ export function rounds(lesson, lo, hi, rnd = Math.random) {
     }
   }
   return out;
+}
+
+// Seconds engine.js phrase() takes for one round: 0.4 lead-in, the cue (all notes, or the first at most
+// 1.2 s), a 0.7 gap, your turn, and the 0.08 read lag. Leaves out the mic's one-off warm-up.
+export const roundSeconds = (r) => 0.4 + (r.listen ? r.notes.length * r.beat : Math.min(r.beat, 1.2)) + 0.7 + r.notes.length * r.beat + 0.08;
+
+// The free scale warm-up: the pattern in keys spread from the bottom of your range to the top, as many as
+// fit in budget seconds (at least 3). Every half step would take 4 minutes for a slow five-note scale on 48-67.
+export function scaleRounds(pat, lo, hi, beat, listen, budget = 60) {
+  const top = Math.max(...pat), roots = [];
+  for (let root = lo; root + top <= hi; root++) roots.push(root);
+  if (!roots.length) return [];
+  const per = roundSeconds({ notes: pat, beat, listen });
+  const k = Math.min(roots.length, Math.max(3, Math.floor(budget / per)));
+  return Array.from({ length: k }, (_, i) => roots[k > 1 ? Math.round((i * (roots.length - 1)) / (k - 1)) : 0])
+    .map((root) => ({ notes: pat.map((p) => root + p), beat, listen }));
 }
 
 export function quizQuestion(lesson, rnd = Math.random) {
@@ -407,7 +423,8 @@ const STEP_UI = 0.2;
 export const humSeconds = (steps) => steps.length * (0.4 + 1.2 + 0.7 + 1.2 + 0.08 + STEP_UI);
 export const echoSeconds = (units, bpm) => units.reduce((a, u) =>
   a + 0.4 + 2 * Math.max(...u.notes.map((n) => n.b + n.d)) * 60 / bpm + 0.8 + 0.08 + STEP_UI, 0);
-const BUDGET = { t1: 120, t2: 150, t3: 165 }; // seconds; every tier stays under 3 minutes
+// Seconds; every tier stays at or under 2 minutes. Tier 1 is lower because a missed note plays again.
+const BUDGET = { t1: 75, t2: 105, t3: 120 };
 
 // Pitch classes of the major scale that covers most of the song's time: the rest count as chromatic.
 function scaleOf(notes) {

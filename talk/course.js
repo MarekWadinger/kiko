@@ -16,42 +16,42 @@ const W = (text, sec, move, check) => ({ text, sec, move, check });
 
 const SK_WARM = {
   lips: [
-    W('Úsmev, potom našpúlené pery: i – u, i – u.', 20, 'nod', 'vowels'),
-    W('Vrčte perami ako koník: brrrr.', 15, 'shake', 'trill'),
-    W('Nafúknite líca a prehadzujte vzduch zľava doprava.', 15, 'flap'),
-    W('Pošlite pusu na koniec miestnosti: pú, pú, pú.', 15, 'wave', 'bursts'),
+    W('Úsmev, potom našpúlené pery: i – u, i – u.', 10, 'nod', 'vowels'),
+    W('Vrčte perami ako koník: brrrr.', 10, 'shake', 'trill'),
+    W('Nafúknite líca a prehadzujte vzduch zľava doprava.', 8, 'flap'),
+    W('Pošlite pusu na koniec miestnosti: pú, pú, pú.', 10, 'wave', 'bursts'),
   ],
   tongue: [
-    W('Krúžte jazykom po zuboch, päťkrát každým smerom.', 20, 'spin'),
-    W('Špičkou jazyka sa skúste dotknúť nosa a potom brady.', 15, 'nod'),
-    W('Cvakajte jazykom ako kôň: klap, klap, klap.', 15, 'hop', 'bursts'),
-    W('Rýchlo za sebou: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance', 'bursts'),
+    W('Krúžte jazykom po zuboch, trikrát každým smerom.', 10, 'spin'),
+    W('Špičkou jazyka sa skúste dotknúť nosa a potom brady.', 8, 'nod'),
+    W('Cvakajte jazykom ako kôň: klap, klap, klap.', 10, 'hop', 'bursts'),
+    W('Rýchlo za sebou: la-la-la, ta-ta-ta, ka-ka-ka.', 10, 'dance', 'bursts'),
   ],
   jaw: [
-    W('Krúživo si masírujte žuvacie svaly pred ušami.', 20, 'nod'),
-    W('Naplno zívnite s otvorenými ústami.', 10, 'flap'),
-    W('Pomaly vydychujte na sss, kým vám stačí dych.', 20, 'shake'),
-    W('Hmkajte so zatvorenými ústami: mmm. Pery vám jemne brnia.', 15, 'dance', 'hum'),
+    W('Krúživo si masírujte žuvacie svaly pred ušami.', 10, 'nod'),
+    W('Naplno zívnite s otvorenými ústami.', 8, 'flap'),
+    W('Pomaly vydychujte na sss, kým vám stačí dych.', 12, 'shake'),
+    W('Hmkajte so zatvorenými ústami: mmm. Pery vám jemne brnia.', 10, 'dance', 'hum'),
   ],
 };
 const EN_WARM = {
   lips: [
-    W('Smile wide, then pucker: ee – oo, ee – oo.', 20, 'nod', 'vowels'),
-    W('Blow through loose lips like a horse: brrrr.', 15, 'shake', 'trill'),
-    W('Puff out your cheeks and push the air from left to right.', 15, 'flap'),
-    W('Blow a kiss to the back of the room: poo, poo, poo.', 15, 'wave', 'bursts'),
+    W('Smile wide, then pucker: ee – oo, ee – oo.', 10, 'nod', 'vowels'),
+    W('Blow through loose lips like a horse: brrrr.', 10, 'shake', 'trill'),
+    W('Puff out your cheeks and push the air from left to right.', 8, 'flap'),
+    W('Blow a kiss to the back of the room: poo, poo, poo.', 10, 'wave', 'bursts'),
   ],
   tongue: [
-    W('Circle your tongue around your teeth, five times each way.', 20, 'spin'),
-    W('Reach the tip of your tongue up to your nose, then down to your chin.', 15, 'nod'),
-    W('Click your tongue like a trotting horse: clop, clop, clop.', 15, 'hop', 'bursts'),
-    W('Fast, one after another: la-la-la, ta-ta-ta, ka-ka-ka.', 20, 'dance', 'bursts'),
+    W('Circle your tongue around your teeth, three times each way.', 10, 'spin'),
+    W('Reach the tip of your tongue up to your nose, then down to your chin.', 8, 'nod'),
+    W('Click your tongue like a trotting horse: clop, clop, clop.', 10, 'hop', 'bursts'),
+    W('Fast, one after another: la-la-la, ta-ta-ta, ka-ka-ka.', 10, 'dance', 'bursts'),
   ],
   jaw: [
-    W('Massage the chewing muscles in front of your ears in small circles.', 20, 'nod'),
-    W('Yawn fully, mouth wide open.', 10, 'flap'),
-    W('Breathe out slowly on sss for as long as your breath lasts.', 20, 'shake'),
-    W('Hum with your lips closed: mmm. Feel them buzz.', 15, 'dance', 'hum'),
+    W('Massage the chewing muscles in front of your ears in small circles.', 10, 'nod'),
+    W('Yawn fully, mouth wide open.', 8, 'flap'),
+    W('Breathe out slowly on sss for as long as your breath lasts.', 12, 'shake'),
+    W('Hum with your lips closed: mmm. Feel them buzz.', 10, 'dance', 'hum'),
   ],
 };
 const warmAll = (w) => [w.lips[1], w.lips[3], w.tongue[0], w.tongue[3], w.jaw[1], w.jaw[3]];
@@ -243,7 +243,7 @@ const SK_UNITS = [
     L('sk:1.1', 'warm', 'Pery', 'Uvoľnite pery. Robte to, čo ukazuje papagáj, kým beží čas.', SK_WARM.lips),
     L('sk:1.2', 'warm', 'Jazyk', 'Jazyk je hlavný nástroj dikcie: rozhýbte ho.', SK_WARM.tongue),
     L('sk:1.3', 'warm', 'Čeľusť a dych', 'Uvoľnená čeľusť a dlhý výdych dávajú hlasu priestor.', SK_WARM.jaw),
-    L('sk:1.4', 'warm', 'Celá rozcvička', 'To najlepšie z pier, jazyka a čeľuste za dve minúty.', warmAll(SK_WARM)),
+    L('sk:1.4', 'warm', 'Celá rozcvička', 'To najlepšie z pier, jazyka a čeľuste za minútu.', warmAll(SK_WARM)),
   ] },
   { icon: '🔤', kiko: ['talk', 2800], title: 'Samohlásky', about: 'Otvorené, čisté a, e, i, o, u, krátke aj dlhé.', lessons: [
     L('sk:2.1', 'say', 'A, e, i, o, u', 'Čeľusť sa otvára postupne: najviac pri a, menej pri e a o, najmenej pri i a u.', SAY(['A, e, i, o, u.', 'U, o, i, e, a.', 'Ema a Ivo idú do obchodu.', 'Otec Ondrej ochutnal ovocie.'])),
@@ -296,7 +296,7 @@ const EN_UNITS = [
     L('en:1.1', 'warm', 'Lips', 'Loosen your lips. Copy the parrot while the timer runs.', EN_WARM.lips),
     L('en:1.2', 'warm', 'Tongue', 'The tongue does most of the work in diction: get it moving.', EN_WARM.tongue),
     L('en:1.3', 'warm', 'Jaw and breath', 'A loose jaw and a long breath out give your voice room.', EN_WARM.jaw),
-    L('en:1.4', 'warm', 'Full warm-up', 'The best of lips, tongue and jaw in two minutes.', warmAll(EN_WARM)),
+    L('en:1.4', 'warm', 'Full warm-up', 'The best of lips, tongue and jaw in a minute.', warmAll(EN_WARM)),
   ] },
   { icon: '🔤', kiko: ['talk', 2800], title: 'Vowels', about: 'Short and long vowels that change the meaning.', lessons: [
     L('en:2.1', 'pairs', 'ship – sheep', 'Short i is relaxed and quick; long ee is tense, with a smile, and longer.', PR('en', [...pairsOf('en', 'ii'), 'Is this seat free?'])),
@@ -465,7 +465,7 @@ export function bookTwister(rec = {}, i, { score, stars, rate = null, acc = null
 
 const hash = (s) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
-// Today's session, about 8 minutes: a warm-up, two drills, a tongue twister and a reading.
+// Today's session, about 4 minutes: a warm-up, two drills, a tongue twister and a reading.
 // The same all day and on every device, from the date.
 export function dailyPlan(lang, done, dateIso) {
   const c = courseOf(lang), h = hash(dateIso + lang), warm = c.units[0].lessons;

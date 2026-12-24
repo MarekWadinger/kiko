@@ -2,7 +2,7 @@ import { midiName, pitchAdvice } from './pitch.js';
 import '../bird/mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, setAutoGain, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack, verdict, BIAS_OK } from './engine.js';
 import { echo } from './songlearn.js';
-import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
+import { UNITS, LESSONS, VOICES, scaleRounds, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { styleFor } from './band.js';
@@ -376,7 +376,7 @@ const heard = (sec0) => day(stats).sec - sec0 >= HEARD_SEC;
 const STEPS = {
   async posture(g, label, first) {
     act({ title: t('Posture'), step: label, text: t('Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.') });
-    await g(countdown(20, t('Ready')));
+    await g(countdown(10, t('Ready')));
     if (first) gain(10);
   },
   async breath(g, label, first) {
@@ -417,7 +417,7 @@ const STEPS = {
       }
     });
     const sec0 = day(stats).sec;
-    await g(countdown(20, t('Done')));
+    await g(countdown(15, t('Done')));
     stop();
     if (first && heard(sec0)) gain(10);
     if (lo === null || hi - lo < 5) act({ title, step: label, text: t("I didn't catch a clear slide. Go slower at the top and bottom, where you turn around.") });
@@ -441,7 +441,7 @@ const STEPS = {
   async cooldown(g, label, first) {
     act({ title: t('Cool-down'), step: label, text: t('Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.') });
     const sec0 = day(stats).sec;
-    await g(countdown(30, t('Finish')));
+    await g(countdown(20, t('Finish')));
     if (first && heard(sec0)) gain(10);
   },
 };
@@ -1102,12 +1102,8 @@ const PATTERNS = [
 PATTERNS.forEach(([name], i) => $('#pattern').add(new Option(t(name), i)));
 $('#weakGo').onclick = () => freePractice(t('Weak-note drill'), () => Array.from({ length: 10 }, () => ({ notes: [pickNote()], beat: 1.8, listen: true })));
 $('#warmGo').onclick = () => {
-  const pat = PATTERNS[$('#pattern').value][1], top = Math.max(...pat), beat = +$('#tempo').value, listen = $('#listenFirst').checked;
-  freePractice(t('Warm-up'), () => {
-    const rs = [];
-    for (let root = settings.low; root + top <= settings.high; root++) rs.push({ notes: pat.map((p) => root + p), beat, listen });
-    return rs;
-  });
+  const pat = PATTERNS[$('#pattern').value][1], beat = +$('#tempo').value, listen = $('#listenFirst').checked;
+  freePractice(t('Warm-up'), () => scaleRounds(pat, settings.low, settings.high, beat, listen));
 };
 $('#rangeGo').onclick = rangeCheck;
 $('#rangeNudgeBtn').onclick = rangeCheck;
