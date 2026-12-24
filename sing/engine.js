@@ -15,15 +15,22 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, minRms: 0.001, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, micWait: 0, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, minRms: 0.001, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
-const trail = [], recent = [], waiters = [], temp = new Set();
+const trail = [], recent = [], waiters = [], temp = new Set(), aborts = new Set();
 
 export class Cancelled extends Error {}
 export const token = () => session;
-// Resolves like p, but throws Cancelled if cancel() ran meanwhile, which ends the flow awaiting it.
-export const guard = (tok, p) => p.then((v) => { if (tok !== session) throw new Cancelled(); return v; });
+// Resolves like p, but throws Cancelled as soon as cancel() runs, even if p never settles (a button nobody
+// taps any more), so the flow awaiting it ends and its finally blocks put back what it changed.
+export const guard = (tok, p) => new Promise((resolve, reject) => {
+  if (tok !== session) { reject(new Cancelled()); return; }
+  const abort = () => reject(new Cancelled());
+  aborts.add(abort);
+  p.then((v) => { aborts.delete(abort); if (tok === session) resolve(v); else reject(new Cancelled()); },
+    (e) => { aborts.delete(abort); reject(e); });
+});
 export const now = () => eng.ctx.currentTime;
 // Sound reaches the ear this long after it is scheduled (iPhone speaker ~0.05 s, Bluetooth up to ~0.3 s).
 // The speaker test measures it per device into eng.lag; until then the browser's own estimate.
@@ -47,6 +54,9 @@ export function cancel() {
   waiters.length = 0;
   temp.clear();
   if (eng.ctx) newBus();
+  const pending = [...aborts];
+  aborts.clear();
+  pending.forEach((f) => f());
 }
 
 // An electric-piano voice: a fast strike, an exponential fall to a soft sustain, and a tone that mellows as it
@@ -89,7 +99,10 @@ export function tone(m, when, dur, vol = 0.35) {
 // iPhone order: the microphone first, then the AudioContext. Opening the mic switches the iOS audio
 // session, which pauses a context that is already running, and a paused context feeds the analyser
 // silence. While the mic is open, WebKit also lets the context start without a fresh tap.
-export async function startAudio() {
+// A second tap while the first start is still opening the mic gets the same start, not a second mic and loop.
+let starting = null;
+export const startAudio = () => (starting ??= begin());
+async function begin() {
   if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; // iOS: play despite the silent switch
   let stream = null;
   try {
@@ -109,45 +122,75 @@ export async function startAudio() {
 // Two ways iOS can deliver the mic: raw, or voice-processed as in calls (echo cancellation on). Which one hears a
 // singer depends on the phone, so the mic check tries both and keeps the better one in eng.micMode.
 const MODES = {
-  raw: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
-  voice: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
+  raw: { echoCancellation: false, noiseSuppression: false },
+  voice: { echoCancellation: true, noiseSuppression: false },
 };
-const openMic = () => navigator.mediaDevices.getUserMedia({ audio: MODES[eng.micMode] });
+let autoGain = true;
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { ...MODES[eng.micMode], autoGainControl: autoGain } });
 
-export async function setMicMode(mode) {
-  const live = micStream?.getAudioTracks().some((t) => t.readyState === 'live');
-  if (mode === eng.micMode && live) return;
-  eng.micMode = mode;
+// Mic changes run one at a time, so a cancelled step's restore can't cross a newer change.
+let micOp = Promise.resolve();
+const queue = (f) => (micOp = micOp.then(f, f));
+// Opens the mic again with the current settings; false if that failed and the old capture still runs.
+async function reopen() {
   // Open the new mic before stopping the old one: Safari hands back a silent track when a capture
   // is reopened right after it was stopped (the mic check's raw take read -82 dB that way).
   const old = micStream;
+  opening++;
   try {
     connectMic(await openMic());
     if (old !== micStream) old?.getTracks().forEach((t) => t.stop());
+    return true;
   } catch (e) {
-    eng.mic = false;
     eng.error = `${e.name}: ${e.message}`;
+    return false;
+  } finally {
+    opening--;
   }
 }
+export const setMicMode = (mode) => queue(async () => {
+  const live = micStream?.getAudioTracks().some((t) => t.readyState === 'live');
+  if (mode === eng.micMode && live) return;
+  const was = eng.micMode;
+  eng.micMode = mode;
+  if (!(await reopen()) && micStream) eng.micMode = was; // the old capture still runs, in its old mode
+});
+// Automatic gain turns a steady hiss down as background noise and cut the breath timer short, so the
+// hiss steps capture without it.
+export const setAutoGain = (on) => queue(async () => {
+  if (on === autoGain) return;
+  autoGain = on;
+  if (micStream && !(await reopen())) autoGain = !on;
+});
 export const micSettings = () => micStream?.getAudioTracks()[0]?.getSettings?.() ?? null;
 
-let micStream = null, micSource = null, openedAt = -1e9;
-// Measured in Safari on a Mac: a newly opened mic gives about 4 s of near-silence, then about 3 s
-// in which every note reads 89 cents sharp, then accurate pitch. Pitch is ignored until then.
-const WARM_MS = 8000;
-export const micReady = async () => { while (performance.now() - openedAt < WARM_MS) await new Promise((r) => setTimeout(r, 100)); };
+let micStream = null, micSource = null, micMute = null, openedAt = -1e9, liveAt = null, liveMs = 0, opening = 0;
+// Measured in Safari on a Mac: a newly opened mic gives about 4 s of digital silence, then about 3 s
+// in which every note reads 89 cents sharp, then accurate pitch. So pitch counts from SETTLE_MS after
+// the input first carries real signal: LIVE_MS above LIVE_DB, which even a quiet room's noise reaches.
+// A mic that shows no signal by SILENT_MS (muted, broken) stops blocking then, as in talk/engine.js.
+const SETTLE_MS = 3000, SILENT_MS = 4500, LIVE_DB = -70, LIVE_MS = 100;
+// Pure, for test.mjs: is a mic opened at openedAt, first live at liveAt (or null), still warming at t?
+export const warmingAt = (t, openedAt, liveAt) => (liveAt === null ? t - openedAt < SILENT_MS : t - liveAt < SETTLE_MS);
+export const warming = () => opening > 0 || warmingAt(performance.now(), openedAt, liveAt);
+export const micReady = async () => {
+  eng.micWait++; // app.js shows the wait on the activity screen
+  try { while (warming()) await new Promise((r) => setTimeout(r, 100)); } finally { eng.micWait--; }
+};
 function connectMic(stream) {
   micSource?.disconnect();
-  if (stream !== micStream) openedAt = performance.now();
+  analyser?.disconnect();
+  micMute?.disconnect();
+  if (stream !== micStream) { openedAt = performance.now(); liveAt = null; liveMs = 0; }
   micStream = stream;
   analyser = eng.ctx.createAnalyser();
   analyser.fftSize = 4096;
   micSource = eng.ctx.createMediaStreamSource(stream);
   micSource.connect(analyser);
   // Safari can skip nodes that lead nowhere: route the analyser to the speakers at zero volume.
-  const mute = eng.ctx.createGain();
-  mute.gain.value = 0;
-  analyser.connect(mute).connect(eng.ctx.destination);
+  micMute = eng.ctx.createGain();
+  micMute.gain.value = 0;
+  analyser.connect(micMute).connect(eng.ctx.destination);
   buf = new Float32Array(analyser.fftSize);
   eng.mic = true;
   eng.error = '';
@@ -165,7 +208,8 @@ export async function revive() {
   }
   if (micStream && micStream.getAudioTracks().every((t) => t.readyState === 'ended')) {
     micStream = null;
-    try { connectMic(await openMic()); } catch (e) { eng.error = `${e.name}: ${e.message}`; }
+    opening++;
+    try { connectMic(await openMic()); } catch (e) { eng.error = `${e.name}: ${e.message}`; } finally { opening--; }
   }
 }
 
@@ -174,7 +218,9 @@ export async function revive() {
 // m: target MIDI, bias: signed miss, late: seconds to arrive } (see pitch.js::scoreNote).
 // cue: false skips even the first note, for singing from your own pitch memory.
 export async function phrase(notes, beat, { listen = true, cue: playCue = true } = {}) {
+  const tok = session;
   await micReady();
+  if (tok !== session) throw new Cancelled(); // closed while the mic warmed up: play nothing
   const t0 = now() + 0.4, cue = listen ? notes : playCue ? notes.slice(0, 1) : [], cueBeat = listen ? beat : Math.min(beat, 1.2);
   targets = [];
   cue.forEach((m, i) => {
@@ -211,13 +257,14 @@ export const preloadBand = (style) => { if (eng.ctx && style) loadBand(eng.ctx, 
 // in on the rim over the tonic chord; otherwise the synth piano plays it after four clicks. Either stays below
 // the melody's register.
 export async function song(notes, beat, { guide = true, backing = false, band = null } = {}) {
+  const tok = session;
   await micReady();
   // Samples still loading: wait a moment for them, then go on without.
   if (backing && band && !bandReady(band)) await Promise.race([loadBand(eng.ctx, band), new Promise((r) => setTimeout(r, 1500))]);
+  if (tok !== session) throw new Cancelled(); // closed while waiting: no band, no targets
   const t0 = now() + 0.4, start = t0 + 4 * beat;
   const h = backing && (backing === true ? harmonize(notes) : backing);
   if (h && band && bandReady(band)) {
-    const tok = session;
     playBand(eng.ctx, bus, arrange(h, notes, band, 4), start, beat, BAND_VOL, () => tok === session);
   } else {
     for (let i = 0; i < 4; i++) tone(84, t0 + i * beat, 0.08, 0.25);
@@ -264,7 +311,11 @@ function loop() {
     // A shorter window and no median, for the steadiness exercise: the main reading smooths vibrato away.
     const q = m === null ? null : detectPitch(buf.subarray(buf.length - 2048), eng.ctx.sampleRate, { minHz: 70 });
     eng.raw = q ? freqToMidi(q.freq) + eng.offset / 100 : null;
-    eng.warming = performance.now() - openedAt < WARM_MS;
+    if (liveAt === null) {
+      liveMs = eng.rms > 10 ** (LIVE_DB / 20) ? liveMs + dt * 1000 : 0;
+      if (liveMs >= LIVE_MS) liveAt = performance.now();
+    }
+    eng.warming = warming();
     if (eng.warming) { m = null; eng.raw = null; }
   }
   // Median of the last 5 frames drops single-frame octave jumps.
