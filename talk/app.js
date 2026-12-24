@@ -70,9 +70,10 @@ function confetti() {
   }
 }
 const badgeName = (b, tier) => `${t(b.name)} · ${t(TIERS[tier - 1].name)}`;
-function checkBadges() {
+// Result screens list the new badges themselves; pass toastThem where nothing else shows them.
+function checkBadges(toastThem = false) {
   const won = newBadges(stats, { streak: streak(stats), level: levelOf(stats.xp).level });
-  won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
+  if (toastThem) won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
   return won;
 }
 // Returns the XP actually given: harder difficulties pay more.
@@ -716,7 +717,7 @@ function openTwister(tw, level) {
         stats.lessons[key] = b.rec;
         news = b;
         gain(Math.round(r.score * 20));
-        checkBadges();
+        checkBadges(true);
         persist();
       };
       const deco = (r) => {

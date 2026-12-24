@@ -280,7 +280,7 @@
   .badge .bar span { display: block; height: 100%; background: var(--tier, #7c7cff); }
 
   /* bottom, above the tab bar and the sticky buttons: the top holds the header and Kiko's bubble */
-  #toasts { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
+  #toasts { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); /* a top banner: the bottom holds each screen's buttons */ transform: translateX(-50%); z-index: 20; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
   .toast { background: var(--surface-2); border: 1px solid var(--gold); padding: 11px 18px; border-radius: 14px; z-index: 20; font-weight: 650; animation: pop .4s both; box-shadow: 0 10px 40px #0008; }
   .cf { position: fixed; top: -12px; width: 8px; height: 14px; z-index: 19; animation: fall 2.2s ease-in forwards; pointer-events: none; border-radius: 2px; }
   @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
