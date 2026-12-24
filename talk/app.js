@@ -2,7 +2,7 @@ import '../bird/mascot.js';
 import { eng, startAudio, revive, micReady, warming, record, onSamples, listen, asrAvailable, speak, voiceFor, levelDb, cancel, token, guard, sleep, Cancelled, playSamples, hush, beep } from './engine.js';
 import { measure, compare, scoreTake, syllables, stars as starsOf, voiceGate } from './speech.js';
 import { courseOf, lessonsOf, unitOf, unlocked, nextLesson, dailyPlan, TWISTERS, PAIRS, pairTip, READINGS, TW_LEVELS, twKey, twLevel, twHeld, bookTwister } from './course.js';
-import { fresh, day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
+import { day, addXP, recordTake, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, levelXP, dailyQuests, questsDone, CHEST_XP, mergeStats, mergeSettings, cleanSettings, mergeSummary, encodeSync, decodeSync, CURRENT, versionOf, NewerData, migrate, openSave, restoreBackup } from './game.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 import { mouthSvg } from './mouth.js';
 import { pacer, breathMeter, isBreathStep } from './pace.js';
@@ -30,9 +30,23 @@ const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
 const COURSE = courseOf(lang);
 // Keys start with "talk.": Kiko Sing shares this origin and keeps its own stats and settings.
-const settings = load('talk.settings', null) ?? {};
-const stats = fresh(load('talk.stats', {}));
-const persist = () => { localStorage.setItem('talk.stats', JSON.stringify(stats)); localStorage.setItem('talk.settings', JSON.stringify(settings)); };
+const saved = { stats: load('talk.stats', null), settings: load('talk.settings', null) };
+// The save as it was before its first migration (even unreadable), kept once so a bad migration
+// can be undone by hand.
+const copyKey = `talk.stats.backup.v${versionOf(saved.stats)}`;
+try {
+  if (localStorage.getItem('talk.stats') !== null && versionOf(saved.stats) < CURRENT && localStorage.getItem(copyKey) === null)
+    localStorage.setItem(copyKey, JSON.stringify({ stats: localStorage.getItem('talk.stats'), settings: localStorage.getItem('talk.settings') }));
+} catch { /* storage full: migrate without the copy */ }
+const { stats, settings, newer: readOnly } = openSave(saved);
+// A save from a newer app is never written over: the user updates the app and finds it intact.
+const persist = () => { if (readOnly) return; localStorage.setItem('talk.stats', JSON.stringify(stats)); localStorage.setItem('talk.settings', JSON.stringify(settings)); };
+const newerMsg = () => t('This progress was saved by a newer version of Kiko Talk. Reload the page to update the app, then try again. Nothing was changed.');
+if (readOnly) {
+  const warn = h('p', { className: 'lede' }, t('Your progress was saved by a newer version of Kiko Talk. Reload the page to update the app. Until then, nothing here is saved.'));
+  warn.setAttribute('role', 'alert');
+  document.querySelector('#startBtn').before(warn);
+}
 setInterval(persist, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) persist();
@@ -1152,6 +1166,7 @@ $('#asrToggle').onchange = (e) => { settings.asr = e.target.checked; settings.as
 
 // ---------- sync and backup ----------
 function mergeIn(other) {
+  if (readOnly) throw new NewerData('this save is from a newer app');
   const before = structuredClone(stats);
   const st = mergeStats(stats, other.stats), se = mergeSettings(settings, other.settings);
   for (const k of Object.keys(stats)) delete stats[k];
@@ -1164,7 +1179,7 @@ function mergeIn(other) {
 async function syncFrom(code) {
   let msg;
   try { msg = `${mergeIn(await decodeSync(code))} ${t('Now send your progress back from this device so both match.')}`; }
-  catch { msg = t('That is not a valid Kiko Talk sync link. Nothing was changed.'); }
+  catch (e) { msg = e instanceof NewerData ? newerMsg() : t('That is not a valid Kiko Talk sync link. Nothing was changed.'); }
   $('#syncMsg').textContent = msg;
   toast(msg);
 }
@@ -1211,18 +1226,18 @@ $('#backupFile').onchange = async (e) => {
   if (!f) return;
   let b;
   try { b = JSON.parse(await f.text()); } catch { b = null; }
-  if (b?.app !== 'hovor' || typeof b.stats !== 'object' || typeof b.settings !== 'object') { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); return; }
+  if (b?.app !== 'hovor' || !b.stats || typeof b.stats !== 'object' || Array.isArray(b.stats)) { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); return; }
+  const refused = (err) => { $('#backupMsg').textContent = err instanceof NewerData ? newerMsg() : t('That file is not a Kiko Talk backup.'); };
   const merge = () => {
-    try { $('#backupMsg').textContent = mergeIn({ stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }); }
-    catch { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); }
+    try { const m = migrate(b); $('#backupMsg').textContent = mergeIn({ stats: m.stats, settings: cleanSettings(m.settings) }); }
+    catch (err) { refused(err); }
   };
   const replace = () => {
-    let clean;
-    try { clean = { stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }; } catch { $('#backupMsg').textContent = t('That file is not a Kiko Talk backup.'); return; }
-    const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in settings).map((k) => [k, settings[k]]));
+    let next;
+    try { if (readOnly) throw new NewerData('this save is from a newer app'); next = restoreBackup(settings, b); } catch (err) { refused(err); return; }
     for (const k of Object.keys(stats)) delete stats[k];
     for (const k of Object.keys(settings)) delete settings[k];
-    Object.assign(stats, clean.stats); Object.assign(settings, clean.settings, device);
+    Object.assign(stats, next.stats); Object.assign(settings, next.settings);
     persist(); location.reload();
   };
   $('#backupMsg').replaceChildren(t('Merge it with the progress here, or replace this progress with it?'),
