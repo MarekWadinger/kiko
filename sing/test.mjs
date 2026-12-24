@@ -466,3 +466,87 @@ console.log('harmony ok');
   assert.equal(mergeSummary({ xp: 0, lessons: { a: { stars: 1, best: 2 } }, days: {} }, { xp: 0, lessons: { a: { best: 2, stars: 1 } }, days: {} }).lessons, 0, 'key order alone is no change');
   console.log('sync ok');
 }
+
+// ---------- saved data versions ----------
+{
+  const { migrate, openSave, restoreBackup, upgrade, CURRENT, NewerData, DEFAULT_SETTINGS, encodeSync, decodeSync, day: dayOf } = await import('./game.js');
+  // The first saves held only days, notes and ear, with no version.
+  const firstSave = { days: { '2025-03-01': { sec: 412.5 } }, notes: { 57: [120.5, 80], 60: [30, 40] }, ear: [7, 10] };
+  // Today's shape, as app.js saves it (no `v`): every field it writes, device settings included.
+  const todays = {
+    stats: {
+      xp: 1250, sessions: 12, bestCombo: 31, badgeTiers: 1,
+      days: { '2026-12-20': { sec: 900.2, xp: 180, n: 120, sum: 88.4, cents: 1500.5, cn: 100, perfect: 14, combo: 31, lessons: 2, songs: 1, steady: 1, beat: 1, chest: true },
+        '2026-12-21': { sec: 0, frozen: 1 }, '2026-12-22': { sec: 60, xp: 20, fe: 1 } },
+      notes: { 48: [10.5, 20], 60: [140.25, 210] },
+      lessons: { '1.1': { best: 0.93, stars: 3, plays: 4 }, 'song:twinkle:2': { best: 0.71, stars: 2, plays: 1 } },
+      breath: [['2026-12-20', 14.2]], steady: [['2026-12-20', -12, 'steady']], ranges: [['2026-12-20', 43, 66]],
+      ear: [40, 52], badges: { 'streak:1': '2026-12-07', 'lessons:2': '2026-12-20' },
+    },
+    settings: { low: 43, high: 66, tol: 25, diff: 'hard', kGuide: true, kBacking: false, kSpeed: 0.9, kShift: { twinkle: -2 }, micMode: 'raw', centsOffset: -8,
+      singThr: 0.0006, hissThr: 0.02, setupDone: true, audioLag: 0.14, rel: 2, beatBpm: 84 },
+  };
+
+  // 0 → 1: the first save gains every field, and nothing it had is lost.
+  const old = migrate({ stats: firstSave, settings: { low: 45, high: 64, tol: 25 } });
+  assert.equal(old.stats.v, CURRENT);
+  assert.deepEqual(old.stats.days, firstSave.days);
+  assert.deepEqual(old.stats.notes, firstSave.notes);
+  assert.deepEqual(old.stats.ear, firstSave.ear);
+  assert.deepEqual([old.stats.xp, old.stats.lessons, old.stats.breath, old.stats.badges, old.stats.sessions], [0, {}, [], {}, 0]);
+  assert.deepEqual(old.settings, { low: 45, high: 64, tol: 25 });
+  // Today's save comes through whole, with only the version added.
+  const now = migrate(structuredClone(todays));
+  assert.deepEqual(now.stats, { ...todays.stats, v: CURRENT });
+  assert.deepEqual(now.settings, todays.settings);
+  // Idempotent: migrating migrated data changes nothing.
+  for (const m of [old, now]) assert.deepEqual(migrate(structuredClone(m)), m, 'migrating twice changes nothing');
+  assert.deepEqual(upgrade(structuredClone(now)), now, 'no step runs on current data');
+  // A first visit: no save at all gets the starting settings.
+  const first = openSave({ stats: null, settings: null });
+  assert.deepEqual(first.settings, DEFAULT_SETTINGS);
+  assert.equal(first.newer, false);
+  assert.equal(first.stats.v, CURRENT);
+
+  // A corrupted save loads without a crash and keeps every good record.
+  const broken = openSave({ stats: { xp: 500, days: 'x', notes: { 60: [1, 2], 999: [1, 1] }, breath: [['2026-01-01', 5], ['nope', 1]], ear: 'x', future: { a: 1 } }, settings: { low: 'x', high: 60, diff: 'pro', micMode: 7 } });
+  assert.equal(broken.stats.xp, 500);
+  assert.deepEqual(broken.stats.days, {});
+  assert.deepEqual(broken.stats.notes, { 60: [1, 2] });
+  assert.deepEqual(broken.stats.breath, [['2026-01-01', 5]]);
+  assert.deepEqual(broken.stats.ear, [0, 0]);
+  assert.deepEqual(broken.stats.future, { a: 1 }, 'a newer feature\'s field is kept');
+  dayOf(broken.stats).sec += 1; // what the app does every frame; a string here used to crash startup
+  assert.deepEqual([broken.settings.low, broken.settings.high, broken.settings.fresh, broken.settings.diff, broken.settings.micMode], [48, 67, true, 'pro', undefined]);
+  // A bad field costs that field, not the day around it.
+  const halfDay = migrate({ stats: { days: { '2026-12-01': { xp: 50, sec: 'x' }, tomorrow: { xp: 9 } } } });
+  assert.deepEqual(halfDay.stats.days, { '2026-12-01': { xp: 50 } });
+  assert.equal(migrate({ stats: JSON.parse('{"xp":3,"__proto__":{"polluted":1}}') }).stats.xp, 3);
+  assert.equal({}.polluted, undefined);
+
+  // Restoring a corrupted backup: settings:null keeps this device's settings, days:"x" costs only the days.
+  const local = structuredClone(todays.settings);
+  const r = restoreBackup(local, { app: 'sing', v: 1, stats: { xp: 300, days: 'x', notes: { 60: [5, 9] }, lessons: { '1.1': { best: 1, stars: 3, plays: 2 } } }, settings: null });
+  assert.equal(r.stats.xp, 300);
+  assert.deepEqual(r.stats.days, {});
+  assert.deepEqual(r.stats.lessons['1.1'], { best: 1, stars: 3, plays: 2 });
+  assert.deepEqual(r.settings, local);
+  // A good backup replaces shared settings; this device's calibration stays.
+  const r2 = restoreBackup(local, { app: 'sing', v: 1, stats: firstSave, settings: { low: 50, high: 70, micMode: 'voice', audioLag: 0.5 } });
+  assert.deepEqual([r2.settings.low, r2.settings.high, r2.settings.micMode, r2.settings.audioLag], [50, 70, 'raw', 0.14]);
+  assert.equal(r2.stats.v, CURRENT);
+  assert.throws(() => restoreBackup(local, { app: 'sing', v: 1, stats: null, settings: {} }), 'a file without stats is refused');
+
+  // Data from a newer app: refused everywhere, and startup marks it read-only instead of downgrading it.
+  const future = { stats: { ...todays.stats, v: CURRENT + 1, newThing: [1] }, settings: todays.settings };
+  assert.throws(() => migrate(future), NewerData);
+  assert.throws(() => restoreBackup(local, future), NewerData);
+  await assert.rejects(decodeSync(await encodeSync(future.stats, future.settings)), NewerData);
+  const opened = openSave(structuredClone(future));
+  assert.equal(opened.newer, true);
+  assert.equal(opened.stats.xp, todays.stats.xp, 'still shows the progress it understands');
+  // A sync link from this version carries the version and merges as before.
+  const back = await decodeSync(await encodeSync(now.stats, now.settings));
+  assert.equal(back.stats.xp, now.stats.xp);
+  console.log('migrations ok');
+}
