@@ -57,6 +57,25 @@ assert.equal(nextLesson({}).id, '1.1');
 assert.equal(nextLesson(u1, (l) => l.kind !== 'quiz').id, '2.1');
 assert.deepEqual(dailyPlan({}).filter((s) => s.kind === 'lesson').map((s) => s.id), ['1.1', '6.1']);
 
+// Short exercises: a sung lesson and the free scale warm-up take at most a minute, a quiz at most 10 questions.
+{
+  const { roundSeconds, scaleRounds } = await import('./course.js');
+  for (const l of LESSONS) {
+    if (l.kind === 'quiz') { assert.ok(l.count <= 10, `${l.id}: ${l.count} questions`); continue; }
+    const sec = rounds(l, 40, 76).reduce((a, r) => a + roundSeconds(r), 0);
+    assert.ok(sec <= 60, `${l.id} takes ${Math.round(sec)} s`);
+  }
+  for (const pat of [[0, 2, 4, 2, 0], [0, 2, 4, 5, 7, 5, 4, 2, 0], [0, 4, 7, 12, 7, 4, 0]])
+    for (const beat of [0.9, 0.65, 0.45])
+      for (const listen of [true, false]) {
+        const rs = scaleRounds(pat, 48, 67, beat, listen), roots = rs.map((r) => r.notes[0]);
+        assert.ok(rs.reduce((a, r) => a + roundSeconds(r), 0) <= 60, `scale ${pat} at ${beat}: over a minute`);
+        assert.ok(rs.length >= 3 && roots[0] === 48 && roots.at(-1) + Math.max(...pat) === 67, `scale ${pat} at ${beat}: spans the range`);
+        assert.ok(roots.every((x, i) => !i || x > roots[i - 1]), `scale ${pat}: rising keys`);
+      }
+  assert.deepEqual(scaleRounds([0, 12], 60, 65, 0.65, true), [], 'a range narrower than the pattern has no keys');
+}
+
 // ---------- game ----------
 const { fresh, addXP, levelOf, streak, bestStreak, newBadges, GOAL } = await import('./game.js');
 assert.deepEqual([0, 99, 100, 299, 300].map((x) => levelOf(x).level), [1, 1, 2, 2, 3]);
@@ -262,7 +281,7 @@ for (const sg of KARAOKE) {
 assert.deepEqual(songPhrases(tw.notes).map((p) => p.notes.length), [7, 7, 7, 7, 7, 7], 'twinkle: one phrase per line');
 console.log('song ladder ok');
 
-// Tiers 1-3 practise excerpts: each under 3 minutes at the song's tempo, nested, in song order, the same in every key.
+// Tiers 1-3 practise excerpts: each at most 2 minutes at the song's tempo, nested, in song order, the same in every key.
 {
   const { songPlan, humSeconds, echoSeconds } = await import('./course.js');
   const shape = (p) => JSON.stringify([p.t1, p.t2.map((u) => u.idx), p.t3.map((u) => u.idx)]);
@@ -270,7 +289,7 @@ console.log('song ladder ok');
     const base = shape(songPlan(sg.notes, sg.bpm));
     for (let k = -12; k <= 12; k++) {
       const notes = sg.notes.map((n) => ({ ...n, m: n.m + k })), p = songPlan(notes, sg.bpm), id = `${sg.id} ${k}`;
-      assert.ok(humSeconds(p.t1) < 180 && echoSeconds(p.t2, sg.bpm) < 180 && echoSeconds(p.t3, sg.bpm) < 180, `${id}: every tier under 3 minutes`);
+      assert.ok(humSeconds(p.t1) <= 120 && echoSeconds(p.t2, sg.bpm) <= 120 && echoSeconds(p.t3, sg.bpm) <= 120, `${id}: every tier at most 2 minutes`);
       assert.ok(p.t1.length && p.t2.length && p.t3.length, `${id}: no empty tier`);
       assert.equal(shape(p), base, `${id}: the key does not change the excerpts`);
       const t1 = p.t1.flat(), t2 = p.t2.flatMap((u) => u.idx), t3 = p.t3.flatMap((u) => u.idx);

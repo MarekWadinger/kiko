@@ -13,7 +13,7 @@ Allow the microphone when asked. Headphones help, and on iPhone turn off silent 
 
 | Tab | What you do |
 | --- | --- |
-| Today | Kiko the lovebird greets you; three daily quests with a reward chest; a guided 10–15 minute session (posture, breath hiss, sirens, humming, your next lesson, an ear quiz, cool-down); difficulty from Easy to Pro |
+| Today | Kiko the lovebird greets you; three daily quests with a reward chest; a guided 5-minute session (posture, breath hiss, sirens, humming, your next lesson, an ear quiz, cool-down); difficulty from Easy to Pro |
 | Path | 28 lessons in 7 units on a winding path, 1–3 stars each, every unit ending in a carol checkpoint |
 | Songs | Sing-alongs of 55 public-domain songs, 29 of them for Christmas (26 English, German and children's songs and carols, 17 Slovak folk, children's and Christmas songs, 12 classics including the old tunes behind Elvis hits), moved into your range with the words on the scrolling bars; picks for your voice and an Easy/Medium/Hard label on each |
 | Voice | Your voice type, your range on a piano next to the typical man and woman, the famous singers closest to your range, songs that fit it and the seven voice types |
