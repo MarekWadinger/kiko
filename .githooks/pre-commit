@@ -1,5 +1,16 @@
 #!/bin/sh
+set -e
+staged() { git diff --cached --name-only -- "$@" | grep -q .; }
+
 # Kiko's pictures (app icons, landing screenshots) must be redrawn whenever bird/ changes.
-if git diff --cached --name-only -- 'bird/*.js' 'tools/parrot/visuals.lock' | grep -q .; then
-  exec python3 tools/parrot/visuals.py --check
+if staged 'bird/*.js' 'tools/parrot/visuals.lock'; then
+  python3 tools/parrot/visuals.py --check
 fi
+
+# Each app's unit tests, when that app's code changes. They run on the working tree, not only the
+# staged files: ponytail, a partial commit of a file can pass here and fail in CI.
+for app in sing talk; do
+  if staged "$app/*.js" "$app/*.mjs"; then
+    (cd "$app" && node test.mjs >/dev/null) || { echo "pre-commit: $app tests failed; run: cd $app && node test.mjs" >&2; exit 1; }
+  fi
+done
