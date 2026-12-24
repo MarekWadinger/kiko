@@ -640,7 +640,7 @@ function todaySession() {
     const total = plan.reduce((s, p) => s + (p.kind === 'drill' ? p.items.length : 1), 0);
     let k = 0;
     const prog = () => k / total;
-    act({ title, text: t('About 8 minutes: a warm-up, two drills, a tongue twister and a reading.') });
+    act({ title, text: t('About 4 minutes: a warm-up, two drills, a tongue twister and a reading.') });
     mood('wave', t('Ready? Let\'s warm up first.'));
     await g(buttons(t('Start')));
     let xp = 0;
