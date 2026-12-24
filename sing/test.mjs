@@ -129,6 +129,8 @@ console.log('course and game ok');
   assert.equal(lessonXP({ best: 1, stars: 3, plays: 1 }, 1, 3), 20, 'replaying a perfect lesson');
   assert.equal(lessonXP({ best: 0.7, stars: 2, plays: 1 }, 0.8, 2), 80, 'a new best pays in full');
   assert.equal(lessonXP({ best: 0.9, stars: 2, plays: 3 }, 0.2, 0), 5, 'at least 5');
+  assert.equal(lessonXP({ best: 0, stars: 0, plays: 0 }, 0, 0), 0, 'silence on a first play earns no XP');
+  assert.equal(lessonXP({ best: 0.9, stars: 2, plays: 3 }, 0, 0), 0, 'silence on a replay earns no XP either');
 }
 console.log('freezes ok');
 
@@ -162,7 +164,9 @@ console.log('karaoke ok');
 const { tierOf, levelXP, scaleTol, levelOf: lvOf } = await import('./game.js');
 assert.equal(tierOf(1).name, 'Bronze'); assert.equal(tierOf(9).name, 'Silver'); assert.equal(tierOf(10).name, 'Gold'); assert.equal(tierOf(40).name, 'Diamond');
 assert.equal(lvOf(levelXP(10)).level, 10);
-assert.equal(scaleTol(50, 'easy'), 50, 'easy never accepts more than half a half step');
+assert.equal(scaleTol(50), 25, 'Normal gives full credit within 25 cents at most');
+assert.equal(scaleTol(15), 15, 'a tighter lesson keeps its own tolerance');
+assert.equal(scaleTol(50, 'easy'), 38, 'easy widens the full-credit band');
 assert.equal(scaleTol(15, 'pro'), 10, 'pro has a floor');
 assert.equal(scaleTol(25, 'hard'), 18);
 console.log('tiers ok');
@@ -202,8 +206,19 @@ console.log('hold analysis ok');
   const sc = (f, tol, len = 1) => scoreNote(sung(f, len), 60, 0, len, tol);
   assert.equal(sc(() => 0, 25).score, 1, 'in tune');
   assert.equal(sc(() => -35, 40).score, 1, '35¢ flat inside ±40');
-  assert.ok(Math.abs(sc(() => -35, 30).score - 25 / 30) < 1e-9, 'partial credit: 35¢ flat at ±30 earns 5/6');
-  assert.equal(sc(() => -60, 30).score, 0, 'twice the tolerance earns nothing');
+  assert.ok(Math.abs(sc(() => -35, 20).score - 0.25) < 1e-9, 'partial credit: 35¢ flat at ±20 earns a quarter (zero at 40¢)');
+  assert.ok(Math.abs(sc(() => -35, 30).score - 0.75) < 1e-9, 'partial credit falls to zero at 50¢, not at twice ±30');
+  assert.equal(sc(() => -41, 20).score, 0, 'twice the tolerance earns nothing');
+  // Honest scores at Normal on lesson 1.1 (tol 50 -> 25 full-credit cents).
+  const t11 = scaleTol(50);
+  assert.equal(sc(() => 10, t11).score, 1, '10¢ sharp earns full credit');
+  assert.ok(Math.abs(sc(() => 45, t11).score - 0.2) < 1e-9, '45¢ sharp earns a fifth');
+  assert.equal(sc(() => 70, t11).score, 0, '70¢ sharp earns nothing');
+  for (const d of ['easy', 'normal', 'hard', 'pro'])
+    for (const c of [51, 55, 70]) assert.equal(sc(() => c, scaleTol(50, d)).score, 0, `${d}: ${c}¢ is nearer the next half step, no credit`);
+  assert.ok(stars(sc(() => 45, t11).score) < 3, '45¢ sharp never earns three stars');
+  assert.ok(stars(sc(() => 45, scaleTol(50, 'easy')).score) < 3, 'not even on Easy');
+  assert.equal(stars(sc(() => 70, t11).score), 0, '70¢ sharp earns no star');
   assert.equal(sc(() => null, 30).score, 0, 'silence');
   // Vibrato centred on the note counts as in tune once smoothed over 200 ms.
   assert.ok(sc((t) => 80 * Math.sin(2 * Math.PI * 5.5 * t), 30, 2).score > 0.9, 'healthy ±80¢ vibrato at ±30');

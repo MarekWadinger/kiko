@@ -81,10 +81,11 @@ export function earnFreeze(s, today = new Date()) {
   return true;
 }
 
-// Full XP for a new best score or a new star (25 XP a star); a replay pays a fifth, at least 5, so
+// Full XP for a new best score or a new star (25 XP a star); a replay pays a fifth, at least 5 (a score of 0 pays nothing), so
 // replaying an easy lesson can't level you up.
 export const REPLAY = 0.2;
 export function lessonXP(prev, score, st) {
+  if (!score) return 0; // nothing sung or answered right: no pay for sitting through it
   const full = Math.round(score * 100) + 25 * Math.max(0, st - (prev?.stars ?? 0));
   return !prev?.plays || score > prev.best || st > prev.stars ? full : Math.max(5, Math.round(full * REPLAY));
 }
@@ -146,8 +147,10 @@ export const DIFFICULTY = {
   hard: { name: 'Hard', tol: 0.7, xp: 1.25, about: 'Tighter targets, 25% more XP.' },
   pro: { name: 'Pro', tol: 0.5, xp: 1.5, about: 'Half the target width, 50% more XP.' },
 };
-// tol in cents, clamped so Easy never accepts more than half a half step and Pro stays humanly reachable
-export const scaleTol = (tol, diff = 'normal') => Math.round(Math.min(50, Math.max(10, tol * DIFFICULTY[diff].tol)));
+// Full-credit cents: a lesson's tol, at most 25 (a quarter of a half step), times the difficulty's factor.
+// Pro keeps a 10-cent floor so it stays humanly reachable. Normal 50 -> 25, Easy 50 -> 38, Hard 50 -> 18.
+export const FULL_MAX = 25;
+export const scaleTol = (tol, diff = 'normal') => Math.round(Math.max(10, Math.min(tol, FULL_MAX) * DIFFICULTY[diff].tol));
 
 // Three quests a day, picked from the date so they're the same on every device and all day.
 const QUEST_POOL = [
