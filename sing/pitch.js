@@ -71,10 +71,17 @@ export function detectPitch(buf, sr, { minHz = 60, maxHz = 1100, minRms = 0.001,
 //   longer. Arriving after that loses the time in between, which isn't scored as a wrong pitch.
 // - Pitch is averaged over a 200 ms window first (the whole scored part on a shorter note), so a vibrato
 //   centred on the note counts as in tune.
-// - Credit is full within tol and falls linearly to 0 at twice tol; unvoiced frames earn nothing.
+// - Credit is full within tol and falls linearly to 0 at twice tol, but never past 50 cents: a pitch nearer the
+//   neighbouring half step is that note, not this one. Unvoiced frames earn nothing.
 // Returns { score: 0..1, cents: average miss, bias: signed average miss in cents (+ is sharp), late: seconds
 // until the pitch came near, or null if it never did }.
 export const SMOOTH = 0.2; // seconds: longer than one cycle of the slowest healthy vibrato (4.5 Hz)
+export const ZERO_AT = 50; // cents: halfway to the next half step, where no credit is left
+// Credit for one smoothed reading c cents off: tol 25 -> 1 at 20¢, 0.6 at 35¢, 0 from 50¢.
+export const credit = (c, tol) => {
+  const zero = Math.min(2 * tol, ZERO_AT);
+  return c <= Math.min(tol, zero) ? 1 : c >= zero ? 0 : (zero - c) / (zero - tol);
+};
 export function scoreNote(frames, midi, t0, t1, tol) {
   const len = t1 - t0, lo = Math.min(0.15, len * 0.3), settle = Math.max(Math.min(0.15, len * 0.5), Math.min(len * 0.35, 0.5));
   const arrive = arrival(frames, midi, t0, t1, tol);
@@ -85,7 +92,7 @@ export function scoreNote(frames, midi, t0, t1, tol) {
   // so it earns nothing but stays out of the averages. Deviation in semitones, capped so one octave slip
   // doesn't swamp the average: 61.4 for midi 61 -> 0.4
   const v = fr.filter((f) => f.m !== null && (!arrive || f.t >= arrive.t)).map((f) => ({ t: f.t, d: Math.max(-2, Math.min(2, f.m - midi)) }));
-  let credit = 0, abs = 0, sum = 0, a = 0, b = 0, run = 0;
+  let got = 0, abs = 0, sum = 0, a = 0, b = 0, run = 0;
   for (const f of v) {
     // Window [w0, w0 + SMOOTH] centred on this frame but kept inside the voiced span, so the first and last
     // frames still average a whole vibrato cycle; voiced frames in it are v[a..b).
@@ -93,11 +100,11 @@ export function scoreNote(frames, midi, t0, t1, tol) {
     while (b < v.length && v[b].t <= w0 + SMOOTH) run += v[b++].d;
     while (v[a].t < w0) run -= v[a++].d;
     const d = run / (b - a), c = Math.abs(d) * 100;
-    credit += c <= tol ? 1 : c >= 2 * tol ? 0 : (2 * tol - c) / tol;
+    got += credit(c, tol);
     abs += c;
     sum += d * 100;
   }
-  return { score: fr.length ? credit / fr.length : 0, cents: v.length ? abs / v.length : null, bias: v.length ? sum / v.length : null, late };
+  return { score: fr.length ? got / fr.length : 0, cents: v.length ? abs / v.length : null, bias: v.length ? sum / v.length : null, late };
 }
 
 // First frame from t0 on (before tEnd) whose pitch is near the note: within twice tol, at least 50 cents.

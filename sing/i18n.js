@@ -260,6 +260,8 @@ const SK = {
   '{icon} New badge: {name}': '{icon} Nový odznak: {name}',
   'Wow, perfect!': 'Paráda, bez chyby!',
   'Nice singing!': 'Pekne zaspievané!',
+  'Nice, just a bit sharp.': 'Pekne, len trochu vysoko.',
+  'Nice, just a bit flat.': 'Pekne, len trochu nízko.',
   "Let's try again!": 'Skúsme to znova!',
   'Report copied: paste it to me': 'Hlásenie je skopírované: vložte mi ho do správy',
   'Copy failed: select the text instead': 'Kopírovanie zlyhalo: označte text ručne',
@@ -275,7 +277,7 @@ const SK = {
   'Which interval is it?': 'Aký je to interval?',
   '✓ Right.': '✓ Správne.',
   '✗ Not quite.': '✗ Nie celkom.',
-  'In tune means within {n} cents ({diff}).': 'Čisto znamená do {n} centov ({diff}).',
+  'A note counts as in tune within {n} cents ({diff} difficulty).': 'Za čistý tón sa počíta odchýlka do {n} centov (náročnosť {diff}).',
   'Grey bars play first; blue bars are your turn.': 'Sivé pruhy zaznejú najprv, modré spievate vy.',
   'Lower': 'Nižší',
   'Higher': 'Vyšší',
@@ -299,6 +301,8 @@ const SK = {
   // ---------- today's session ----------
   'Step {i}/{n}': 'Krok {i}/{n}',
   'Session complete 🎉': 'Cvičenie dokončené 🎉',
+  "I didn't hear you sing this session, so it earned no bonus XP. Check the microphone in Practice.":
+    'V tomto cvičení vás nebolo počuť spievať, preto bez bonusových XP. Skontrolujte mikrofón v časti Tréning.',
   'Great work. 🔥 {n}-day streak.': ['Výborná práca. 🔥 {n} deň v rade.', 'Výborná práca. 🔥 {n} dni v rade.', 'Výborná práca. 🔥 {n} dní v rade.'],
   'Posture': 'Postoj',
   'Breath': 'Dych',

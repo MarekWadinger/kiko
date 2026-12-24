@@ -1,6 +1,6 @@
 import { midiName, pitchAdvice } from './pitch.js';
 import '../bird/mascot.js';
-import { eng, clock, startAudio, revive, setMicMode, setAutoGain, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, clock, startAudio, revive, setMicMode, setAutoGain, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack, verdict, BIAS_OK } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
@@ -41,7 +41,7 @@ function bump(good) {
   d.combo = Math.max(d.combo ?? 0, combo);
   $('#combo').textContent = combo >= 3 ? t('Combo ×{n}', { n: combo }) : '';
 }
-eng.onNote = (s) => { bump(s.score >= 0.7); if (s.score >= 0.9) tally('perfect'); };
+eng.onNote = (s) => { bump(s.score >= 0.7); if (verdict(s.score, s.res?.bias) === 'Perfect') tally('perfect'); };
 
 // A short rising arpeggio for wins; played only on result screens so the mic never scores it.
 const fanfare = (notes = [72, 76, 79, 84]) => notes.forEach((m, i) => tone(m, now() + 0.05 + i * 0.11, 0.22, 0.22));
@@ -216,9 +216,12 @@ function showResult(res) {
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : res.replay ? ` · ${t('Beat your best for full XP.')}` : ''}`),
     ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
   );
-  if (res.stars) { confetti(); fanfare(res.stars === 3 ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
-  pipSays($('#actKiko'), res.stars ? 'happy' : 'sad', t(res.stars === 3 ? 'Wow, perfect!' : res.stars ? 'Nice singing!' : "Let's try again!"));
-  if (res.stars) $('#actKiko').play(res.stars === 3 ? 'cheer' : 'hop');
+  // A take that leans steadily sharp or flat isn't perfect, however many notes landed in the full-credit band.
+  const bias = mean((res.notes ?? []).map((n) => n.bias).filter((b) => b !== null && b !== undefined)) ?? 0;
+  const top = res.stars === 3 && Math.abs(bias) <= BIAS_OK;
+  if (res.stars) { confetti(); fanfare(top ? [72, 76, 79, 84, 88] : [72, 76, 79]); }
+  pipSays($('#actKiko'), res.stars ? 'happy' : 'sad', t(top ? 'Wow, perfect!' : res.stars && Math.abs(bias) > BIAS_OK ? (bias > 0 ? 'Nice, just a bit sharp.' : 'Nice, just a bit flat.') : res.stars ? 'Nice singing!' : "Let's try again!"));
+  if (res.stars) $('#actKiko').play(top ? 'cheer' : 'hop');
 }
 
 async function singLesson(g, lesson) {
@@ -280,7 +283,7 @@ const playLesson = (g, lesson, count) => (lesson.kind === 'quiz' ? quizLesson(g,
 function openLesson(lesson) {
   run(async (g) => {
     for (;;) {
-      const tolNote = lesson.tol ? t('In tune means within {n} cents ({diff}).', { n: tolFor(lesson.tol), diff: t(DIFFICULTY[diff()].name) }) : '';
+      const tolNote = lesson.tol ? t('A note counts as in tune within {n} cents ({diff} difficulty).', { n: tolFor(lesson.tol), diff: t(DIFFICULTY[diff()].name) }) : '';
       act({ title: lessonTitle(lesson), text: [t(lesson.desc), tolNote, lesson.kind === 'quiz' ? '' : t('Grey bars play first; blue bars are your turn.')].filter(Boolean).join(' ') });
       await g(buttons(t('Start')));
       const res = await playLesson(g, lesson);
@@ -365,6 +368,11 @@ async function withoutAutoGain(g, f) {
   try { return await f(); } finally { setAutoGain(true); }
 }
 
+// Whether a voice was heard since day(stats).sec read sec0 (it counts seconds with a pitch): a step
+// that only waited out its timer pays no XP, like Kiko Talk's warm-ups.
+const HEARD_SEC = 1;
+const heard = (sec0) => day(stats).sec - sec0 >= HEARD_SEC;
+
 const STEPS = {
   async posture(g, label, first) {
     act({ title: t('Posture'), step: label, text: t('Stand tall, feet hip-width apart, knees soft. Shoulders down, chin level, jaw loose. Roll your shoulders and shake out your arms.') });
@@ -386,7 +394,7 @@ const STEPS = {
     const secs = await g(hiss(thr));
     const best = Math.max(0, ...stats.breath.map((b) => b[1]));
     if (secs >= 1) stats.breath.push([iso(), Math.round(secs * 10) / 10]);
-    if (first || secs > best) gain(secs > best ? 20 : 10);
+    if (secs >= 1 && (first || secs > best)) gain(secs > best ? 20 : 10); // no hiss heard, no XP
     act({ title, step: label, text: secs < 1 ? t("I couldn't hear the hiss. Next time, hiss a little closer to the microphone.")
       : [secs > best && best ? t('New personal best!') : '', t('Trained singers manage 30 seconds or more, and it grows with daily practice.'),
         secs < 8 ? t('Stopped before you did? Recalibrate with "Calibrate hiss" in Practice, or buzz "zzz" instead.') : ''].filter(Boolean).join(' ') });
@@ -408,9 +416,10 @@ const STEPS = {
         $('#actBig').textContent = `${midiName(lo)} – ${midiName(hi)}`;
       }
     });
+    const sec0 = day(stats).sec;
     await g(countdown(20, t('Done')));
     stop();
-    if (first) gain(10);
+    if (first && heard(sec0)) gain(10);
     if (lo === null || hi - lo < 5) act({ title, step: label, text: t("I didn't catch a clear slide. Go slower at the top and bottom, where you turn around.") });
     else {
       const wider = stats.ranges.length && hi - lo > Math.max(...stats.ranges.map((r) => r[2] - r[1]));
@@ -426,13 +435,14 @@ const STEPS = {
     const [r] = await g(phrase([m], 5, { listen: false }));
     recordNote(stats, m, r.score, r.cents);
     if (r.score >= 0.7) tally('steady'); // a held, in-tune hum is a steady tone
-    if (first) gain(10);
+    if (first && r.cents !== null) gain(10);
     act({ title: t('Hum'), step: label, text: `${t('{pct} of the time on {note}.', { pct: pct(r.score), note: midiName(m) })} ${r.cents !== null ? t('On average {n}¢ off.', { n: Math.round(r.cents) }) : t("I didn't hear the hum: check the level bar in Practice.")}` });
   },
   async cooldown(g, label, first) {
     act({ title: t('Cool-down'), step: label, text: t('Gentle sighs on "ah", sliding from high to low, five times. Then a few soft hums and a sip of water.') });
+    const sec0 = day(stats).sec;
     await g(countdown(30, t('Finish')));
-    if (first) gain(10);
+    if (first && heard(sec0)) gain(10);
   },
 };
 
@@ -589,7 +599,7 @@ async function relativeSteps(g) {
 
 function todaySession() {
   run(async (g) => {
-    const plan = dailyPlan(stats.lessons), xp0 = stats.xp;
+    const plan = dailyPlan(stats.lessons), xp0 = stats.xp, sec0 = day(stats).sec;
     for (const [i, step] of plan.entries()) {
       const label = t('Step {i}/{n}', { i: i + 1, n: plan.length });
       if (step.kind !== 'lesson') { await doStep(g, step.kind, label); continue; }
@@ -599,17 +609,21 @@ function todaySession() {
       const res = await playLesson(g, lesson, step.count);
       if (res) { showResult(res); $('#actStep').textContent = label; await g(buttons(t('Continue'))); }
     }
-    stats.sessions++;
     // At least 50 XP, more if needed to reach the goal: a finished session always keeps the streak.
-    const mult = DIFFICULTY[diff()].xp;
-    gain(Math.max(50, (GOAL - (day(stats).xp ?? 0)) / mult));
+    // A session sat through in silence earns neither the bonus nor the streak.
+    const sang = day(stats).sec - sec0 >= 3 * HEARD_SEC;
+    if (sang) {
+      stats.sessions++;
+      gain(Math.max(50, (GOAL - (day(stats).xp ?? 0)) / DIFFICULTY[diff()].xp));
+    }
     persist();
     const won = checkBadges();
     const st = streak(stats);
-    act({ title: t('Session complete 🎉'), progress: 1, text: tn(st, 'Great work. 🔥 {n}-day streak.', 'Great work. 🔥 {n}-day streak.') });
+    act({ title: t('Session complete 🎉'), progress: 1, text: sang ? tn(st, 'Great work. 🔥 {n}-day streak.', 'Great work. 🔥 {n}-day streak.')
+      : t("I didn't hear you sing this session, so it earned no bonus XP. Check the microphone in Practice.") });
     $('#actBig').textContent = `+${stats.xp - xp0} XP`;
     $('#actResult').append(...won.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: b.icon, name: t(b.name) }))));
-    confetti();
+    if (sang) confetti();
     await g(buttons(t('Done')));
   });
 }

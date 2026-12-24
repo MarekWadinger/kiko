@@ -16,5 +16,6 @@ It exits 1 and lists the problems if a check finds one. Screenshots go to `tools
 | `talk` | [talk_e2e.py](talk_e2e.py) | Kiko Talk end to end: a warm-up, one lesson of each kind and today's session, in Slovak on a phone and English on a desktop |
 | `warmup` | [warmup.py](warmup.py) | Each warm-up sound check (i–u, lip trill, bursts, hum) hears its fake sound and ends its step; skipping every sound step earns no star |
 | `sing_cancel` | [sing_cancel.py](sing_cancel.py) | Kiko Sing closed mid-way stops cleanly: a song closed during the mic warm-up plays nothing afterwards, a double tap on Start opens one mic, and voice setup closed mid-way puts its settings back and leaves the next activity alone |
+| `sing_scores` | [sing_scores.py](sing_scores.py) | Kiko Sing scores honestly: lesson 1.1 sung 45¢ sharp earns under 3 stars and no "perfect", 70¢ sharp no star; sirens and breath in silence pay no XP |
 
-The unit tests stay in each app: `cd talk && node test.mjs`.
+The unit tests stay in each app: `cd talk && node test.mjs`, `cd sing && node test.mjs`.

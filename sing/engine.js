@@ -1,5 +1,5 @@
 // Audio in and out, the live pitch graph, and sung phrases with scoring.
-import { detectPitch, freqToMidi, midiToFreq, midiName, scoreNote, arrival } from './pitch.js';
+import { detectPitch, freqToMidi, midiToFreq, midiName, scoreNote, arrival, ZERO_AT } from './pitch.js';
 import { t, num } from './i18n.js';
 import { harmonize, accompany } from './harmony.js';
 import { arrange, bandReady, loadBand, playBand } from './band.js';
@@ -352,9 +352,11 @@ function loop() {
   if (cv.offsetParent) draw(t);
 }
 
-export const verdict = (score) => (score >= 0.9 ? 'Perfect' : score >= 0.7 ? 'Great' : score >= 0.4 ? 'Good' : 'Miss');
-const verdictText = (score) => t(verdict(score));
-const devColor = (cents) => (cents <= eng.tol ? '#3ddc84' : cents <= eng.tol * 2 ? '#ffc53d' : '#ff5c5c');
+// A note sung steadily more than BIAS_OK cents sharp or flat is at best Great, never Perfect.
+export const BIAS_OK = 20;
+export const verdict = (score, bias = 0) => (score >= 0.9 && Math.abs(bias ?? 0) <= BIAS_OK ? 'Perfect' : score >= 0.7 ? 'Great' : score >= 0.4 ? 'Good' : 'Miss');
+const verdictText = (s) => t(verdict(s.score, s.res?.bias));
+const devColor = (cents) => (cents <= eng.tol ? '#3ddc84' : cents < Math.min(eng.tol * 2, ZERO_AT) ? '#ffc53d' : '#ff5c5c');
 const scoreColor = (s) => (s >= 0.7 ? '#3ddc84cc' : s >= 0.4 ? '#ffc53dcc' : '#ff5c5ccc');
 
 // The level bar shows sound arriving even when no note is recognised; the line under it says why not.
@@ -434,7 +436,7 @@ function draw(t) {
     if (s.score !== undefined && !s.w) { // songs show the verdict by colour only: their notes are too short for labels
       g.fillStyle = '#fff';
       g.font = 'bold 13px system-ui';
-      g.fillText(verdictText(s.score), x0, y(s.midi) - rowH * 0.45 - 9);
+      g.fillText(verdictText(s), x0, y(s.midi) - rowH * 0.45 - 9);
       g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
     }
   }
