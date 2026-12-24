@@ -1,6 +1,6 @@
 import { midiName, pitchAdvice } from './pitch.js';
 import '../bird/mascot.js';
-import { eng, clock, startAudio, revive, setMicMode, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
+import { eng, clock, startAudio, revive, setMicMode, setAutoGain, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
 import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
@@ -120,6 +120,12 @@ const pip = (size, mood = 'idle') => {
 eng.onFrame.add(() => {
   const b = $('#actKiko');
   if (b.getAttribute('mood') === 'sing') b.level = eng.current === null ? 0 : Math.min(1, eng.rms * 12);
+});
+// A step waiting for the mic to warm up says so on the activity screen; with the stage shown, its mic line already does.
+let warmShown = false;
+eng.onFrame.add(() => {
+  const on = eng.micWait > 0 && !$('#act').hidden && $('#stage').parentNode !== $('#actStage');
+  if (on !== warmShown) $('#actTimer').textContent = (warmShown = on) ? t('Microphone warming up…') : '';
 });
 function pipSays(b, mood, text) {
   b.setAttribute('mood', mood);
@@ -351,7 +357,13 @@ async function hissCalibrate(g, label = '') {
   await g(buttons(t('Continue')));
   return ok;
 }
-$('#ex-hisscal').onclick = () => run((g) => hissCalibrate(g));
+$('#ex-hisscal').onclick = () => run((g) => withoutAutoGain(g, () => hissCalibrate(g)));
+// The hiss steps capture without automatic gain (see engine.js::setAutoGain) and put it back afterwards,
+// also when the step is closed.
+async function withoutAutoGain(g, f) {
+  await g(setAutoGain(false));
+  try { return await f(); } finally { setAutoGain(true); }
+}
 
 const STEPS = {
   async posture(g, label, first) {
@@ -426,10 +438,13 @@ const STEPS = {
 
 const REPEATABLE = new Set(['breath', 'siren', 'hum']);
 async function doStep(g, kind, label) {
-  for (let attempt = 0; ; attempt++) {
-    await STEPS[kind](g, label, attempt === 0);
-    if (!REPEATABLE.has(kind) || !(await g(buttons(t('Next'), t('↻ Try again'))))) return;
-  }
+  const tries = async () => {
+    for (let attempt = 0; ; attempt++) {
+      await STEPS[kind](g, label, attempt === 0);
+      if (!REPEATABLE.has(kind) || !(await g(buttons(t('Next'), t('↻ Try again'))))) return;
+    }
+  };
+  return kind === 'breath' ? withoutAutoGain(g, tries) : tries();
 }
 const NAMES = { breath: 'Breath', siren: 'Sirens', hum: 'Hum' };
 for (const kind of REPEATABLE) $(`#ex-${kind}`).onclick = () => run((g) => doStep(g, kind, t(NAMES[kind])));
@@ -518,7 +533,8 @@ async function keepBeat(g) {
   } else {
     const drift = r.bpm - settings.beatBpm;
     $('#actBig').textContent = `${r.miss} ms`;
-    const pace = Math.abs(drift) <= 3 ? t('You held the tempo steady.') : t(drift > 0 ? 'You sped up to {n} BPM: relax and wait for each beat.' : 'You slowed down to {n} BPM: keep the beat moving forward.', { n: r.bpm });
+    // No tempo without two beat-sized gaps between onsets: say nothing about it then.
+    const pace = r.bpm === null ? '' : Math.abs(drift) <= 3 ? t('You held the tempo steady.') : t(drift > 0 ? 'You sped up to {n} BPM: relax and wait for each beat.' : 'You slowed down to {n} BPM: keep the beat moving forward.', { n: r.bpm });
     const lean = Math.abs(r.push) < 30 ? '' : ` ${t(r.push < 0 ? 'You sang ahead of the beat by {n} ms on average.' : 'You sang behind the beat by {n} ms on average.', { n: Math.abs(r.push) })}`;
     $('#actText').textContent = `${t('Beats sung alone: {hits} of {n}, typically {ms} ms off.', { hits: r.hits, n: BEATS_ALONE, ms: r.miss })} ${pace}${lean}`;
     $('#actResult').append(h('div', { className: 'beatdots' }, ...r.errs.map((e) => h('span', {
@@ -615,23 +631,32 @@ const record = (sec) => new Promise((r) => {
 
 // Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
 // steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
-async function speakerTest() {
+async function speakerTest(g) {
   act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
-  await setMicMode('raw'); // call-style processing cancels the phone's own speaker on purpose
-  await micReady();
-  const saved = eng.offset, misses = [], delays = [];
-  let peak = -Infinity;
+  await g(setMicMode('raw')); // call-style processing cancels the phone's own speaker on purpose
+  await g(micReady());
+  const saved = eng.offset;
   eng.offset = 0;
+  try {
+    return await measureSpeaker(g, saved);
+  } catch (e) {
+    eng.offset = saved; // closed mid-test: keep the correction this device had
+    throw e;
+  }
+}
+async function measureSpeaker(g, saved) {
+  const misses = [], delays = [];
+  let peak = -Infinity;
   for (const [i, m] of [57, 45, 69].entries()) {
     act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Speaker test {i}/3: stay quiet while the phone plays {note}…', { i: i + 1, note: midiName(m) }) });
     // The previous test note must have died away, or its tail would count as this one arriving at once.
-    for (let k = 0; k < 40 && eng.clarity >= 0.7; k++) await wait(50);
+    for (let k = 0; k < 40 && eng.clarity >= 0.7; k++) await g(wait(50));
     const at = now() + 0.05;
     let heardAt = null;
     const stopLag = watch(() => { if (heardAt === null && eng.clarity >= 0.7) heardAt = now(); });
     tone(m, at, 1.8, 0.7);
-    await wait(500);
-    const r = await record(1.1);
+    await g(wait(500));
+    const r = await g(record(1.1));
     stopLag();
     if (heardAt !== null && heardAt - at < 0.8) delays.push(heardAt - at);
     peak = Math.max(peak, r.peakDb);
@@ -657,7 +682,15 @@ async function speakerTest() {
 
 // Which mic mode hears this singer, and whether the speaker test finds a pitch error to correct.
 async function micTest(g) {
-  const cal = await g(speakerTest());
+  try {
+    return await tryModes(g);
+  } catch (e) {
+    setMicMode(settings.micMode ?? 'voice'); // closed mid-check: back to the mode the app had
+    throw e;
+  }
+}
+async function tryModes(g) {
+  const cal = await speakerTest(g);
   const res = {};
   for (const [i, mode] of ['raw', 'voice'].entries()) {
     act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
@@ -695,9 +728,12 @@ async function singCutoff(g, label) {
   act({ title, step: label, stage: true, text: t('Sing "aaah" on a comfortable note, then get softer and softer until you stop. Tap "I stopped" when you go silent.') });
   const heard = [];
   const stop = watch(() => { if (eng.current !== null) heard.push(eng.rms); });
-  await g(buttons(t('I stopped')));
-  stop();
-  eng.minRms = saved;
+  try {
+    await g(buttons(t('I stopped')));
+  } finally {
+    stop();
+    eng.minRms = saved; // also when closed here, or every later activity would hear below the cutoff
+  }
   const db = (x) => (x > 0 ? Math.round(20 * Math.log10(x)) : "–");
   if (heard.length < 20) {
     act({ title, step: label, text: t("I didn't hear a note, so I'll use a standard setting. You can run the setup again and sing a little closer to the microphone.") });
@@ -723,7 +759,7 @@ async function setupVoice(g) {
   act({ title, step: '3/5', text: mic.text });
   await g(buttons(t('Continue')));
   const soft = await singCutoff(g, '4/5');
-  const hiss = await hissCalibrate(g, '5/5');
+  const hiss = await withoutAutoGain(g, () => hissCalibrate(g, '5/5'));
   settings.setupDone = iso();
   persist();
   const db = (x) => (x ? `${Math.round(20 * Math.log10(x))} dB` : 'default');
@@ -1515,6 +1551,7 @@ document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => setLa
 const behindStart = () => [...document.body.children].filter((el) => el.id !== 'start' && el.tagName !== 'SCRIPT');
 if (!$('#start').hidden) { behindStart().forEach((el) => (el.inert = true)); $('#startBtn').focus(); }
 $('#startBtn').onclick = async () => {
+  $('#startBtn').disabled = true; // one tap opens one mic
   await startAudio();
   $('#start').hidden = true;
   behindStart().forEach((el) => (el.inert = false));

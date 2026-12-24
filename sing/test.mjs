@@ -466,3 +466,72 @@ console.log('harmony ok');
   assert.equal(mergeSummary({ xp: 0, lessons: { a: { stars: 1, best: 2 } }, days: {} }, { xp: 0, lessons: { a: { best: 2, stars: 1 } }, days: {} }).lessons, 0, 'key order alone is no change');
   console.log('sync ok');
 }
+
+// ---------- engine: mic lifecycle ----------
+// A fake browser: a canvas, a mic and an AudioContext whose nodes count oscillator starts.
+{
+  const el = () => ({ getContext: () => ({}), style: {}, classList: { add() {}, remove() {} } });
+  globalThis.document = { getElementById: el, querySelector: () => null, documentElement: {} };
+  globalThis.window = globalThis;
+  globalThis.requestAnimationFrame = () => 0;
+  const calls = { gum: [], ctx: 0, osc: 0 };
+  let failMic = false;
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
+  class Node { gain = param(); frequency = param(); Q = param(); detune = param(); connect(d) { return d; } disconnect() {} setPeriodicWave() {} stop() {} start() { calls.osc++; } }
+  globalThis.AudioContext = class {
+    currentTime = 0; state = 'running'; sampleRate = 48000; destination = new Node();
+    constructor() { calls.ctx++; }
+    resume() { return Promise.resolve(); }
+    createGain() { return new Node(); } createOscillator() { return new Node(); } createBiquadFilter() { return new Node(); }
+    createAnalyser() { return new Node(); } createMediaStreamSource() { return new Node(); } createPeriodicWave() { return {}; }
+  };
+  const stream = () => ({ getAudioTracks: () => [{ readyState: 'live' }], getTracks: () => [{ stop() {} }] });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { getUserMedia: async (c) => {
+    calls.gum.push(c.audio);
+    await new Promise((r) => setTimeout(r, 20));
+    if (failMic) throw Object.assign(new Error('busy'), { name: 'NotReadableError' });
+    return stream();
+  } } } });
+  const E = await import('./engine.js');
+  const { eng } = E;
+
+  // The warm-up ends SETTLE after the first real signal, or at SILENT without any.
+  assert.equal(E.warmingAt(4000, 0, null), true, 'no signal yet');
+  assert.equal(E.warmingAt(4600, 0, null), false, 'a silent mic stops blocking');
+  assert.equal(E.warmingAt(2000, 0, 300), true, 'pitch reads sharp right after the signal starts');
+  assert.equal(E.warmingAt(3400, 0, 300), false, 'settled 3 s after the signal');
+
+  // Two quick taps on Start open one mic and one AudioContext.
+  await Promise.all([E.startAudio(), E.startAudio()]);
+  assert.equal(calls.gum.length, 1, 'one getUserMedia');
+  assert.equal(calls.ctx, 1, 'one AudioContext');
+  assert.ok(eng.mic && E.warming(), 'a new mic warms up');
+
+  // A guarded wait ends at cancel(), even when its promise never settles.
+  const never = E.guard(E.token(), new Promise(() => {}));
+  // A phrase and a song closed while the mic warms up play nothing and leave no bars.
+  const p = E.phrase([60, 62], 0.5), s = E.song([{ m: 60, b: 0, d: 1 }], 0.5, { backing: true });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(eng.micWait, 2, 'both wait for the mic');
+  E.cancel();
+  await assert.rejects(never, E.Cancelled);
+  await assert.rejects(p, E.Cancelled);
+  await assert.rejects(s, E.Cancelled);
+  assert.equal(calls.osc, 0, 'no note played after the close');
+  assert.equal(eng.targets().length, 0, 'no bars after the close');
+  assert.equal(eng.micWait, 0);
+
+  // A mode switch that fails leaves the working mic on, in its old mode.
+  failMic = true;
+  await E.setMicMode('raw');
+  assert.equal(eng.mic, true, 'mic still on');
+  assert.equal(eng.micMode, 'voice', 'still the mode that runs');
+  failMic = false;
+  // The hiss steps capture without automatic gain, then put it back.
+  await E.setAutoGain(false);
+  assert.equal(calls.gum.at(-1).autoGainControl, false);
+  assert.equal(calls.gum.at(-1).echoCancellation, true, 'same mode');
+  await E.setAutoGain(true);
+  assert.equal(calls.gum.at(-1).autoGainControl, true);
+  console.log('engine ok');
+}
