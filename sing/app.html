@@ -361,6 +361,19 @@
   .meter i { position: absolute; inset: 0 auto 0 0; background: #3a4256; transition: width .05s; }
   .meter i.on { background: var(--green); }
   .meter b { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; border-radius: 2px; }
+  /* result review: hear yourself next to the reference, and the lines to work on */
+  .playrow, .spots { margin: 14px auto 0; max-width: 520px; text-align: left; }
+  .playrow small, .spots small { display: block; color: var(--dim); font-size: 13px; font-weight: 650; margin-bottom: 6px; }
+  .playrow .row button { flex: 1; white-space: nowrap; padding-inline: 8px; }
+  .spot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; }
+  .spot span { flex: 1; }
+  .spot button { flex: none; font-size: 14px; padding: 8px 12px; }
+  /* the tuner's target: the tapped key, and how far the voice is from it */
+  #keys .target { box-shadow: inset 0 -6px 0 var(--gold); }
+  #tgt { margin: 0 0 10px; font-weight: 700; font-size: 17px; color: var(--dim); }
+  #tgt.ok { color: var(--green); } #tgt.near { color: var(--yellow); } #tgt.far { color: var(--red); }
+  #actStage #tgt { display: none; }
+  label.hp { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -450,18 +463,21 @@
       <div id="stage">
         <div class="readout"><span id="note">–</span><span id="cents"></span><span id="hz"></span><span id="combo"></span></div>
         <div class="meter"><div id="dot" hidden></div></div>
+        <p id="tgt" aria-live="polite" hidden></p>
         <canvas id="graph"></canvas>
         <div class="mic" title="Microphone level"><div id="micbar"></div></div>
         <p id="micinfo" class="hint"></p>
       </div>
     </div>
     <div class="kb"><button id="kbDown" aria-label="Lower octave">◀</button><div id="keys"></div><button id="kbUp" aria-label="Higher octave">▶</button></div>
-    <p class="hint">Sing anything: the line is your pitch, green means in tune. Tap a key to hear it.</p>
+    <p class="hint">Sing anything: the line is your pitch, green means in tune. Tap a key to hear it and make it your target; tap it again to clear.</p>
 
     <div class="card">
       <h3>Set up my voice</h3>
       <p class="hint">One minute per device: speaker test for pitch accuracy, the best microphone setting, your softest singing and your hiss. Rerun it if the app stops hearing you.</p>
       <button id="micGo" class="go">Set up my voice</button>
+      <label class="hp"><input type="checkbox" id="hpSet"> I use headphones</label>
+      <p class="hint">Headphones keep the score honest: through a speaker the microphone hears the guide melody too. Without them the songs leave the melody out while you sing.</p>
     </div>
     <div class="card">
       <h3>Exercises</h3>

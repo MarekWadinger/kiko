@@ -247,8 +247,8 @@ export function mergeStats(a, b) {
   };
 }
 
-// Settings the other device may share; microphone calibration and sound delay stay per device.
-export const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone', 'audioLag'];
+// Settings the other device may share; microphone calibration, sound delay and headphones stay per device.
+export const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone', 'audioLag', 'headphones', 'hpTip'];
 // This device keeps its own choices; it only fills gaps, and takes the other's range if it never measured one.
 export function mergeSettings(local, remote) {
   const out = { ...local };
