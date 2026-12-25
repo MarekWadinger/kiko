@@ -207,6 +207,9 @@ const jump = (t0, up, hang, down, h) => ({
 });
 const env = (a, b, c, d, v) => [[0, 0], [a, 0], [b, v], [c, v], [d, 0]];
 
+// Sings along to music in its headphones: the sing bob with happy closed eyes.
+MOODS.groove = { ...MOODS.sing, tracks: { ...MOODS.sing.tracks, 'eyes.joy': [[0, 1]] } };
+
 export const ACTIONS = {
   hop: {
     dur: 0.75,

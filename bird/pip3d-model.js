@@ -30,7 +30,7 @@
 //             space: JP(J_HEAD) maps a world point into the head's rest space, and so on for each
 //             joint (J_<NAME> upper-cased). The renderer supplies the helpers (sdEllipsoid,
 //             sdRoundCone, sdCapsule, smin, sminK, rotX/Y/Z) and the uniforms uLid, uTilt, uJoy,
-//             uHat, uWing, uFluff.
+//             uHat, uPhones, uWing, uFluff.
 //   anchors   { joint, p } points the effects hang on: beakTip, beakBase (notes leave along this
 //             line), headTop ("?", confetti, sparkles), hatTop ("?" when festive), eyeL, eyeR (tear),
 //             centre, wingL, wingR (whoosh marks of a fast wingbeat).
@@ -102,6 +102,9 @@ const vec3 C_LEG = vec3(0.64, 0.65, 0.72);
 const vec3 C_EYE = vec3(0.04, 0.03, 0.04);
 const vec3 C_HAT = vec3(0.88, 0.16, 0.20);
 const vec3 C_FUR = vec3(0.98, 0.98, 0.98);
+const vec3 C_PHONE = vec3(0.93, 0.93, 0.95);
+const vec3 C_PAD = vec3(0.8, 0.8, 0.83);
+const vec3 C_STEEL = vec3(0.68, 0.7, 0.74);
 
 const vec3 HEAD_C = vec3(0.0, 0.97, 0.1);
 const vec3 HEAD_R = vec3(0.345, 0.325, 0.33);
@@ -340,6 +343,33 @@ float dHatFur(vec3 q) {
   return min(brim, pom) * HAT_S;
 }
 
+// White over-ear headphones in head rest space: tall rounded cups behind the eyes with soft knit
+// cushions, a thin steel frame over the crown and a mesh canopy slung under it. The frame's ends
+// hide inside the cups, so it needs no end caps.
+const vec3 PH_C = vec3(0.0, 0.95, 0.02);
+float sdBoxR(vec3 q, vec3 b, float r) {
+  vec3 d = abs(q) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+}
+float dPhoneShell(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  return sdBoxR(a - vec3(0.41, 0.0, 0.0), vec3(0.04, 0.13, 0.105), 0.04);
+}
+float dPhonePad(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  return sdBoxR(a - vec3(0.355, 0.0, 0.0), vec3(0.03, 0.12, 0.095), 0.03);
+}
+float dPhoneFrame(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  return max(length(vec2(length(a.xy) - 0.44, a.z)) - 0.013, 0.08 - a.y);
+}
+float dPhoneMesh(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  vec2 t = vec2(length(a.xy) - 0.395, a.z);
+  return max(length(t * vec2(1.0, 0.28)) - 0.012, 0.2 - a.y);
+}
+float dPhones(vec3 q) { return min(min(dPhoneShell(q), dPhonePad(q)), min(dPhoneFrame(q), dPhoneMesh(q))); }
+
 float map(vec3 p) {
   vec3 qb = JP(J_BODY), qh = JP(J_HEAD);
   float d = smin(dBody(qb), dHead(qh), 0.13);
@@ -352,7 +382,8 @@ float map(vec3 p) {
   d = min(d, dEyes(qh));
   d = smin(d, dLeg(JP(J_LEGL), 1.0), 0.03);
   d = smin(d, dLeg(JP(J_LEGR), -1.0), 0.03);
-  if (uHat > 0.5) { vec3 qt = JP(J_HAT); d = min(d, min(dHatRed(qt), dHatFur(qt))); }
+  if (uPhones > 0.5) d = min(d, dPhones(qh));
+  else if (uHat > 0.5) { vec3 qt = JP(J_HAT); d = min(d, min(dHatRed(qt), dHatFur(qt))); }
   return d;
 }
 
@@ -406,7 +437,13 @@ float mapMat(vec3 p, out vec4 mat) {
   if (dm < d) { d = dm; col = C_MOUTH; kind = 2.0; }
   float de = dEyes(qh);
   if (de < d) { d = de; col = eyeMat(qh, kind); }
-  if (uHat > 0.5) {
+  if (uPhones > 0.5) {
+    float ds = dPhoneShell(qh), dp = dPhonePad(qh), df = dPhoneFrame(qh), dm = dPhoneMesh(qh);
+    if (ds < d) { d = ds; col = C_PHONE; kind = 4.0; }
+    if (dp < d) { d = dp; col = C_PAD; kind = 4.0; }
+    if (df < d) { d = df; col = C_STEEL; kind = 4.0; }
+    if (dm < d) { d = dm; col = C_PAD; kind = 4.0; }
+  } else if (uHat > 0.5) {
     vec3 qa = JP(J_HAT);
     float dr = dHatRed(qa), df = dHatFur(qa);
     if (dr < d) { d = dr; col = C_HAT; kind = 4.0; }

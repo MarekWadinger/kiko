@@ -4,9 +4,10 @@
 //   <kiko-bird mood="sing" size="96" festive bubble="left" view="front"></kiko-bird>
 //
 // Attributes
-//   mood     idle | talk | sing | happy | sad | think | wave | cozy | sleep | angry   (looping pose, default idle)
+//   mood     idle | talk | sing | groove | happy | sad | think | wave | cozy | sleep | angry   (looping pose, default idle)
 //   size     edge of the square box in px (default 120); the bird reads from 48 px up
 //   festive  Santa hat
+//   headphones  white over-ear headphones (in place of the hat); the flat fallback leaves them out
 //   calm     no random idle habits (head tilt, look, preen, stretch, head rub, poof, seed, bath)
 //   bubble   "left" puts the speech bubble on the left side
 //   view     front | three-quarter (default) | side | a yaw in degrees (0 = front, 90 = side)
@@ -37,6 +38,7 @@ const LABELS = {
   idle: 'Kiko the lovebird',
   talk: 'Kiko the lovebird, talking',
   sing: 'Kiko the lovebird, singing',
+  groove: 'Kiko the lovebird, singing along with headphones on',
   happy: 'Kiko the lovebird, cheering',
   sad: 'Kiko the lovebird, looking sad',
   think: 'Kiko the lovebird, thinking',
@@ -225,7 +227,7 @@ function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(loop
 document.addEventListener('visibilitychange', wake);
 
 class KikoBird3D extends HTMLElement {
-  static observedAttributes = ['mood', 'size', 'festive', 'view', 'turn', 'calm'];
+  static observedAttributes = ['mood', 'size', 'festive', 'headphones', 'view', 'turn', 'calm'];
   static ACTIONS = Object.keys(ACTIONS);
 
   visible = false;
@@ -395,6 +397,7 @@ class KikoBird3D extends HTMLElement {
       tilt: pose['eyes.tilt'] ?? 0,
       joy: pose['eyes.joy'] ?? 0,
       hat: this.hasAttribute('festive'),
+      phones: this.hasAttribute('headphones'),
       quality: level > 0 ? 0 : 1,
       wing: [pose['wingL.rz'] ?? 0, pose['wingR.rz'] ?? 0],
       fluff: Math.max(-1, Math.min(1.2, pose.fluff ?? 0)),

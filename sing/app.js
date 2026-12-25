@@ -939,6 +939,9 @@ $('#hpSet').onchange = () => { settings.headphones = $('#hpSet').checked; settin
 async function headphonesTip(g) {
   if (settings.hpTip) return;
   act({ title: t('Use headphones for honest scores'), text: t('Through a speaker the microphone also hears the melody I play and can count it as your singing, so the score comes out too good. With headphones it hears only you. Without them, I leave the melody out while you sing, so only your voice counts.') });
+  const kiko = h('kiko-bird');
+  for (const [k, v] of [['mood', 'groove'], ['size', '160'], ['headphones', ''], ['calm', '']]) kiko.setAttribute(k, v);
+  $('#actResult').append(h('div', { className: 'hp-pic', ariaHidden: 'true' }, kiko));
   const i = await g(buttons(t('I use headphones'), t('No headphones')));
   settings.headphones = i === 0;
   settings.hpTip = iso();

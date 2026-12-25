@@ -396,9 +396,10 @@
   .playrow, .spots { margin: 14px auto 0; max-width: 520px; text-align: left; }
   .playrow small, .spots small { display: block; color: var(--dim); font-size: 13px; font-weight: 650; margin-bottom: 6px; }
   .playrow .row button { flex: 1; white-space: nowrap; padding-inline: 8px; }
-  .spot { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; }
-  .spot span { flex: 1; }
-  .spot button { flex: none; font-size: 14px; padding: 8px 12px; }
+  /* Text on its own line, button under it: side by side the text wrapped into three short lines on phones. */
+  .spot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; }
+  .spot button { font-size: 14px; padding: 8px 14px; min-height: 44px; }
+  .hp-pic { display: flex; justify-content: center; margin: 8px 0 20px; }
   /* the tuner's target: the tapped key, and how far the voice is from it */
   #keys .target { box-shadow: inset 0 -6px 0 var(--gold); }
   #tgt { margin: 0 0 10px; font-weight: 700; font-size: 17px; color: var(--dim); }
