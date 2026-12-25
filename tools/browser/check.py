@@ -1,7 +1,7 @@
 """Browser checks of both apps: muted, with fake microphones, on a local server it starts itself.
 
 Run from the repo root:
-    uv run --with playwright==1.66.1 python tools/browser/check.py [pages offline talk warmup sing_cancel sing_scores] [--out DIR]
+    uv run --with playwright==1.66.1 python tools/browser/check.py [pages offline talk warmup sing_cancel sing_scores saves] [--out DIR]
 
 With no names it runs them all. Screenshots go to --out (default tools/browser/out, git-ignored).
 Exits 1 and lists the problems if any check finds one.
@@ -17,6 +17,7 @@ from pathlib import Path
 import mute  # noqa: F401  before any browser opens
 import offline
 import pages
+import saves
 import sing_cancel
 import sing_scores
 import talk_e2e
@@ -24,7 +25,7 @@ import warmup
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-CHECKS = {"pages": pages, "offline": offline, "talk": talk_e2e, "warmup": warmup, "sing_cancel": sing_cancel, "sing_scores": sing_scores}
+CHECKS = {"pages": pages, "offline": offline, "talk": talk_e2e, "warmup": warmup, "sing_cancel": sing_cancel, "sing_scores": sing_scores, "saves": saves}
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

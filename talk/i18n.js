@@ -297,6 +297,8 @@ export const SK = {
   'Link copied. Send it to your other device with Messages or AirDrop and open it there.': 'Odkaz je skopírovaný. Pošlite si ho cez Správy alebo AirDrop a otvorte ho na druhom zariadení.',
   'Copy this link to your other device:': 'Skopírujte tento odkaz do druhého zariadenia:',
   'That file is not a Kiko Talk backup.': 'Tento súbor nie je záloha Kiko Hovor.',
+  'This progress was saved by a newer version of Kiko Talk. Reload the page to update the app, then try again. Nothing was changed.': 'Tento pokrok uložila novšia verzia Kiko Hovor. Znova načítajte stránku, aby sa aplikácia aktualizovala, a skúste to znova. Nič sa nezmenilo.',
+  'Your progress was saved by a newer version of Kiko Talk. Reload the page to update the app. Until then, nothing here is saved.': 'Váš pokrok uložila novšia verzia Kiko Hovor. Znova načítajte stránku, aby sa aplikácia aktualizovala. Dovtedy sa tu nič neukladá.',
   'Merge it with the progress here, or replace this progress with it?': 'Zlúčiť ho s pokrokom tu, alebo ním tento pokrok nahradiť?',
   'Replace': 'Nahradiť',
 

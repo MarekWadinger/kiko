@@ -3,7 +3,7 @@ import '../bird/mascot.js';
 import { eng, clock, startAudio, revive, setMicMode, setAutoGain, micReady, micSettings, tone, phrase, song, preloadBand, sleep, cancel, token, guard, watch, Cancelled, now, isBlack, verdict, BIAS_OK } from './engine.js';
 import { echo } from './songlearn.js';
 import { UNITS, LESSONS, VOICES, scaleRounds, VOICE_TYPES, SONGS, TYPICAL, voiceType, closestSingers, containingSingers, songFit, voiceOf, KARAOKE, songKey, analyzeHold, XMAS, songLevel, suggestSongs, MOODS, songMoods, fitsVoice, tierId, tierOpen, nextTier, songPlan, lessonById, unitOf, rounds, stars, unlocked, nextLesson, dailyPlan, quizQuestion, center } from './course.js';
-import { fresh, day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, DEVICE_KEYS, mergeStats, mergeSettings, cleanStats, cleanSettings, mergeSummary, encodeSync, decodeSync } from './game.js';
+import { day, addXP, recordNote, levelOf, streak, bestStreak, GOAL, BADGES, newBadges, badgeTier, iso, TIERS, tierOf, DIFFICULTY, scaleTol, levelXP, dailyQuests, questsDone, CHEST_XP, freezes, useFreezes, earnFreeze, lessonXP, beatTiming, mergeStats, mergeSettings, cleanSettings, mergeSummary, encodeSync, decodeSync, CURRENT, versionOf, NewerData, migrate, openSave, restoreBackup } from './game.js';
 import { harmonize, chart } from './harmony.js';
 import { styleFor } from './band.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
@@ -16,10 +16,24 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const lessonTitle = (l) => `${l.id} ${t(l.title)}`;
 
-const settings = load('settings', null) ?? { low: 48, high: 67, tol: 25, fresh: true };
-const stats = fresh(load('stats', {}));
+const saved = { stats: load('stats', null), settings: load('settings', null) };
+// The save as it was before its first migration (even unreadable), kept once so a bad migration
+// can be undone by hand.
+const copyKey = `stats.backup.v${versionOf(saved.stats)}`;
+try {
+  if (localStorage.getItem('stats') !== null && versionOf(saved.stats) < CURRENT && localStorage.getItem(copyKey) === null)
+    localStorage.setItem(copyKey, JSON.stringify({ stats: localStorage.getItem('stats'), settings: localStorage.getItem('settings') }));
+} catch { /* storage full: migrate without the copy */ }
+const { stats, settings, newer: readOnly } = openSave(saved);
 const frozeNow = useFreezes(stats); // days missed since the last visit that a streak freeze covered
-const persist = () => { localStorage.setItem('stats', JSON.stringify(stats)); localStorage.setItem('settings', JSON.stringify(settings)); };
+// A save from a newer app is never written over: the user updates the app and finds it intact.
+const persist = () => { if (readOnly) return; localStorage.setItem('stats', JSON.stringify(stats)); localStorage.setItem('settings', JSON.stringify(settings)); };
+const newerMsg = () => t('This progress was saved by a newer version of Sing. Reload the page to update the app, then try again. Nothing was changed.');
+if (readOnly) {
+  const warn = h('p', { className: 'lede' }, t('Your progress was saved by a newer version of Sing. Reload the page to update the app. Until then, nothing here is saved.'));
+  warn.setAttribute('role', 'alert');
+  document.querySelector('#startBtn').before(warn);
+}
 setInterval(persist, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) persist();
@@ -1462,6 +1476,7 @@ function renderProgress() {
 // Merges another device's progress into this one in place and returns what it brought.
 // DEVICE_KEYS (microphone calibration, sound delay) always stay this device's own.
 function mergeIn(other) {
+  if (readOnly) throw new NewerData('this save is from a newer app');
   const before = structuredClone(stats), range = [settings.low, settings.high];
   const st = mergeStats(stats, other.stats), se = mergeSettings(settings, other.settings);
   for (const k of Object.keys(stats)) delete stats[k];
@@ -1475,7 +1490,7 @@ function mergeIn(other) {
 async function syncFrom(code) {
   let msg;
   try { msg = `${mergeIn(await decodeSync(code))} ${t('Now send your progress back from this device so both match.')}`; }
-  catch { msg = t('That is not a valid Sing sync link. Nothing was changed.'); }
+  catch (e) { msg = e instanceof NewerData ? newerMsg() : t('That is not a valid Sing sync link. Nothing was changed.'); }
   $('#syncMsg').textContent = msg;
   toast(msg);
 }
@@ -1526,20 +1541,21 @@ $('#backupFile').onchange = async (e) => {
   if (!f) return;
   let b;
   try { b = JSON.parse(await f.text()); } catch { b = null; }
-  if (b?.app !== 'sing' || typeof b.stats !== 'object' || typeof b.settings !== 'object') { $('#backupMsg').textContent = t('That file is not a Sing backup.'); return; }
+  if (b?.app !== 'sing' || !b.stats || typeof b.stats !== 'object' || Array.isArray(b.stats)) { $('#backupMsg').textContent = t('That file is not a Sing backup.'); return; }
   const merge = () => {
-    try { $('#backupMsg').textContent = mergeIn({ stats: cleanStats(b.stats), settings: cleanSettings(b.settings) }); }
-    catch { $('#backupMsg').textContent = t('That file is not a Sing backup.'); }
+    try { const m = migrate(b); $('#backupMsg').textContent = mergeIn({ stats: m.stats, settings: cleanSettings(m.settings) }); }
+    catch (err) { $('#backupMsg').textContent = err instanceof NewerData ? newerMsg() : t('That file is not a Sing backup.'); }
   };
   $('#backupMsg').replaceChildren(t('Merge it with the progress here, or replace this progress with it?'),
     h('span', { className: 'row' }, h('button', { onclick: merge }, t('Merge')), h('button', { onclick: () => replaceFromBackup(b) }, t('Replace'))));
 };
 function replaceFromBackup(b) {
-  const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in settings).map((k) => [k, settings[k]]));
+  let next;
+  try { if (readOnly) throw new NewerData('this save is from a newer app'); next = restoreBackup(settings, b); }
+  catch (err) { $('#backupMsg').textContent = err instanceof NewerData ? newerMsg() : t('That file is not a Sing backup.'); return; }
   for (const k of Object.keys(stats)) delete stats[k];
   for (const k of Object.keys(settings)) delete settings[k];
-  DEVICE_KEYS.forEach((k) => delete b.settings[k]);
-  Object.assign(stats, fresh(b.stats)); Object.assign(settings, b.settings, device);
+  Object.assign(stats, next.stats); Object.assign(settings, next.settings);
   persist(); location.reload();
 }
 

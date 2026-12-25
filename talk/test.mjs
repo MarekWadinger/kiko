@@ -955,4 +955,78 @@ await test('every analyzer text has a Slovak translation', () => {
   });
 }
 
+// ---------- saved data versions ----------
+{
+  const { migrate, openSave, restoreBackup, upgrade, CURRENT, NewerData, day: dayOf } = await import('./game.js');
+  // An early save, before skills, talks and the trend counters, with no version.
+  const early = { xp: 320, days: { '2026-11-02': { sec: 300, xp: 120, n: 9, sum: 6.3, an: 8, acc: 7.1, words: 40 } }, lessons: { 'sk:1.1': { stars: 2, best: 0.8, plays: 3 } }, badges: { lessons: '2026-11-02' }, words: 40, clean: 2, fast: 0, sessions: 3 };
+  // Today's shape, as app.js saves it (no `v`): every field it writes, device settings included.
+  const todays = {
+    stats: {
+      xp: 1840, words: 912, clean: 41, fast: 6, sessions: 22,
+      days: { '2026-12-22': { sec: 1200.4, xp: 210, n: 30, sum: 22.5, an: 28, acc: 25.2, rn: 26, rate: 120.4, dn: 5, drop: 21.5, tn: 4, tempo: 4.2, sn: 3, sib: 2, clean: 4, words: 140, lessons: 2, chest: true } },
+      lessons: { 'sk:1.1': { stars: 3, best: 0.97, plays: 6 }, 'tw:en:3': { stars: 2, best: 0.8, rate: 4.1, good: 3 } },
+      skills: { 'sk:4.1': { '2026-12-20': { n: 4, sum: 3.1 }, '2026-12-22': { n: 2, sum: 1.7 } } },
+      badges: { 'streak:1': '2026-12-07', 'words:2': '2026-12-22' },
+      talks: [{ at: '2026-12-22T10:15:02', lang: 'sk', score: 74, pace: 80, conf: 66, pause: null, struct: 70, fill: 3 }],
+    },
+    settings: { diff: 'hard', micMode: 'raw', asr: true, asrSeen: true },
+  };
+
+  await test('migrations: an early save gains every field and keeps its own', () => {
+    const m = migrate({ stats: early, settings: { diff: 'easy' } });
+    assert.equal(m.stats.v, CURRENT);
+    assert.deepEqual(m.stats, { ...early, skills: {}, talks: [], v: CURRENT });
+    assert.deepEqual(m.settings, { diff: 'easy' });
+  });
+
+  await test('migrations: today\'s save comes through whole, and migrating twice changes nothing', () => {
+    const now = migrate(structuredClone(todays));
+    assert.deepEqual(now.stats, { ...todays.stats, v: CURRENT });
+    assert.deepEqual(now.settings, todays.settings);
+    assert.deepEqual(migrate(structuredClone(now)), now);
+    assert.deepEqual(upgrade(structuredClone(now)), now);
+    const first = openSave({ stats: null, settings: null });
+    assert.deepEqual([first.settings, first.stats.v, first.newer], [{}, CURRENT, false]);
+  });
+
+  await test('migrations: a corrupted save loads and keeps every good record', () => {
+    const s = openSave({ stats: { xp: 500, days: 'x', talks: [todays.stats.talks[0], { at: 'later', lang: 'sk', score: 1 }], skills: { 'sk:4.1': { '2026-12-20': { n: 0, sum: 5 }, '2026-12-21': { n: 2, sum: 1 } } }, words: -3, future: [1] }, settings: { diff: 'nope', asr: 'yes', micMode: 'voice' } });
+    assert.equal(s.stats.xp, 500);
+    assert.deepEqual(s.stats.days, {});
+    assert.deepEqual(s.stats.talks, todays.stats.talks);
+    assert.deepEqual(s.stats.skills, { 'sk:4.1': { '2026-12-21': { n: 2, sum: 1 } } });
+    assert.equal(s.stats.words, 0);
+    assert.deepEqual(s.stats.future, [1], 'a newer feature\'s field is kept');
+    assert.deepEqual(s.settings, { micMode: 'voice' });
+    dayOf(s.stats).sec += 1; // what the app does while practising; a string here used to crash startup
+    // A bad field costs that field, not the day around it.
+    assert.deepEqual(migrate({ stats: { days: { '2026-12-01': { xp: 50, sec: 'x' } } } }).stats.days, { '2026-12-01': { xp: 50 } });
+  });
+
+  await test('migrations: restoring a corrupted backup keeps settings and good progress', () => {
+    const local = structuredClone(todays.settings);
+    const r = restoreBackup(local, { app: 'hovor', v: 1, stats: { xp: 300, days: 'x', lessons: { 'sk:1.1': { stars: 3, best: 1, plays: 2 } } }, settings: null });
+    assert.equal(r.stats.xp, 300);
+    assert.deepEqual(r.stats.days, {});
+    assert.deepEqual(r.stats.lessons['sk:1.1'], { stars: 3, best: 1, plays: 2 });
+    assert.deepEqual(r.settings, local);
+    const r2 = restoreBackup(local, { app: 'hovor', v: 1, stats: early, settings: { diff: 'easy', micMode: 'voice', asr: false } });
+    assert.deepEqual(r2.settings, { diff: 'easy', micMode: 'raw', asr: true, asrSeen: true });
+    assert.throws(() => restoreBackup(local, { app: 'hovor', v: 1, stats: null, settings: {} }));
+  });
+
+  await test('migrations: data from a newer app is refused and never downgraded', async () => {
+    const future = { stats: { ...todays.stats, v: CURRENT + 1, newThing: 1 }, settings: todays.settings };
+    assert.throws(() => migrate(future), NewerData);
+    assert.throws(() => restoreBackup({}, future), NewerData);
+    await assert.rejects(decodeSync(await encodeSync(future.stats, future.settings)), NewerData);
+    const opened = openSave(structuredClone(future));
+    assert.equal(opened.newer, true);
+    assert.equal(opened.stats.xp, todays.stats.xp);
+    const now = migrate(structuredClone(todays));
+    assert.equal((await decodeSync(await encodeSync(now.stats, now.settings))).stats.xp, now.stats.xp);
+  });
+}
+
 console.log(`${passed} tests passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -209,6 +209,8 @@ const SK = {
   'Already in sync: nothing new to merge.': 'Už je zosúladené: nič nové na zlúčenie.',
   'Now send your progress back from this device so both match.': 'Teraz pošlite pokrok späť z tohto zariadenia, aby sa obe zhodovali.',
   'That is not a valid Sing sync link. Nothing was changed.': 'Toto nie je platný odkaz na synchronizáciu Sing. Nič sa nezmenilo.',
+  'This progress was saved by a newer version of Sing. Reload the page to update the app, then try again. Nothing was changed.': 'Tento pokrok uložila novšia verzia aplikácie Sing. Znova načítajte stránku, aby sa aplikácia aktualizovala, a skúste to znova. Nič sa nezmenilo.',
+  'Your progress was saved by a newer version of Sing. Reload the page to update the app. Until then, nothing here is saved.': 'Váš pokrok uložila novšia verzia aplikácie Sing. Znova načítajte stránku, aby sa aplikácia aktualizovala. Dovtedy sa tu nič neukladá.',
   'Open the link on your other device.': 'Otvorte odkaz na druhom zariadení.',
   'Link copied. Send it to your other device with Messages or AirDrop and open it there.': 'Odkaz je skopírovaný. Pošlite ho na druhé zariadenie cez Správy alebo AirDrop a otvorte ho tam.',
   'Copy this link to your other device:': 'Skopírujte tento odkaz na druhé zariadenie:',
