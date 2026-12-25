@@ -24,7 +24,7 @@ FAKE = r"""
     return d.stream;
   };
   if (!localStorage.settings)
-    localStorage.settings = JSON.stringify({ low: 48, high: 67, tol: 25, centsOffset: 12, singThr: 0.0005, micMode: 'voice', setupDone: '2026-01-01' });
+    localStorage.settings = JSON.stringify({ low: 48, high: 67, tol: 25, centsOffset: 12, singThr: 0.0005, micMode: 'voice', setupDone: '2026-01-01', hpTip: '2026-01-01' });
 })();
 """
 
