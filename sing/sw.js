@@ -1,5 +1,5 @@
 // Network first so updates arrive at once; the cache keeps the app working offline.
-const CACHE = 'sing-v6';
+const CACHE = 'sing-v7';
 
 // Band samples, one file every 3 half steps per instrument, mirroring KIT in band.js.
 const pitched = (dir, lo, hi) => Array.from({ length: (hi - lo) / 3 + 1 }, (_, i) => `samples/${dir}/${lo + 3 * i}.mp3`);
