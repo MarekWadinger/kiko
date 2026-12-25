@@ -17,19 +17,19 @@ const W = (text, sec, move, check) => ({ text, sec, move, check });
 const SK_WARM = {
   lips: [
     W('Úsmev, potom našpúlené pery: i – u, i – u.', 10, 'nod', 'vowels'),
-    W('Vrčte perami ako koník: brrrr.', 10, 'shake', 'trill'),
+    W('Frkajte perami ako koník: brrrr.', 10, 'shake', 'trill'),
     W('Nafúknite líca a prehadzujte vzduch zľava doprava.', 8, 'flap'),
     W('Pošlite pusu na koniec miestnosti: pú, pú, pú.', 10, 'wave', 'bursts'),
   ],
   tongue: [
     W('Krúžte jazykom po zuboch, trikrát každým smerom.', 10, 'spin'),
     W('Špičkou jazyka sa skúste dotknúť nosa a potom brady.', 8, 'nod'),
-    W('Cvakajte jazykom ako kôň: klap, klap, klap.', 10, 'hop', 'bursts'),
+    W('Cvakajte jazykom ako kopytá koňa: klap, klap, klap.', 10, 'hop', 'bursts'),
     W('Rýchlo za sebou: la-la-la, ta-ta-ta, ka-ka-ka.', 10, 'dance', 'bursts'),
   ],
   jaw: [
     W('Krúživo si masírujte žuvacie svaly pred ušami.', 10, 'nod'),
-    W('Naplno zívnite s otvorenými ústami.', 8, 'flap'),
+    W('Poriadne zívnite, ústa dokorán.', 8, 'flap'),
     W('Pomaly vydychujte na sss, kým vám stačí dych.', 12, 'shake'),
     W('Hmkajte so zatvorenými ústami: mmm. Pery vám jemne brnia.', 10, 'dance', 'hum'),
   ],
@@ -190,7 +190,7 @@ export const pairTip = (lang, text) => PAIR_TIPS[lang]?.[text];
 export const READINGS = {
   sk: [
     { id: 'rano', title: 'Ráno v parku', rate: 4.5, text: 'Ráno svietilo slnko a v parku bolo plno ľudí. Niekto behal, niekto venčil psa a deti sa hrali pri fontáne.' },
-    { id: 'vlak', title: 'Na stanici', rate: 4.5, text: 'Vlak do Košíc mal meškanie desať minút. Cestujúci čakali na nástupišti, pili kávu a pozerali na hodiny.' },
+    { id: 'vlak', title: 'Na stanici', rate: 4.5, text: 'Vlak do Košíc meškal desať minút. Cestujúci čakali na nástupišti, pili kávu a pozerali na hodiny.' },
     { id: 'hory', title: 'Výlet do hôr', rate: 4, text: 'Do hôr sme vyrazili skoro ráno. Cesta viedla lesom, popri potoku, až na lúku plnú kvetov.' },
     { id: 'kniznica', title: 'V knižnici', rate: 4, text: 'V knižnici bolo ticho. Na stoloch ležali otvorené knihy a pri okne sedel starý pán s okuliarmi.' },
   ],
@@ -208,12 +208,12 @@ export const PROMPTS = {
     'Predstavte sa za jednu minútu.',
     'Opíšte miesto, kam sa najradšej vraciate.',
     'Presvedčte nás, aby sme vyskúšali váš koníček.',
-    'Porozprávajte o knihe alebo filme, ktorý vás zaujal.',
+    'Porozprávajte nám o knihe alebo filme, ktorý vás zaujal.',
     'Ako vyzerá váš ideálny víkend?',
     'Čo by ste zmenili vo svojom meste, keby ste mohli?',
     'Opíšte človeka, ktorý vás niečo dôležité naučil.',
     'Vysvetlite niekomu, ako sa pripravuje vaše obľúbené jedlo.',
-    'Porozprávajte o ceste, na ktorú nezabudnete.',
+    'Porozprávajte nám o ceste, na ktorú nezabudnete.',
     'Akú zručnosť by ste sa chceli naučiť a prečo?',
     'Prečo sa oplatí ráno vstávať skôr? Alebo neoplatí?',
     'Opíšte svoj bežný pracovný alebo školský deň.',
@@ -240,7 +240,7 @@ const SAY = (texts) => texts.map((text) => ({ text }));
 // ms, looped with rests. Each one shows the unit's theme: hops for plosives, a poof for hissing.
 const SK_UNITS = [
   { icon: '🤸', kiko: ['idle', 'stretch'], title: 'Rozcvička', about: 'Pery, jazyk a čeľusť pripravené na reč.', lessons: [
-    L('sk:1.1', 'warm', 'Pery', 'Uvoľnite pery. Robte to, čo ukazuje papagáj, kým beží čas.', SK_WARM.lips),
+    L('sk:1.1', 'warm', 'Pery', 'Uvoľnite pery. Kým beží čas, robte to, čo ukazuje papagáj.', SK_WARM.lips),
     L('sk:1.2', 'warm', 'Jazyk', 'Jazyk je hlavný nástroj dikcie: rozhýbte ho.', SK_WARM.tongue),
     L('sk:1.3', 'warm', 'Čeľusť a dych', 'Uvoľnená čeľusť a dlhý výdych dávajú hlasu priestor.', SK_WARM.jaw),
     L('sk:1.4', 'warm', 'Celá rozcvička', 'To najlepšie z pier, jazyka a čeľuste za minútu.', warmAll(SK_WARM)),
@@ -253,13 +253,13 @@ const SK_UNITS = [
   ] },
   { icon: '💥', kiko: ['idle', 'hop', 300, 'hop'], title: 'Výbušné spoluhlásky', about: 'P, b, t, d, k, g: krátke, pevné a čisté.', lessons: [
     L('sk:3.1', 'pairs', 'P a B', 'Pery pevne k sebe, potom krátky výbuch vzduchu. Pri b znejú hlasivky.', PR('sk', ['pije – bije', 'pod – bod', 'pas – bas', 'Peter pečie babke bábovku.'])),
-    L('sk:3.2', 'pairs', 'T a D', 'Špička jazyka za hornými zubami, rýchlo pustiť.', PR('sk', ['tom – dom', 'tuší – duší', 'Dedko dal Tomášovi tri tulipány.', 'Do domu prišla teta Dana.'])),
+    L('sk:3.2', 'pairs', 'T a D', 'Špička jazyka za hornými zubami, potom ju rýchlo uvoľnite.', PR('sk', ['tom – dom', 'tuší – duší', 'Dedko dal Tomášovi tri tulipány.', 'Do domu prišla teta Dana.'])),
     L('sk:3.3', 'say', 'K a G', 'Zadná časť jazyka sa opiera o podnebie. Výbuch nech je počuť.', SAY(['kohút, gombík, kniha', 'Kamarát Gabo kúpil kilo kávy.', 'Gazda kosí trávu na kopci.'])),
     L('sk:3.4', 'say', 'Konce slov', 'Na konci slova znie znelá spoluhláska ako neznelá: dub [dup], chlieb [chliep]. Krátko, bez pridanej samohlásky.', SAY(['Chlieb, hrad, sneh, dub.', 'Mráz, nôž, hrob, kód.', 'Pod mostom tečie potok.', 'Kto skoro ráno vstáva, tomu Pán Boh dáva.']), { focus: ['end'] }),
   ] },
   { icon: '🐍', kiko: ['idle', 'poof'], title: 'Sykavky', about: 'S, z, c, dz, š, ž, č, dž a ich rozdiely.', lessons: [
     L('sk:4.1', 'pairs', 'S a Š', 'Pri s je jazyk vpredu a pery v úsmeve; pri š sa jazyk stiahne a pery vyšpúlia.', PR('sk', [...pairsOf('sk', 'ss'), 'Sestra suší šaty na slnku.']), { focus: ['sib'] }),
-    L('sk:4.2', 'pairs', 'Z a Ž', 'Ako s a š, len so znejúcim hlasom.', PR('sk', ['koza – koža', 'zať – žať', 'šiť – žiť', 'Žaba žuje zelené zrnká.']), { focus: ['sib'] }),
+    L('sk:4.2', 'pairs', 'Z a Ž', 'Ako s a š, len so zapnutým hlasom.', PR('sk', ['koza – koža', 'zať – žať', 'šiť – žiť', 'Žaba žuje zelené zrnká.']), { focus: ['sib'] }),
     L('sk:4.3', 'pairs', 'C a Č', 'C je t a s naraz, č je t a š naraz. Krátko a ostro.', PR('sk', [...pairsOf('sk', 'cc'), 'Cestou cez čistinu cupkala líška.']), { focus: ['sib'] }),
     L('sk:4.4', 'say', 'DZ a DŽ', 'Dz a dž sú jedna hláska, nie dve: bryndza, nie bryn-d-za.', SAY(['bryndza, medzi, cudzí', 'džem, džús, džungľa', 'Hádzať kamene do jazera je zábava.', 'Na raňajky mám džem a bryndzu.']), { focus: ['sib'] }),
     L('sk:4.5', 'pairs', 'S a Z', 'Rovnaké miesto, rozdiel je len v hlase: dlaň na krku pocíti chvenie pri z. Na konci slova z znie ako s.', PR('sk', [...pairsOf('sk', 'sz'), 'Zuzka sedí za stolom.']), { focus: ['sib'] }),
@@ -272,7 +272,7 @@ const SK_UNITS = [
   ] },
   { icon: '🐺', kiko: ['idle', 'tilt', 600, 'shake'], title: 'Slabikotvorné r, l', about: 'Slová bez samohlások: vlk, krk, vŕba, vĺča.', lessons: [
     L('sk:6.1', 'say', 'R a L', 'R a l nesú slabiku samy: vlk má jednu slabiku, celú na l.', SAY(['vlk, krk, prst', 'smrť, trh, srdce', 'Vlk mlčí v hustom lese.'])),
-    L('sk:6.2', 'say', 'Ŕ a Ĺ', 'Dlhé ŕ a ĺ držte dlhšie, ako samohlásku.', SAY(['vŕba, vĺča, kĺb', 'stĺp, hĺbka, vŕtať', 'Pod vŕbou spí malé vĺča.'])),
+    L('sk:6.2', 'say', 'Ŕ a Ĺ', 'Dlhé ŕ a ĺ predĺžte ako dlhú samohlásku.', SAY(['vŕba, vĺča, kĺb', 'stĺp, hĺbka, vŕtať', 'Pod vŕbou spí malé vĺča.'])),
     L('sk:6.3', 'say', 'Bez samohlások', 'Každé r a l zreteľne, aj keď okolo nich nie je ani jedna samohláska.', [twItem('sk', 'strc'), twItem('sk', 'krt'), { text: 'Vlk zmrzol v smrekovom lese.' }]),
   ] },
   { icon: '🌀', kiko: ['idle', 'spin'], title: 'Jazykolamy', about: 'Ľudové jazykolamy, z úrovne na úroveň rýchlejšie.', lessons: [
@@ -282,7 +282,7 @@ const SK_UNITS = [
     L('sk:7.4', 'twister', 'Majster jazykolamov', 'Dvakrát za sebou, plynulo, 5 slabík za sekundu.', [twItem('sk', 'strc'), twItem('sk', 'karol'), twItem('sk', 'tava')], twGoal(5, 2)),
   ] },
   { icon: '🎙️', kiko: ['happy', 'cheer'], title: 'Prednes', about: 'Tempo, pauzy, hlasitosť a živá intonácia.', lessons: [
-    L('sk:8.1', 'read', 'Tempo', 'Čítajte pokojne, asi 4 až 5 slabík za sekundu.', SAY(['Každé ráno chodím do práce peši cez park.', 'Zajtra ráno odchádza vlak do Košíc.']), { rate: 4.5, mode: 'band' }),
+    L('sk:8.1', 'read', 'Tempo', 'Čítajte pokojne, asi 4 až 5 slabík za sekundu.', SAY(['Každé ráno chodím do práce pešo cez park.', 'Zajtra ráno odchádza vlak do Košíc.']), { rate: 4.5, mode: 'band' }),
     L('sk:8.2', 'read', 'Pauzy', 'Pri čiarke krátka pauza, pri bodke dlhšia a nádych.', SAY(['Ak prídete včas, stihneme vlak. Ak nie, pôjdeme pešo.', 'Najprv sa nadýchnite, potom hovorte, a nakoniec sa usmejte.']), { focus: ['pause'] }),
     L('sk:8.3', 'read', 'Konce viet', 'Posledné slovo vety je často najdôležitejšie: nestíšte ho.', SAY(['Ďakujem, že ste ma vypočuli až do konca.', 'Každú vetu dopovedzte celým hlasom.']), { focus: ['end'] }),
     L('sk:8.4', 'read', 'Hlasitosť', 'Hovorte, akoby ste chceli, aby vás počul aj posledný rad. Nekričte, oprite hlas o dych.', SAY(['Dobrý deň, vitajte všetci na dnešnom stretnutí!', 'Počujú ma aj v poslednom rade?']), { focus: ['loud', 'end'] }),
@@ -348,15 +348,15 @@ const EN_UNITS = [
 // mouth picks the diagram; delivery and twister lessons have none.
 const H = (mouth, place, feel, listen, mistake) => ({ ...(mouth && { mouth }), how: { place, feel, listen, mistake } });
 const SK_HOW = {
-  'sk:1.1': H('lips', 'Pery voľné, zuby jemne od seba, čeľusť uvoľnená.', 'Pery sa hýbu ľahko a jemne brnia.', 'Vrčanie brrr znie rovnomerne, bez prerušenia.', 'Zaťatá čeľusť: nechajte zuby jemne od seba.'),
+  'sk:1.1': H('lips', 'Pery voľné, zuby jemne od seba, čeľusť uvoľnená.', 'Pery sa hýbu ľahko a jemne brnia.', 'Frkanie brrr znie rovnomerne, bez prerušenia.', 'Zaťatá čeľusť: nechajte zuby jemne od seba.'),
   'sk:1.2': H('tip', 'Pohyb vedie špička jazyka, čeľusť zostáva v pokoji.', 'Jazyk je pohyblivý, koreň jazyka uvoľnený.', 'La, ta, ka znejú oddelene a rovnako hlasno.', 'Čeľusť pomáha jazyku: držte ju v pokoji, nech pracuje jazyk.'),
   'sk:1.3': H('open', 'Čeľusť voľne visí dole, ramená sú uvoľnené.', 'Dych ide nízko do brucha a bokov, nie do ramien.', 'Sss znie rovnomerne od začiatku do konca.', 'Dvíhanie ramien pri nádychu: dýchajte do brucha a bokov.'),
   'sk:1.4': H(null, 'Pery, jazyk a čeľusť po jednom, potom spolu.', 'Tvár je teplá a uvoľnená, nič netlačí.', 'Hmkanie mmm jemne rezonuje v perách a v nose.', 'Ponáhľanie: každý pohyb urobte celý a pokojne.'),
   'sk:2.1': H('open', 'Najviac otvorte pri a, menej pri e a o, najmenej pri i a u.', 'Pri i sa pery usmejú, pri o a u zaokrúhlia.', 'Päť zreteľne odlišných samohlások, žiadna nesplýva s inou.', 'Rovnako otvorené ústa pri všetkých: pri i a u čeľusť takmer zavrite.'),
   'sk:2.2': H('open', 'Ústa ako pri krátkej samohláske, len ju držte dlhšie.', 'Dlhá samohláska sa počas trvania nemení.', 'Á trvá asi dvakrát dlhšie ako a.', 'Skracovanie dĺžok v rýchlej reči: dĺžku držte aj v tempe.'),
-  'sk:2.3': H('open', 'Krátka aj dlhá samohláska majú rovnaké postavenie úst.', 'Pri dlhej samohláske cítite, ako vydržíte s dychom.', 'Vila a víla znejú inak, rozdiel je len v dĺžke.', 'Prízvuk na dlhej slabike: prízvuk ostáva na prvej slabike slova.'),
+  'sk:2.3': H('open', 'Krátka aj dlhá samohláska majú rovnaké postavenie úst.', 'Pri dlhej samohláske cítite, že dych musí vydržať dlhšie.', 'Vila a víla znejú inak, rozdiel je len v dĺžke.', 'Prízvuk na dlhej slabike: prízvuk ostáva na prvej slabike slova.'),
   'sk:2.4': H('open', 'Pri každej samohláske povoľte čeľusť dole, pery pracujú.', 'Ústa pracujú celou vetou, nielen na začiatku.', 'Posledná slabika znie rovnako zreteľne ako prvá.', 'Hovorenie cez zuby: povoľte čeľusť a nechajte samohlásky vyznieť.'),
-  'sk:3.1': H('lips', 'Pery pevne k sebe, vzduch sa za nimi nahromadí.', 'Pri b cítite chvenie v hrdle ešte pred otvorením pier.', 'P je ostré a nemé, b mäkšie a znelé.', 'Fúknutie za p ako v angličtine: slovenské p je bez prídychu.'),
+  'sk:3.1': H('lips', 'Pery pevne k sebe, vzduch sa za nimi nahromadí.', 'Pri b cítite chvenie v hrdle ešte pred otvorením pier.', 'P je ostré a nemé, b mäkšie a znelé.', 'Prídych po p ako v angličtine: slovenské p je bez prídychu.'),
   'sk:3.2': H('tip', 'Špička jazyka za hornými zubami, na okraji ďasien.', 'Krátky, ľahký dotyk a rýchle pustenie.', 'T je nemé, d znelé, obe krátke a čisté.', 'Jazyk medzi zubami: špička zostáva za zubami.'),
   'sk:3.3': H('back', 'Zadná časť jazyka sa opiera o mäkké podnebie.', 'Výbuch cítite vzadu v ústach, nie na perách.', 'K a g znejú zreteľne aj uprostred slova.', 'Nedopovedané g: hlas zapnite ešte pred výbuchom.'),
   'sk:3.4': H('tip', 'Pred pauzou ukončite slovo neznelou spoluhláskou: dub [dup].', 'Koniec slova je krátky a čistý, hlasivky už nekmitajú.', 'Počuť [chliep, hrat, sňech], ale bez dozvuku.', 'Pridaná samohláska na konci, dube: skončite krátko a ostro.'),
@@ -380,8 +380,8 @@ const SK_HOW = {
   'sk:8.2': H(null, 'Pri pauze zavrite ústa a nadýchnite sa nosom.', 'Pauza je oddych, nie zaváhanie.', 'Pri čiarke krátke ticho, pri bodke dlhšie.', 'Pauza uprostred súvislého celku: zastavte sa pri interpunkcii.'),
   'sk:8.3': H(null, 'Na posledné slovo si nechajte dosť dychu.', 'Brucho drží dych až do konca vety.', 'Posledné slovo je rovnako hlasné ako prvé.', 'Stíšenie na konci: posledné slovo povedzte celým hlasom.'),
   'sk:8.4': H(null, 'Ústa otvorené, hlas smeruje dopredu, ramená voľné.', 'Hlas sa opiera o dych z brucha, hrdlo je voľné.', 'Hlas je silný, ale nie tvrdý ani krikľavý.', 'Tlačenie z hrdla: silu berte z dychu, nie zo stiahnutého hrdla.'),
-  'sk:8.5': H(null, 'Hlas stúpa na konci otázky áno – nie, inak na konci klesá.', 'Melódia je voľná a prirodzená, nie nacvičená.', 'Prídete? stúpa, Kedy prídete? klesá.', 'Stúpanie pri každej otázke: s kto, kedy, prečo hlas klesá.'),
-  'sk:8.6': H(null, 'Kým začnete, vymyslite si prvú vetu, dve myšlienky a záverečnú vetu.', 'Hovorte ako s priateľom pri stole: pokojný dych, žiadny zhon.', 'Pauzy medzi myšlienkami, hlas, ktorý stúpa aj klesá, žiadne ehm.', 'Každé ticho vypĺňate slovami ehm či akože: krátka pauza znie istejšie.'),
+  'sk:8.5': H(null, 'Hlas stúpa na konci otázky áno – nie, inak na konci klesá.', 'Melódia je voľná a prirodzená, nie nacvičená.', '„Prídete?“ stúpa, „Kedy prídete?“ klesá.', 'Stúpanie pri každej otázke: s kto, kedy, prečo hlas klesá.'),
+  'sk:8.6': H(null, 'Skôr než začnete, pripravte si prvú vetu, dve myšlienky a záver.', 'Hovorte ako s priateľom pri stole: pokojný dych, žiadny zhon.', 'Pauzy medzi myšlienkami, hlas, ktorý stúpa aj klesá, žiadne ehm.', 'Každé ticho vypĺňate slovami ehm či akože: krátka pauza znie istejšie.'),
 };
 const EN_HOW = {
   'en:1.1': H('lips', 'Lips loose, teeth slightly apart, jaw relaxed.', 'Your lips move easily and tingle a little.', 'The brrrr sounds even, without breaks.', 'A clenched jaw: keep your teeth slightly apart.'),
