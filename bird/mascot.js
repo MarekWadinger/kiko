@@ -7,7 +7,7 @@
 //   mood     idle | talk | sing | groove | happy | sad | think | wave | cozy | sleep | angry   (looping pose, default idle)
 //   size     edge of the square box in px (default 120); the bird reads from 48 px up
 //   festive  Santa hat
-//   headphones  headphones over the ears (in place of the hat); the flat fallback leaves them out
+//   headphones  white over-ear headphones (in place of the hat); the flat fallback leaves them out
 //   calm     no random idle habits (head tilt, look, preen, stretch, head rub, poof, seed, bath)
 //   bubble   "left" puts the speech bubble on the left side
 //   view     front | three-quarter (default) | side | a yaw in degrees (0 = front, 90 = side)
