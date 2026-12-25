@@ -57,6 +57,25 @@ assert.equal(nextLesson({}).id, '1.1');
 assert.equal(nextLesson(u1, (l) => l.kind !== 'quiz').id, '2.1');
 assert.deepEqual(dailyPlan({}).filter((s) => s.kind === 'lesson').map((s) => s.id), ['1.1', '6.1']);
 
+// Short exercises: a sung lesson and the free scale warm-up take at most a minute, a quiz at most 10 questions.
+{
+  const { roundSeconds, scaleRounds } = await import('./course.js');
+  for (const l of LESSONS) {
+    if (l.kind === 'quiz') { assert.ok(l.count <= 10, `${l.id}: ${l.count} questions`); continue; }
+    const sec = rounds(l, 40, 76).reduce((a, r) => a + roundSeconds(r), 0);
+    assert.ok(sec <= 60, `${l.id} takes ${Math.round(sec)} s`);
+  }
+  for (const pat of [[0, 2, 4, 2, 0], [0, 2, 4, 5, 7, 5, 4, 2, 0], [0, 4, 7, 12, 7, 4, 0]])
+    for (const beat of [0.9, 0.65, 0.45])
+      for (const listen of [true, false]) {
+        const rs = scaleRounds(pat, 48, 67, beat, listen), roots = rs.map((r) => r.notes[0]);
+        assert.ok(rs.reduce((a, r) => a + roundSeconds(r), 0) <= 60, `scale ${pat} at ${beat}: over a minute`);
+        assert.ok(rs.length >= 3 && roots[0] === 48 && roots.at(-1) + Math.max(...pat) === 67, `scale ${pat} at ${beat}: spans the range`);
+        assert.ok(roots.every((x, i) => !i || x > roots[i - 1]), `scale ${pat}: rising keys`);
+      }
+  assert.deepEqual(scaleRounds([0, 12], 60, 65, 0.65, true), [], 'a range narrower than the pattern has no keys');
+}
+
 // ---------- game ----------
 const { fresh, addXP, levelOf, streak, bestStreak, newBadges, GOAL } = await import('./game.js');
 assert.deepEqual([0, 99, 100, 299, 300].map((x) => levelOf(x).level), [1, 1, 2, 2, 3]);
@@ -129,6 +148,8 @@ console.log('course and game ok');
   assert.equal(lessonXP({ best: 1, stars: 3, plays: 1 }, 1, 3), 20, 'replaying a perfect lesson');
   assert.equal(lessonXP({ best: 0.7, stars: 2, plays: 1 }, 0.8, 2), 80, 'a new best pays in full');
   assert.equal(lessonXP({ best: 0.9, stars: 2, plays: 3 }, 0.2, 0), 5, 'at least 5');
+  assert.equal(lessonXP({ best: 0, stars: 0, plays: 0 }, 0, 0), 0, 'silence on a first play earns no XP');
+  assert.equal(lessonXP({ best: 0.9, stars: 2, plays: 3 }, 0, 0), 0, 'silence on a replay earns no XP either');
 }
 console.log('freezes ok');
 
@@ -162,7 +183,9 @@ console.log('karaoke ok');
 const { tierOf, levelXP, scaleTol, levelOf: lvOf } = await import('./game.js');
 assert.equal(tierOf(1).name, 'Bronze'); assert.equal(tierOf(9).name, 'Silver'); assert.equal(tierOf(10).name, 'Gold'); assert.equal(tierOf(40).name, 'Diamond');
 assert.equal(lvOf(levelXP(10)).level, 10);
-assert.equal(scaleTol(50, 'easy'), 50, 'easy never accepts more than half a half step');
+assert.equal(scaleTol(50), 25, 'Normal gives full credit within 25 cents at most');
+assert.equal(scaleTol(15), 15, 'a tighter lesson keeps its own tolerance');
+assert.equal(scaleTol(50, 'easy'), 38, 'easy widens the full-credit band');
 assert.equal(scaleTol(15, 'pro'), 10, 'pro has a floor');
 assert.equal(scaleTol(25, 'hard'), 18);
 console.log('tiers ok');
@@ -202,8 +225,19 @@ console.log('hold analysis ok');
   const sc = (f, tol, len = 1) => scoreNote(sung(f, len), 60, 0, len, tol);
   assert.equal(sc(() => 0, 25).score, 1, 'in tune');
   assert.equal(sc(() => -35, 40).score, 1, '35¢ flat inside ±40');
-  assert.ok(Math.abs(sc(() => -35, 30).score - 25 / 30) < 1e-9, 'partial credit: 35¢ flat at ±30 earns 5/6');
-  assert.equal(sc(() => -60, 30).score, 0, 'twice the tolerance earns nothing');
+  assert.ok(Math.abs(sc(() => -35, 20).score - 0.25) < 1e-9, 'partial credit: 35¢ flat at ±20 earns a quarter (zero at 40¢)');
+  assert.ok(Math.abs(sc(() => -35, 30).score - 0.75) < 1e-9, 'partial credit falls to zero at 50¢, not at twice ±30');
+  assert.equal(sc(() => -41, 20).score, 0, 'twice the tolerance earns nothing');
+  // Honest scores at Normal on lesson 1.1 (tol 50 -> 25 full-credit cents).
+  const t11 = scaleTol(50);
+  assert.equal(sc(() => 10, t11).score, 1, '10¢ sharp earns full credit');
+  assert.ok(Math.abs(sc(() => 45, t11).score - 0.2) < 1e-9, '45¢ sharp earns a fifth');
+  assert.equal(sc(() => 70, t11).score, 0, '70¢ sharp earns nothing');
+  for (const d of ['easy', 'normal', 'hard', 'pro'])
+    for (const c of [51, 55, 70]) assert.equal(sc(() => c, scaleTol(50, d)).score, 0, `${d}: ${c}¢ is nearer the next half step, no credit`);
+  assert.ok(stars(sc(() => 45, t11).score) < 3, '45¢ sharp never earns three stars');
+  assert.ok(stars(sc(() => 45, scaleTol(50, 'easy')).score) < 3, 'not even on Easy');
+  assert.equal(stars(sc(() => 70, t11).score), 0, '70¢ sharp earns no star');
   assert.equal(sc(() => null, 30).score, 0, 'silence');
   // Vibrato centred on the note counts as in tune once smoothed over 200 ms.
   assert.ok(sc((t) => 80 * Math.sin(2 * Math.PI * 5.5 * t), 30, 2).score > 0.9, 'healthy ±80¢ vibrato at ±30');
@@ -262,7 +296,7 @@ for (const sg of KARAOKE) {
 assert.deepEqual(songPhrases(tw.notes).map((p) => p.notes.length), [7, 7, 7, 7, 7, 7], 'twinkle: one phrase per line');
 console.log('song ladder ok');
 
-// Tiers 1-3 practise excerpts: each under 3 minutes at the song's tempo, nested, in song order, the same in every key.
+// Tiers 1-3 practise excerpts: each at most 2 minutes at the song's tempo, nested, in song order, the same in every key.
 {
   const { songPlan, humSeconds, echoSeconds } = await import('./course.js');
   const shape = (p) => JSON.stringify([p.t1, p.t2.map((u) => u.idx), p.t3.map((u) => u.idx)]);
@@ -270,7 +304,7 @@ console.log('song ladder ok');
     const base = shape(songPlan(sg.notes, sg.bpm));
     for (let k = -12; k <= 12; k++) {
       const notes = sg.notes.map((n) => ({ ...n, m: n.m + k })), p = songPlan(notes, sg.bpm), id = `${sg.id} ${k}`;
-      assert.ok(humSeconds(p.t1) < 180 && echoSeconds(p.t2, sg.bpm) < 180 && echoSeconds(p.t3, sg.bpm) < 180, `${id}: every tier under 3 minutes`);
+      assert.ok(humSeconds(p.t1) <= 120 && echoSeconds(p.t2, sg.bpm) <= 120 && echoSeconds(p.t3, sg.bpm) <= 120, `${id}: every tier at most 2 minutes`);
       assert.ok(p.t1.length && p.t2.length && p.t3.length, `${id}: no empty tier`);
       assert.equal(shape(p), base, `${id}: the key does not change the excerpts`);
       const t1 = p.t1.flat(), t2 = p.t2.flatMap((u) => u.idx), t3 = p.t3.flatMap((u) => u.idx);
@@ -465,4 +499,189 @@ console.log('harmony ok');
   assert.deepEqual(mergeSummary(ab, mergeStats(ab, B)), { xp: 0, lessons: 0, days: 0 }, 'a second sync reports nothing new');
   assert.equal(mergeSummary({ xp: 0, lessons: { a: { stars: 1, best: 2 } }, days: {} }, { xp: 0, lessons: { a: { best: 2, stars: 1 } }, days: {} }).lessons, 0, 'key order alone is no change');
   console.log('sync ok');
+}
+
+// ---------- engine: mic lifecycle ----------
+// A fake browser: a canvas, a mic and an AudioContext whose nodes count oscillator starts.
+{
+  const el = () => ({ getContext: () => ({}), style: {}, classList: { add() {}, remove() {} } });
+  globalThis.document = { getElementById: el, querySelector: () => null, documentElement: {} };
+  globalThis.window = globalThis;
+  globalThis.requestAnimationFrame = () => 0;
+  const calls = { gum: [], ctx: 0, osc: 0 };
+  let failMic = false;
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
+  class Node { gain = param(); frequency = param(); Q = param(); detune = param(); connect(d) { return d; } disconnect() {} setPeriodicWave() {} stop() {} start() { calls.osc++; } }
+  globalThis.AudioContext = class {
+    currentTime = 0; state = 'running'; sampleRate = 48000; destination = new Node();
+    constructor() { calls.ctx++; }
+    resume() { return Promise.resolve(); }
+    createGain() { return new Node(); } createOscillator() { return new Node(); } createBiquadFilter() { return new Node(); }
+    createAnalyser() { return new Node(); } createMediaStreamSource() { return new Node(); } createPeriodicWave() { return {}; }
+  };
+  const stream = () => ({ getAudioTracks: () => [{ readyState: 'live' }], getTracks: () => [{ stop() {} }] });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { getUserMedia: async (c) => {
+    calls.gum.push(c.audio);
+    await new Promise((r) => setTimeout(r, 20));
+    if (failMic) throw Object.assign(new Error('busy'), { name: 'NotReadableError' });
+    return stream();
+  } } } });
+  const E = await import('./engine.js');
+  const { eng } = E;
+
+  // The warm-up ends SETTLE after the first real signal, or at SILENT without any.
+  assert.equal(E.warmingAt(4000, 0, null), true, 'no signal yet');
+  assert.equal(E.warmingAt(4600, 0, null), false, 'a silent mic stops blocking');
+  assert.equal(E.warmingAt(2000, 0, 300), true, 'pitch reads sharp right after the signal starts');
+  assert.equal(E.warmingAt(3400, 0, 300), false, 'settled 3 s after the signal');
+
+  // Two quick taps on Start open one mic and one AudioContext.
+  await Promise.all([E.startAudio(), E.startAudio()]);
+  assert.equal(calls.gum.length, 1, 'one getUserMedia');
+  assert.equal(calls.ctx, 1, 'one AudioContext');
+  assert.ok(eng.mic && E.warming(), 'a new mic warms up');
+
+  // A guarded wait ends at cancel(), even when its promise never settles.
+  const never = E.guard(E.token(), new Promise(() => {}));
+  // A phrase and a song closed while the mic warms up play nothing and leave no bars.
+  const p = E.phrase([60, 62], 0.5), s = E.song([{ m: 60, b: 0, d: 1 }], 0.5, { backing: true });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(eng.micWait, 2, 'both wait for the mic');
+  E.cancel();
+  await assert.rejects(never, E.Cancelled);
+  await assert.rejects(p, E.Cancelled);
+  await assert.rejects(s, E.Cancelled);
+  assert.equal(calls.osc, 0, 'no note played after the close');
+  assert.equal(eng.targets().length, 0, 'no bars after the close');
+  assert.equal(eng.micWait, 0);
+
+  // A mode switch that fails leaves the working mic on, in its old mode.
+  failMic = true;
+  await E.setMicMode('raw');
+  assert.equal(eng.mic, true, 'mic still on');
+  assert.equal(eng.micMode, 'voice', 'still the mode that runs');
+  failMic = false;
+  // The hiss steps capture without automatic gain, then put it back.
+  await E.setAutoGain(false);
+  assert.equal(calls.gum.at(-1).autoGainControl, false);
+  assert.equal(calls.gum.at(-1).echoCancellation, true, 'same mode');
+  await E.setAutoGain(true);
+  assert.equal(calls.gum.at(-1).autoGainControl, true);
+  console.log('engine ok');
+}
+
+// ---------- saved data versions ----------
+{
+  const { migrate, openSave, restoreBackup, upgrade, CURRENT, NewerData, DEFAULT_SETTINGS, encodeSync, decodeSync, day: dayOf } = await import('./game.js');
+  // The first saves held only days, notes and ear, with no version.
+  const firstSave = { days: { '2025-03-01': { sec: 412.5 } }, notes: { 57: [120.5, 80], 60: [30, 40] }, ear: [7, 10] };
+  // Today's shape, as app.js saves it (no `v`): every field it writes, device settings included.
+  const todays = {
+    stats: {
+      xp: 1250, sessions: 12, bestCombo: 31, badgeTiers: 1,
+      days: { '2026-12-20': { sec: 900.2, xp: 180, n: 120, sum: 88.4, cents: 1500.5, cn: 100, perfect: 14, combo: 31, lessons: 2, songs: 1, steady: 1, beat: 1, chest: true },
+        '2026-12-21': { sec: 0, frozen: 1 }, '2026-12-22': { sec: 60, xp: 20, fe: 1 } },
+      notes: { 48: [10.5, 20], 60: [140.25, 210] },
+      lessons: { '1.1': { best: 0.93, stars: 3, plays: 4 }, 'song:twinkle:2': { best: 0.71, stars: 2, plays: 1 } },
+      breath: [['2026-12-20', 14.2]], steady: [['2026-12-20', -12, 'steady']], ranges: [['2026-12-20', 43, 66]],
+      ear: [40, 52], badges: { 'streak:1': '2026-12-07', 'lessons:2': '2026-12-20' },
+    },
+    settings: { low: 43, high: 66, tol: 25, diff: 'hard', kGuide: true, kBacking: false, kSpeed: 0.9, kShift: { twinkle: -2 }, micMode: 'raw', centsOffset: -8,
+      singThr: 0.0006, hissThr: 0.02, setupDone: true, audioLag: 0.14, rel: 2, beatBpm: 84 },
+  };
+
+  // 0 → 1: the first save gains every field, and nothing it had is lost.
+  const old = migrate({ stats: firstSave, settings: { low: 45, high: 64, tol: 25 } });
+  assert.equal(old.stats.v, CURRENT);
+  assert.deepEqual(old.stats.days, firstSave.days);
+  assert.deepEqual(old.stats.notes, firstSave.notes);
+  assert.deepEqual(old.stats.ear, firstSave.ear);
+  assert.deepEqual([old.stats.xp, old.stats.lessons, old.stats.breath, old.stats.badges, old.stats.sessions], [0, {}, [], {}, 0]);
+  assert.deepEqual(old.settings, { low: 45, high: 64, tol: 25 });
+  // Today's save comes through whole, with only the version added.
+  const now = migrate(structuredClone(todays));
+  assert.deepEqual(now.stats, { ...todays.stats, v: CURRENT });
+  assert.deepEqual(now.settings, todays.settings);
+  // Idempotent: migrating migrated data changes nothing.
+  for (const m of [old, now]) assert.deepEqual(migrate(structuredClone(m)), m, 'migrating twice changes nothing');
+  assert.deepEqual(upgrade(structuredClone(now)), now, 'no step runs on current data');
+  // A first visit: no save at all gets the starting settings.
+  const first = openSave({ stats: null, settings: null });
+  assert.deepEqual(first.settings, DEFAULT_SETTINGS);
+  assert.equal(first.newer, false);
+  assert.equal(first.stats.v, CURRENT);
+
+  // A corrupted save loads without a crash and keeps every good record.
+  const broken = openSave({ stats: { xp: 500, days: 'x', notes: { 60: [1, 2], 999: [1, 1] }, breath: [['2026-01-01', 5], ['nope', 1]], ear: 'x', future: { a: 1 } }, settings: { low: 'x', high: 60, diff: 'pro', micMode: 7 } });
+  assert.equal(broken.stats.xp, 500);
+  assert.deepEqual(broken.stats.days, {});
+  assert.deepEqual(broken.stats.notes, { 60: [1, 2] });
+  assert.deepEqual(broken.stats.breath, [['2026-01-01', 5]]);
+  assert.deepEqual(broken.stats.ear, [0, 0]);
+  assert.deepEqual(broken.stats.future, { a: 1 }, 'a newer feature\'s field is kept');
+  dayOf(broken.stats).sec += 1; // what the app does every frame; a string here used to crash startup
+  assert.deepEqual([broken.settings.low, broken.settings.high, broken.settings.fresh, broken.settings.diff, broken.settings.micMode], [48, 67, true, 'pro', undefined]);
+  // A bad field costs that field, not the day around it.
+  const halfDay = migrate({ stats: { days: { '2026-12-01': { xp: 50, sec: 'x' }, tomorrow: { xp: 9 } } } });
+  assert.deepEqual(halfDay.stats.days, { '2026-12-01': { xp: 50 } });
+  assert.equal(migrate({ stats: JSON.parse('{"xp":3,"__proto__":{"polluted":1}}') }).stats.xp, 3);
+  assert.equal({}.polluted, undefined);
+
+  // Restoring a corrupted backup: settings:null keeps this device's settings, days:"x" costs only the days.
+  const local = structuredClone(todays.settings);
+  const r = restoreBackup(local, { app: 'sing', v: 1, stats: { xp: 300, days: 'x', notes: { 60: [5, 9] }, lessons: { '1.1': { best: 1, stars: 3, plays: 2 } } }, settings: null });
+  assert.equal(r.stats.xp, 300);
+  assert.deepEqual(r.stats.days, {});
+  assert.deepEqual(r.stats.lessons['1.1'], { best: 1, stars: 3, plays: 2 });
+  assert.deepEqual(r.settings, local);
+  // A good backup replaces shared settings; this device's calibration stays.
+  const r2 = restoreBackup(local, { app: 'sing', v: 1, stats: firstSave, settings: { low: 50, high: 70, micMode: 'voice', audioLag: 0.5 } });
+  assert.deepEqual([r2.settings.low, r2.settings.high, r2.settings.micMode, r2.settings.audioLag], [50, 70, 'raw', 0.14]);
+  assert.equal(r2.stats.v, CURRENT);
+  assert.throws(() => restoreBackup(local, { app: 'sing', v: 1, stats: null, settings: {} }), 'a file without stats is refused');
+
+  // Data from a newer app: refused everywhere, and startup marks it read-only instead of downgrading it.
+  const future = { stats: { ...todays.stats, v: CURRENT + 1, newThing: [1] }, settings: todays.settings };
+  assert.throws(() => migrate(future), NewerData);
+  assert.throws(() => restoreBackup(local, future), NewerData);
+  await assert.rejects(decodeSync(await encodeSync(future.stats, future.settings)), NewerData);
+  const opened = openSave(structuredClone(future));
+  assert.equal(opened.newer, true);
+  assert.equal(opened.stats.xp, todays.stats.xp, 'still shows the progress it understands');
+  // A sync link from this version carries the version and merges as before.
+  const back = await decodeSync(await encodeSync(now.stats, now.settings));
+  assert.equal(back.stats.xp, now.stats.xp);
+  console.log('migrations ok');
+}
+
+// ---------- result review: the worst lines, the tuner target, the demo glides ----------
+{
+  const { worstSpots, direction, spotWord, tunerGap, sirenPath, sighPath } = await import('./review.js');
+  const note = (score, bias, extra = {}) => ({ score, cents: bias === null ? null : Math.abs(bias), bias, late: 0.1, ...extra });
+  const line = (...res) => ({ notes: res.map((r) => ({ m: 60, d: r.d ?? 1 })), res });
+  // Lines scoring 0.95, 0.2, 0.5 and 0.6: the three below 0.7, worst first.
+  const spots = worstSpots([line(note(0.95, 3)), line(note(0.2, -40)), line(note(0.5, 30)), line(note(0.6, 5, { late: 0.5 }))]);
+  assert.deepEqual(spots.map((s) => s.i), [1, 2, 3]);
+  assert.deepEqual([spots[0].dir, spots[0].n], ['flat', 40]);
+  assert.deepEqual([spots[1].dir, spots[1].n], ['sharp', 30]);
+  assert.equal(spots[2].dir, 'late');
+  assert.equal(worstSpots([line(note(0.2, -40)), line(note(0.3, -40)), line(note(0.4, -40)), line(note(0.5, -40))]).length, 3, 'at most three');
+  assert.deepEqual(worstSpots([line(note(0.9, 3)), line(note(0.8, 3))]), [], 'a clean take names nothing');
+  // A long missed note stands for its line, not a short passing note that also missed.
+  const mixed = worstSpots([line({ ...note(0, -60), d: 0.25 }, { ...note(0.3, -30), d: 2 }, { ...note(1, 0), d: 1 })]);
+  assert.equal(mixed[0].k, 1);
+  assert.ok(Math.abs(mixed[0].score - (0.25 * 0 + 2 * 0.3 + 1) / 3.25) < 1e-9, 'weighted by length');
+  assert.deepEqual(direction(note(0, null)), { dir: 'quiet' });
+  assert.deepEqual(direction({ score: 0.4, cents: 35, bias: 4, late: 0.05 }), { dir: 'unsteady', n: 35 });
+  assert.equal(spotWord('twin-'), 'twin'); assert.equal(spotWord('~'), ''); assert.equal(spotWord('star,'), 'star');
+  assert.deepEqual(tunerGap(68.7, 69, 25), { dir: 'up', cents: 30, steps: 0 });
+  assert.deepEqual(tunerGap(69.1, 69, 25), { dir: 'ok', cents: 10, steps: 0 });
+  assert.deepEqual(tunerGap(71.2, 69, 25), { dir: 'down', cents: 220, steps: 2 });
+  const sp = sirenPath(48, 67);
+  assert.deepEqual([sp[0][1], Math.max(...sp.map((p) => p[1])), sp.at(-1)[1]], [50, 65, 50], 'a siren goes up inside the range and back');
+  assert.deepEqual(sirenPath(60, 65).map((p) => p[1]), [60, 60, 65, 65, 60], 'a narrow range uses all of it');
+  assert.ok(sp.every((p, i) => !i || p[0] > sp[i - 1][0]), 'times rise');
+  const sg = sighPath(48, 68);
+  assert.ok(sg[0][1] > sg.at(-1)[1] && sg.at(-1)[1] === 48, 'a sigh falls to the bottom');
+  console.log('review ok');
 }

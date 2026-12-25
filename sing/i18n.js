@@ -95,7 +95,7 @@ const SK = {
   'TODAY': 'DNES',
   "Start today's session": 'Začať dnešné cvičenie',
   'Daily quests': 'Denné úlohy',
-  "Today's session · about 12 minutes": 'Dnešné cvičenie · asi 12 minút',
+  "Today's session · about 5 minutes": 'Dnešné cvičenie · asi 5 minút',
   'Sing along': 'Spievajte s nami',
   'Songs': 'Piesne',
   'Every song moves into your range by itself. Sing the words on the bars; every note is scored.':
@@ -114,8 +114,8 @@ const SK = {
   'Microphone level': 'Hlasitosť mikrofónu',
   'Lower octave': 'O oktávu nižšie',
   'Higher octave': 'O oktávu vyššie',
-  'Sing anything: the line is your pitch, green means in tune. Tap a key to hear it.':
-    'Spievajte čokoľvek: čiara ukazuje výšku vášho hlasu, zelená znamená čisto. Ťuknite na klávesu a zaznie.',
+  'Sing anything: the line is your pitch, green means in tune. Tap a key to hear it and make it your target; tap it again to clear.':
+    'Spievajte čokoľvek: čiara ukazuje výšku vášho hlasu, zelená znamená čisto. Ťuknite na klávesu: zaznie a stane sa vaším cieľom. Ďalším ťuknutím cieľ zrušíte.',
   'One minute per device: speaker test for pitch accuracy, the best microphone setting, your softest singing and your hiss. Rerun it if the app stops hearing you.':
     'Minúta pre každé zariadenie: test reproduktora na presnosť výšky tónu, najlepšie nastavenie mikrofónu, váš najtichší spev a syčanie. Zopakujte ho, ak vás aplikácia prestane počuť.',
   'Exercises': 'Cvičenia',
@@ -209,6 +209,8 @@ const SK = {
   'Already in sync: nothing new to merge.': 'Už je zosúladené: nič nové na zlúčenie.',
   'Now send your progress back from this device so both match.': 'Teraz pošlite pokrok späť z tohto zariadenia, aby sa obe zhodovali.',
   'That is not a valid Sing sync link. Nothing was changed.': 'Toto nie je platný odkaz na synchronizáciu Sing. Nič sa nezmenilo.',
+  'This progress was saved by a newer version of Sing. Reload the page to update the app, then try again. Nothing was changed.': 'Tento pokrok uložila novšia verzia aplikácie Sing. Znova načítajte stránku, aby sa aplikácia aktualizovala, a skúste to znova. Nič sa nezmenilo.',
+  'Your progress was saved by a newer version of Sing. Reload the page to update the app. Until then, nothing here is saved.': 'Váš pokrok uložila novšia verzia aplikácie Sing. Znova načítajte stránku, aby sa aplikácia aktualizovala. Dovtedy sa tu nič neukladá.',
   'Open the link on your other device.': 'Otvorte odkaz na druhom zariadení.',
   'Link copied. Send it to your other device with Messages or AirDrop and open it there.': 'Odkaz je skopírovaný. Pošlite ho na druhé zariadenie cez Správy alebo AirDrop a otvorte ho tam.',
   'Copy this link to your other device:': 'Skopírujte tento odkaz na druhé zariadenie:',
@@ -257,9 +259,10 @@ const SK = {
   'You came in about {s} s late: start right on the bar.': 'Nastúpili ste asi o {s} s neskôr: začnite presne so začiatkom pruhu.',
   '60% earns a star. Try again!': 'Za 60 % je hviezda. Skúste to znova!',
   'new best!': 'nový rekord!',
-  '{icon} New badge: {name}': '{icon} Nový odznak: {name}',
   'Wow, perfect!': 'Paráda, bez chyby!',
   'Nice singing!': 'Pekne zaspievané!',
+  'Nice, just a bit sharp.': 'Pekne, len trochu vysoko.',
+  'Nice, just a bit flat.': 'Pekne, len trochu nízko.',
   "Let's try again!": 'Skúsme to znova!',
   'Report copied: paste it to me': 'Hlásenie je skopírované: vložte mi ho do správy',
   'Copy failed: select the text instead': 'Kopírovanie zlyhalo: označte text ručne',
@@ -299,6 +302,8 @@ const SK = {
   // ---------- today's session ----------
   'Step {i}/{n}': 'Krok {i}/{n}',
   'Session complete 🎉': 'Cvičenie dokončené 🎉',
+  "I didn't hear you sing this session, so it earned no bonus XP. Check the microphone in Practice.":
+    'V tomto cvičení vás nebolo počuť spievať, preto bez bonusových XP. Skontrolujte mikrofón v časti Tréning.',
   'Great work. 🔥 {n}-day streak.': ['Výborná práca. 🔥 {n} deň v rade.', 'Výborná práca. 🔥 {n} dni v rade.', 'Výborná práca. 🔥 {n} dní v rade.'],
   'Posture': 'Postoj',
   'Breath': 'Dych',
@@ -390,7 +395,7 @@ const SK = {
 
   // ---------- set up my voice ----------
   'Getting the microphone ready (it needs a few seconds to warm up)…': 'Pripravujem mikrofón (potrebuje pár sekúnd na zahriatie)…',
-  'Speaker test {i}/3: stay quiet while the phone plays {note}…': 'Test reproduktora {i}/3: buďte ticho, kým telefón hrá tón {note}…',
+  'Speaker test: stay quiet while the phone plays {note}…': 'Test reproduktora: buďte ticho, kým telefón hrá tón {note}…',
   'Sing now: a steady "aaah" at normal volume…': 'Teraz spievajte: vyrovnané „aaah“ normálnou hlasitosťou…',
   'Soft singing': 'Tichý spev',
   'This device heard the test notes a little off, so I corrected for it.': 'Toto zariadenie počulo testovacie tóny trochu falošne, teraz je to opravené.',
@@ -421,6 +426,7 @@ const SK = {
 
   // ---------- sing along ----------
   'Guide melody (use headphones for an honest score)': 'Vodiaca melódia (so slúchadlami bude hodnotenie presné)',
+  'Guide melody (needs headphones: turn on "I use headphones" in Practice)': 'Vodiaca melódia (potrebuje slúchadlá: zapnite „Používam slúchadlá“ v časti Tréning)',
   'Speed': 'Rýchlosť',
   'speed|Normal': 'Normálne',
   'level|Medium': 'Stredná',
@@ -471,7 +477,6 @@ const SK = {
   'Ear {id}: {title}': 'Sluch {id}: {title}',
   'Lesson {id}: {title}': 'Lekcia {id}: {title}',
   'Lv {n}': 'Úr. {n}',
-  'Lv {n}+ · {xp} XP': 'Úr. {n}+ · {xp} XP',
   'Goal done! Sing a carol just for fun?': 'Cieľ splnený! Zaspievate si koledu len tak pre radosť?',
   "Your {n}-day streak ended. Let's start a new one today!": ['Vaša séria ({n} deň v rade) sa skončila. Začnime dnes novú!', 'Vaša séria ({n} dni v rade) sa skončila. Začnime dnes novú!', 'Vaša séria ({n} dní v rade) sa skončila. Začnime dnes novú!'],
   'A streak freeze saved your {n}-day streak!': ['Zmrazenie série zachránilo vašu sériu ({n} deň v rade)!', 'Zmrazenie série zachránilo vašu sériu ({n} dni v rade)!', 'Zmrazenie série zachránilo vašu sériu ({n} dní v rade)!'],
@@ -511,8 +516,12 @@ const SK = {
   'Average distance from the target note. Lower is better.': 'Priemerná vzdialenosť od cieľového tónu. Menej je lepšie.',
   'Length of the "sss" hiss in each session.': 'Dĺžka syčania „sss“ pri každom cvičení.',
   'Siren range': 'Rozsah sirén',
-  'Half steps covered by your sirens.': 'Koľko poltónov (pt) prejdete pri sirénach.',
-  '{n} st': '{n} pt',
+  'Half steps covered by your sirens.': 'Koľko poltónov prejdete pri sirénach.',
+  '{n} half step': ['{n} poltón', '{n} poltóny', '{n} poltónov'],
+  'New badge': ['Nový odznak', 'Nové odznaky', 'Nových odznakov'],
+  'How it works': 'Ako to funguje',
+  'Lowest so far: {note}': 'Zatiaľ najnižší: {note}',
+  'Highest so far: {note}': 'Zatiaľ najvyšší: {note}',
 
   // ---------- voice page ----------
   'Your range': 'Váš rozsah',
@@ -734,6 +743,42 @@ const SK = {
   'Hold a steady tone': 'Udržte stabilný tón',
   'Reach a 12-note combo': 'Dosiahnite kombo 12 tónov',
   'Sing for 5 minutes': 'Spievajte 5 minút',
+
+  // ---------- result review, tuner target, demo glides, headphones ----------
+  'Listen back': 'Vypočujte si to',
+  '▶ Reference': '▶ Predloha',
+  '▶ You': '▶ Vy',
+  '▶ Both': '▶ Oboje',
+  'Work on these': 'Na tomto zapracujte',
+  'Practise this line': 'Precvičiť tento riadok',
+  'Practise this round': 'Precvičiť toto kolo',
+  'Practise line {n}': 'Precvičenie: riadok {n}',
+  'Practise round {n}': 'Precvičenie: kolo {n}',
+  'Line {n}, "{word}": {what}': 'Riadok {n}, „{word}“: {what}',
+  'Line {n}, {note}: {what}': 'Riadok {n}, {note}: {what}',
+  'Round {n}, {note}: {what}': 'Kolo {n}, {note}: {what}',
+  'not heard: sing out': 'nebolo vás počuť: spievajte nahlas',
+  '{n}¢ flat: aim higher': 'o {n} ¢ nižšie: mierte vyššie',
+  '{n}¢ sharp: aim lower': 'o {n} ¢ vyššie: mierte nižšie',
+  '{s} s late: come in right on the bar': 'o {s} s neskôr: nastúpte presne so začiatkom pruhu',
+  '{n}¢ off on average: hold it steadier': 'priemerne o {n} ¢ vedľa: držte tón pevnejšie',
+  'Your turn: sing it back.': 'Teraz vy: zaspievajte to.',
+  'Clean: nothing left to fix here.': 'Čisto: tu už nie je čo opravovať.',
+  '🎯 {note}: sing it': '🎯 {note}: zaspievajte ho',
+  '🎯 {note} · ✓ in tune': '🎯 {note} · ✓ čisto',
+  '🎯 {note} · {c}¢ flat: go up': '🎯 {note} · o {c} ¢ nižšie: choďte vyššie',
+  '🎯 {note} · {c}¢ sharp: go down': '🎯 {note} · o {c} ¢ vyššie: choďte nižšie',
+  '🎯 {note} · {n} half step low: go up': ['🎯 {note} · o {n} poltón nižšie: choďte vyššie', '🎯 {note} · o {n} poltóny nižšie: choďte vyššie', '🎯 {note} · o {n} poltónov nižšie: choďte vyššie'],
+  '🎯 {note} · {n} half step high: go down': ['🎯 {note} · o {n} poltón vyššie: choďte nižšie', '🎯 {note} · o {n} poltóny vyššie: choďte nižšie', '🎯 {note} · o {n} poltónov vyššie: choďte nižšie'],
+  'Listen first: a siren slides from low to high and back.': 'Najprv počúvajte: siréna sa kĺže zdola nahor a späť.',
+  'Listen first: one gentle sigh, from high to low.': 'Najprv počúvajte: jeden jemný povzdych zhora nadol.',
+  'Use headphones for honest scores': 'So slúchadlami je hodnotenie poctivé',
+  'Through a speaker the microphone also hears the melody I play and can count it as your singing, so the score comes out too good. With headphones it hears only you. Without them, I leave the melody out while you sing, so only your voice counts.':
+    'Cez reproduktor mikrofón počuje aj melódiu, ktorú hrám, a môže ju započítať ako váš spev, takže hodnotenie vyjde príliš dobré. So slúchadlami počuje len vás. Bez nich počas spevu melódiu vynechám, takže sa počíta len váš hlas.',
+  'I use headphones': 'Používam slúchadlá',
+  'No headphones': 'Bez slúchadiel',
+  'Headphones keep the score honest: through a speaker the microphone hears the guide melody too. Without them the songs leave the melody out while you sing.':
+    'Slúchadlá udržia hodnotenie poctivé: cez reproduktor mikrofón počuje aj vodiacu melódiu. Bez nich piesne melódiu počas spevu vynechajú.',
 
   // ---------- song credits and notes (titles and lyrics stay in their own language) ----------
   'Tune "New Britain" (1829), words John Newton (1779)': 'Melódia „New Britain“ (1829), text John Newton (1779)',

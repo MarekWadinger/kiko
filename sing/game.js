@@ -81,10 +81,11 @@ export function earnFreeze(s, today = new Date()) {
   return true;
 }
 
-// Full XP for a new best score or a new star (25 XP a star); a replay pays a fifth, at least 5, so
+// Full XP for a new best score or a new star (25 XP a star); a replay pays a fifth, at least 5 (a score of 0 pays nothing), so
 // replaying an easy lesson can't level you up.
 export const REPLAY = 0.2;
 export function lessonXP(prev, score, st) {
+  if (!score) return 0; // nothing sung or answered right: no pay for sitting through it
   const full = Math.round(score * 100) + 25 * Math.max(0, st - (prev?.stars ?? 0));
   return !prev?.plays || score > prev.best || st > prev.stars ? full : Math.max(5, Math.round(full * REPLAY));
 }
@@ -146,8 +147,10 @@ export const DIFFICULTY = {
   hard: { name: 'Hard', tol: 0.7, xp: 1.25, about: 'Tighter targets, 25% more XP.' },
   pro: { name: 'Pro', tol: 0.5, xp: 1.5, about: 'Half the target width, 50% more XP.' },
 };
-// tol in cents, clamped so Easy never accepts more than half a half step and Pro stays humanly reachable
-export const scaleTol = (tol, diff = 'normal') => Math.round(Math.min(50, Math.max(10, tol * DIFFICULTY[diff].tol)));
+// Full-credit cents: a lesson's tol, at most 25 (a quarter of a half step), times the difficulty's factor.
+// Pro keeps a 10-cent floor so it stays humanly reachable. Normal 50 -> 25, Easy 50 -> 38, Hard 50 -> 18.
+export const FULL_MAX = 25;
+export const scaleTol = (tol, diff = 'normal') => Math.round(Math.max(10, Math.min(tol, FULL_MAX) * DIFFICULTY[diff].tol));
 
 // Three quests a day, picked from the date so they're the same on every device and all day.
 const QUEST_POOL = [
@@ -247,8 +250,8 @@ export function mergeStats(a, b) {
   };
 }
 
-// Settings the other device may share; microphone calibration and sound delay stay per device.
-export const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone', 'audioLag'];
+// Settings the other device may share; microphone calibration, sound delay and headphones stay per device.
+export const DEVICE_KEYS = ['micMode', 'centsOffset', 'singThr', 'hissThr', 'setupDone', 'audioLag', 'headphones', 'hpTip'];
 // This device keeps its own choices; it only fills gaps, and takes the other's range if it never measured one.
 export function mergeSettings(local, remote) {
   const out = { ...local };
@@ -363,7 +366,8 @@ export async function encodeSync(stats, settings) {
   return `j${b64(json)}`;
 }
 
-// Returns { stats, settings } cleaned, or throws: the caller changes nothing on a throw.
+// Returns { stats, settings } cleaned, or throws (NewerData for a newer app's link): the caller
+// changes nothing on a throw.
 export async function decodeSync(code) {
   must(typeof code === 'string' && code.length > 1 && code.length <= MAX_LINK && /^[zj][\w-]+$/.test(code), 'link');
   const bytes = unb64(code.slice(1));
@@ -374,5 +378,105 @@ export async function decodeSync(code) {
   } else json = bytes;
   const p = JSON.parse(new TextDecoder().decode(json));
   must(p?.app === 'sing' && p.v === 1, 'payload');
-  return { stats: cleanStats(p.stats), settings: cleanSettings(p.settings ?? {}) };
+  const up = upgrade({ stats: p.stats, settings: p.settings ?? {} });
+  return { stats: cleanStats(up.stats), settings: cleanSettings(up.settings) };
+}
+
+// ---------- saved data versions ----------
+// Saved progress carries its schema version in stats.v; a save without one is version 0, the
+// unversioned shape. Settings are saved beside stats and migrate with them.
+// To change the saved shape: append a pure step { stats, settings } → { stats, settings } to STEPS
+// (CURRENT follows its length), and add a test in test.mjs that migrates a fixture of the old shape.
+const STEPS = [
+  // 0 → 1: today's shape, versioned. The first saves held only days, notes and ear.
+  ({ stats, settings }) => ({ stats: { ...fresh(stats), v: 1 }, settings }),
+];
+export const CURRENT = STEPS.length;
+export class NewerData extends Error {}
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export const versionOf = (stats) => (Number.isInteger(stats?.v) && stats.v > 0 ? stats.v : 0);
+
+// Runs the steps from the data's version up to CURRENT, without cleaning. Throws NewerData for a
+// save from a newer app, which this version can't read without losing what it doesn't know.
+export function upgrade(data) {
+  const from = versionOf(data.stats);
+  if (from > CURRENT) throw new NewerData(`saved by version ${from}, this app knows ${CURRENT}`);
+  if (!isObj(data.stats)) return data; // left for cleanStats to reject
+  return STEPS.slice(from).reduce((d, step) => step(d), data);
+}
+
+// Keeps what passes cleanStats field by field, then entry by entry inside a map or list, then field
+// by field inside an entry, so a bad record costs that record and not the whole save.
+// Fields cleanStats doesn't know (a newer feature's) are kept as they are.
+const STATS_KEYS = new Set([...Object.keys(fresh()), 'badgeTiers']);
+const passes = (k, v) => { try { return cleanStats({ [k]: v })[k]; } catch { return undefined; } };
+const safeEntries = (o) => Object.entries(o).filter(([k]) => SAFE_KEY(k));
+function salvageField(k, v) {
+  const whole = passes(k, v);
+  if (whole !== undefined || !(Array.isArray(v) || isObj(v))) return whole;
+  if (Array.isArray(v)) return passes(k, v.filter((r) => passes(k, [r]) !== undefined).slice(-MAX));
+  const entry = ([e, r]) => {
+    if (passes(k, { [e]: r }) !== undefined) return [e, r];
+    if (!isObj(r)) return null;
+    const inner = Object.fromEntries(safeEntries(r).filter(([f, x]) => passes(k, { [e]: { [f]: x } }) !== undefined));
+    return passes(k, { [e]: inner }) !== undefined ? [e, inner] : null;
+  };
+  return passes(k, Object.fromEntries(safeEntries(v).map(entry).filter(Boolean)));
+}
+function salvageStats(raw) {
+  const out = {};
+  for (const [k, v] of safeEntries(isObj(raw) ? raw : {})) {
+    if (k === 'v') continue;
+    const got = STATS_KEYS.has(k) ? salvageField(k, v) : v;
+    if (got !== undefined) out[k] = got;
+  }
+  return { ...fresh(out), v: CURRENT };
+}
+
+// Settings that only this device saves; the shared ones are checked by SETTINGS above.
+const LOCAL_SETTINGS = {
+  ...SETTINGS,
+  micMode: (v) => typeof v === 'string' && v.length <= 16,
+  centsOffset: (v) => num(v, -1200, 1200),
+  singThr: (v) => num(v, 0, 1),
+  hissThr: (v) => num(v, 0, 1),
+  setupDone: (v) => typeof v === 'boolean',
+  audioLag: (v) => num(v, 0, 5),
+  rel: (v) => Number.isInteger(v) && v >= 0 && v < 100,
+  beatBpm: (v) => num(v, 20, 400),
+};
+// Before the first range test: a middle range, marked fresh so the voice test may replace it.
+export const DEFAULT_SETTINGS = { low: 48, high: 67, tol: 25, fresh: true };
+const valid = (check, v) => { try { return check(v); } catch { return false; } };
+function salvageSettings(raw) {
+  const out = Object.fromEntries(safeEntries(isObj(raw) ? raw : {}).filter(([k, v]) => !Object.hasOwn(LOCAL_SETTINGS, k) || valid(LOCAL_SETTINGS[k], v)));
+  if (out.kShift) out.kShift = { ...out.kShift };
+  if (!('low' in out && 'high' in out && out.low < out.high)) Object.assign(out, { low: DEFAULT_SETTINGS.low, high: DEFAULT_SETTINGS.high, fresh: true });
+  return { tol: DEFAULT_SETTINGS.tol, ...out };
+}
+
+// { stats, settings } from any version up to CURRENT, upgraded and cleaned; never throws on bad
+// data (it drops it), only NewerData.
+export function migrate(data) {
+  const up = upgrade({ stats: isObj(data?.stats) ? data.stats : {}, settings: isObj(data?.settings) ? data.settings : {} });
+  return { stats: salvageStats(up.stats), settings: salvageSettings(up.settings) };
+}
+
+// Startup. A save from a newer app is shown as far as this version understands it, and `newer`
+// tells the caller never to write it back, so updating the app finds it intact.
+export function openSave(saved) {
+  try { return { ...migrate(saved), newer: false }; } catch (e) {
+    if (!(e instanceof NewerData)) throw e;
+    return { stats: salvageStats(saved.stats), settings: salvageSettings(saved.settings), newer: true };
+  }
+}
+
+// Restoring a backup replaces progress and shared settings. This device's calibration stays, and a
+// backup without settings keeps this device's settings. Throws on a file without stats, and NewerData.
+export function restoreBackup(localSettings, b) {
+  if (!isObj(b?.stats)) throw new Error('no stats');
+  const m = migrate(b);
+  const device = Object.fromEntries(DEVICE_KEYS.filter((k) => k in localSettings).map((k) => [k, localSettings[k]]));
+  const shared = isObj(b.settings) ? Object.fromEntries(Object.entries(m.settings).filter(([k]) => !DEVICE_KEYS.includes(k))) : localSettings;
+  return { stats: m.stats, settings: { ...shared, ...device } };
 }

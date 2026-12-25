@@ -66,7 +66,7 @@
   button, select, .btnlike { font: inherit; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 11px 16px; }
   button, .btnlike { cursor: pointer; transition: transform .08s, filter .15s; }
   button:active { transform: scale(.97); }
-  button.go { background: var(--grad); border: 0; font-weight: 650; color: #fff; box-shadow: 0 6px 24px #6a5cf540; }
+  button.go { background: var(--grad); border: 1px solid transparent; font-weight: 650; color: #fff; box-shadow: 0 6px 24px #6a5cf540; }
   button.big { width: 100%; font-size: 18px; padding: 17px; margin: 6px 0; }
   button.ghost { background: none; border-color: var(--line-2); }
   button:disabled { opacity: .55; }
@@ -326,7 +326,7 @@
     <div class="eyebrow">Daily quests</div>
     <div class="card"><div id="quests"></div><div id="chest"></div></div>
 
-    <div class="eyebrow">Today's session · about 8 minutes</div>
+    <div class="eyebrow">Today's session · about 4 minutes</div>
     <div class="card"><ol class="plan" id="planList"></ol></div>
     <button id="continueBtn" class="big ghost"></button>
 
