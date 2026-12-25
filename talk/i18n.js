@@ -141,7 +141,6 @@ export const SK = {
   '{icon} Badge: {name}': '{icon} Odznak: {name}',
   '{icon} New tier: {name}!': '{icon} Nový stupeň: {name}!',
   '🎉 Level {level}: {title}': '🎉 Úroveň {level}: {title}',
-  'Getting the microphone ready…': 'Pripravujem mikrofón…',
   // the practice screen: how-to, live level, result and playback
   '{word}: heard “{heard}”': '{word}: bolo počuť „{heard}“',
   '{word}: not heard': '{word}: nebolo počuť',

@@ -28,6 +28,12 @@ const openMic = () => navigator.mediaDevices.getUserMedia({ audio: MODES[eng.mic
 
 // iPhone order: the microphone first, then the AudioContext. Opening the mic switches the iOS audio
 // session, which pauses a context that is already running.
+// The context runs at the mic's own sample rate, so WebKit does not resample the capture.
+function audioContext(stream) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const rate = stream?.getAudioTracks()[0]?.getSettings?.().sampleRate;
+  try { return rate ? new AC({ sampleRate: rate }) : new AC(); } catch { return new AC(); }
+}
 export async function startAudio() {
   if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
   let stream = null;
@@ -37,7 +43,7 @@ export async function startAudio() {
     eng.error = `${e.name}: ${e.message}`;
     console.warn('microphone unavailable', e);
   }
-  eng.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  eng.ctx = audioContext(stream);
   eng.ctx.resume().catch(() => {});
   if (stream) connectMic(stream);
   requestAnimationFrame(loop);

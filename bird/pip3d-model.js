@@ -102,9 +102,10 @@ const vec3 C_LEG = vec3(0.64, 0.65, 0.72);
 const vec3 C_EYE = vec3(0.04, 0.03, 0.04);
 const vec3 C_HAT = vec3(0.88, 0.16, 0.20);
 const vec3 C_FUR = vec3(0.98, 0.98, 0.98);
-const vec3 C_PHONE = vec3(0.93, 0.93, 0.95);
-const vec3 C_PAD = vec3(0.8, 0.8, 0.83);
-const vec3 C_STEEL = vec3(0.68, 0.7, 0.74);
+const vec3 C_PHONE = vec3(0.9, 0.9, 0.92);
+const vec3 C_PAD = vec3(0.95, 0.95, 0.95);
+const vec3 C_STEEL = vec3(0.74, 0.76, 0.8);
+const vec3 C_MESH = vec3(0.86, 0.86, 0.88);
 
 const vec3 HEAD_C = vec3(0.0, 0.97, 0.1);
 const vec3 HEAD_R = vec3(0.345, 0.325, 0.33);
@@ -343,30 +344,39 @@ float dHatFur(vec3 q) {
   return min(brim, pom) * HAT_S;
 }
 
-// White over-ear headphones in head rest space: tall rounded cups behind the eyes with soft knit
-// cushions, a thin steel frame over the crown and a mesh canopy slung under it. The frame's ends
-// hide inside the cups, so it needs no end caps.
+// White over-ear headphones in head rest space: big rounded-rectangle cups (taller than wide) on
+// thick cushions, a steel frame whose ends drop straight into the cup tops, a wide mesh canopy
+// resting on the crown, and a crown dial on top of the right cup (-x).
 const vec3 PH_C = vec3(0.0, 0.95, 0.02);
-float sdBoxR(vec3 q, vec3 b, float r) {
-  vec3 d = abs(q) - b + r;
-  return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+float sdRoundRect(vec2 p, vec2 b, float r) {
+  vec2 d = abs(p) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
+// A yz rounded rectangle extruded along x, its x edges rounded by e.
+float sdSlab(vec3 q, vec2 b, float r, float h, float e) {
+  vec2 w = vec2(sdRoundRect(q.yz, b - e, r - e), abs(q.x) - h + e);
+  return min(max(w.x, w.y), 0.0) + length(max(w, 0.0)) - e;
+}
+vec3 phA(vec3 q) { return vec3(abs(q.x), q.y, q.z) - PH_C; }
 float dPhoneShell(vec3 q) {
-  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
-  return sdBoxR(a - vec3(0.41, 0.0, 0.0), vec3(0.04, 0.13, 0.105), 0.04);
+  float cup = sdSlab(phA(q) - vec3(0.46, 0.0, 0.0), vec2(0.165, 0.135), 0.09, 0.05, 0.02);
+  vec3 c = q - PH_C - vec3(-0.47, 0.18, 0.07);
+  vec2 dc = abs(vec2(length(c.xz), c.y)) - vec2(0.026, 0.02);
+  return min(cup, min(max(dc.x, dc.y), 0.0) + length(max(dc, 0.0)) - 0.004);
 }
 float dPhonePad(vec3 q) {
-  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
-  return sdBoxR(a - vec3(0.355, 0.0, 0.0), vec3(0.03, 0.12, 0.095), 0.03);
+  return sdSlab(phA(q) - vec3(0.37, 0.0, 0.0), vec2(0.155, 0.125), 0.085, 0.042, 0.03);
 }
+// The frame and canopy are elliptic arcs; scaling by the smaller radius keeps the tube near round.
 float dPhoneFrame(vec3 q) {
-  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
-  return max(length(vec2(length(a.xy) - 0.44, a.z)) - 0.013, 0.08 - a.y);
+  vec3 a = phA(q);
+  float e = (length(a.xy / vec2(0.46, 0.47)) - 1.0) * 0.46;
+  return max(length(vec2(e, a.z + 0.01)) - 0.014, 0.15 - a.y);
 }
 float dPhoneMesh(vec3 q) {
-  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
-  vec2 t = vec2(length(a.xy) - 0.395, a.z);
-  return max(length(t * vec2(1.0, 0.28)) - 0.012, 0.2 - a.y);
+  vec3 a = phA(q);
+  float e = (length(a.xy / vec2(0.385, 0.415)) - 1.0) * 0.385;
+  return max(sdRoundRect(vec2(e, a.z + 0.01), vec2(0.008, 0.075), 0.008), 0.17 - a.y);
 }
 float dPhones(vec3 q) { return min(min(dPhoneShell(q), dPhonePad(q)), min(dPhoneFrame(q), dPhoneMesh(q))); }
 
@@ -439,10 +449,10 @@ float mapMat(vec3 p, out vec4 mat) {
   if (de < d) { d = de; col = eyeMat(qh, kind); }
   if (uPhones > 0.5) {
     float ds = dPhoneShell(qh), dp = dPhonePad(qh), df = dPhoneFrame(qh), dm = dPhoneMesh(qh);
-    if (ds < d) { d = ds; col = C_PHONE; kind = 4.0; }
+    if (ds < d) { d = ds; col = C_PHONE; kind = 3.0; }
     if (dp < d) { d = dp; col = C_PAD; kind = 4.0; }
-    if (df < d) { d = df; col = C_STEEL; kind = 4.0; }
-    if (dm < d) { d = dm; col = C_PAD; kind = 4.0; }
+    if (df < d) { d = df; col = C_STEEL; kind = 3.0; }
+    if (dm < d) { d = dm; col = C_MESH; kind = 4.0; }
   } else if (uHat > 0.5) {
     vec3 qa = JP(J_HAT);
     float dr = dHatRed(qa), df = dHatFur(qa);

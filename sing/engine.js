@@ -15,7 +15,7 @@ export const noOctave = (m) => midiName(m).replace(/-?\d+$/, '');
 
 // current: smoothed MIDI pitch or null. tol: cents that count as in tune. onFrame: hooks that live
 // as long as the app; watch() adds hooks that the next cancel() drops.
-export const eng = { ctx: null, mic: false, micWait: 0, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, minRms: 0.001, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
+export const eng = { ctx: null, mic: false, error: '', micMode: 'voice', clarity: 0, offset: 0, current: null, rms: 0, minRms: 0.001, tol: 25, listening: false, view: { lo: 45, hi: 70 }, onFrame: new Set(), onNote: null };
 
 let analyser, buf, bus, session = 0, last = 0, targets = [], shownKey = null;
 const trail = [], recent = [], waiters = [], temp = new Set(), aborts = new Set();
@@ -104,6 +104,13 @@ export function tone(m, when, dur, vol = 0.35) {
 // session, which pauses a context that is already running, and a paused context feeds the analyser
 // silence. While the mic is open, WebKit also lets the context start without a fresh tap.
 // A second tap while the first start is still opening the mic gets the same start, not a second mic and loop.
+// The context runs at the mic's own sample rate: resampling the mic in WebKit read every note
+// 89 cents sharp for its first seconds.
+function audioContext(stream) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const rate = stream?.getAudioTracks()[0]?.getSettings?.().sampleRate;
+  try { return rate ? new AC({ sampleRate: rate }) : new AC(); } catch { return new AC(); }
+}
 let starting = null;
 export const startAudio = () => (starting ??= begin());
 async function begin() {
@@ -115,7 +122,7 @@ async function begin() {
     eng.error = `${e.name}: ${e.message}`;
     console.warn('microphone unavailable', e);
   }
-  eng.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  eng.ctx = audioContext(stream);
   eng.ctx.resume().catch(() => {});
   newBus();
   if (stream) connectMic(stream);
@@ -135,8 +142,19 @@ const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { ...MODES[en
 // Mic changes run one at a time, so a cancelled step's restore can't cross a newer change.
 let micOp = Promise.resolve();
 const queue = (f) => (micOp = micOp.then(f, f));
+// Changes the open mic's settings in place, so no new capture starts with seconds of silence.
+// False when the browser refuses or ignores the change; then the caller reopens the mic.
+async function retune() {
+  const track = micStream?.getAudioTracks().find((x) => x.readyState === 'live');
+  if (!track?.applyConstraints) return false;
+  const want = { ...MODES[eng.micMode], autoGainControl: autoGain };
+  try { await track.applyConstraints(want); } catch { return false; }
+  const got = track.getSettings?.() ?? {};
+  return Object.entries(want).every(([k, v]) => got[k] === undefined || got[k] === v);
+}
 // Opens the mic again with the current settings; false if that failed and the old capture still runs.
 async function reopen() {
+  if (await retune()) return true;
   // Open the new mic before stopping the old one: Safari hands back a silent track when a capture
   // is reopened right after it was stopped (the mic check's raw take read -82 dB that way).
   const old = micStream;
@@ -170,17 +188,17 @@ export const micSettings = () => micStream?.getAudioTracks()[0]?.getSettings?.()
 
 let micStream = null, micSource = null, micMute = null, openedAt = -1e9, liveAt = null, liveMs = 0, opening = 0;
 // Measured in Safari on a Mac: a newly opened mic gives about 4 s of digital silence, then about 3 s
-// in which every note reads 89 cents sharp, then accurate pitch. So pitch counts from SETTLE_MS after
-// the input first carries real signal: LIVE_MS above LIVE_DB, which even a quiet room's noise reaches.
-// A mic that shows no signal by SILENT_MS (muted, broken) stops blocking then, as in talk/engine.js.
+// in which every note read 89 cents sharp while the context resampled the mic. The mic opens once, on
+// the start screen, and settings change in place (retune), so the silence passes before any exercise.
+// A step that starts sooner waits, quietly, until the input carries real signal (LIVE_MS above LIVE_DB,
+// which even a quiet room's noise reaches), then SETTLE_MS more only if the context still resamples.
+// A mic with no signal by SILENT_MS (muted, broken) stops blocking then, as in talk/engine.js.
 const SETTLE_MS = 3000, SILENT_MS = 4500, LIVE_DB = -70, LIVE_MS = 100;
+const resampled = () => { const r = micSettings()?.sampleRate; return !!r && r !== eng.ctx?.sampleRate; };
 // Pure, for test.mjs: is a mic opened at openedAt, first live at liveAt (or null), still warming at t?
-export const warmingAt = (t, openedAt, liveAt) => (liveAt === null ? t - openedAt < SILENT_MS : t - liveAt < SETTLE_MS);
-export const warming = () => opening > 0 || warmingAt(performance.now(), openedAt, liveAt);
-export const micReady = async () => {
-  eng.micWait++; // app.js shows the wait on the activity screen
-  try { while (warming()) await new Promise((r) => setTimeout(r, 100)); } finally { eng.micWait--; }
-};
+export const warmingAt = (t, openedAt, liveAt, settle = SETTLE_MS) => (liveAt === null ? t - openedAt < SILENT_MS : t - liveAt < settle);
+export const warming = () => opening > 0 || warmingAt(performance.now(), openedAt, liveAt, resampled() ? SETTLE_MS : 0);
+export const micReady = async () => { while (warming()) await new Promise((r) => setTimeout(r, 100)); };
 function connectMic(stream) {
   micSource?.disconnect();
   analyser?.disconnect();
@@ -448,7 +466,6 @@ function micStatus() {
   document.getElementById('micinfo').textContent =
     !eng.mic ? t('Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.', { error: eng.error || t('not allowed') })
     : eng.ctx.state !== 'running' ? t('Audio is paused by the system ({state}). Tap anywhere to wake it.', { state: eng.ctx.state })
-    : eng.warming ? t('Microphone warming up…')
     : silentSince && performance.now() - silentSince > 2000 ? t('The microphone sends pure silence. Close the app fully (swipe it away) and open it again.')
     : '';
 }
