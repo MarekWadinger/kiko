@@ -81,6 +81,8 @@ export function translatePage(root = document.body) {
 // Plural entries list the forms for 1, 2–4 and 5+.
 const SK = {
   // ---------- static page (app.html) ----------
+  'Kiko Sing': 'Kiko Spievaj',
+  'Sing': 'Spievaj',
   'Difficulty': 'Náročnosť',
   'Two quick steps before you sing': 'Dva rýchle kroky pred spevom',
   'Set up your voice': 'Nastavte si hlas',
@@ -196,7 +198,7 @@ const SK = {
   'Your progress lives only in this browser. Save a backup file, then open it on your other device to carry your progress over.': 'Váš pokrok je uložený len v tomto prehliadači. Uložte si zálohu do súboru a otvorte ju na druhom zariadení, aby ste si pokrok preniesli.',
   'Save backup': 'Uložiť zálohu',
   'Restore backup': 'Obnoviť zo zálohy',
-  'That file is not a Sing backup.': 'Tento súbor nie je záloha aplikácie Sing.',
+  'That file is not a Sing backup.': 'Tento súbor nie je záloha aplikácie Kiko Spievaj.',
   'Sync with another device': 'Synchronizácia s iným zariadením',
   'Send your progress as a link to yourself (AirDrop or Messages) and open it on your other device. It merges, nothing is lost. Then send it back the same way so both devices match. The link goes only where you send it.': 'Pošlite si pokrok ako odkaz (cez AirDrop alebo Správy) a otvorte ho na druhom zariadení. Pokrok sa zlúči, nič sa nestratí. Potom ho rovnako pošlite späť, aby sa obe zariadenia zhodovali. Odkaz ide len tam, kam ho pošlete.',
   'Send my progress': 'Poslať môj pokrok',
@@ -208,9 +210,9 @@ const SK = {
   'Merged: +{xp} XP, lessons: {lessons}, days: {days}.': 'Zlúčené: +{xp}\u00a0XP, lekcie: {lessons}, dni: {days}.',
   'Already in sync: nothing new to merge.': 'Už je synchronizované, nie je čo zlúčiť.',
   'Now send your progress back from this device so both match.': 'Teraz pošlite pokrok späť z tohto zariadenia, aby sa obe zhodovali.',
-  'That is not a valid Sing sync link. Nothing was changed.': 'Toto nie je platný synchronizačný odkaz aplikácie Sing. Nič sa nezmenilo.',
-  'This progress was saved by a newer version of Sing. Reload the page to update the app, then try again. Nothing was changed.': 'Tento pokrok uložila novšia verzia aplikácie Sing. Obnovte stránku, aby sa aplikácia aktualizovala, a skúste to znova. Nič sa nezmenilo.',
-  'Your progress was saved by a newer version of Sing. Reload the page to update the app. Until then, nothing here is saved.': 'Váš pokrok uložila novšia verzia aplikácie Sing. Obnovte stránku, aby sa aplikácia aktualizovala. Dovtedy sa tu nič neukladá.',
+  'That is not a valid Sing sync link. Nothing was changed.': 'Toto nie je platný synchronizačný odkaz aplikácie Kiko Spievaj. Nič sa nezmenilo.',
+  'This progress was saved by a newer version of Sing. Reload the page to update the app, then try again. Nothing was changed.': 'Tento pokrok uložila novšia verzia aplikácie Kiko Spievaj. Obnovte stránku, aby sa aplikácia aktualizovala, a skúste to znova. Nič sa nezmenilo.',
+  'Your progress was saved by a newer version of Sing. Reload the page to update the app. Until then, nothing here is saved.': 'Váš pokrok uložila novšia verzia aplikácie Kiko Spievaj. Obnovte stránku, aby sa aplikácia aktualizovala. Dovtedy sa tu nič neukladá.',
   'Open the link on your other device.': 'Otvorte odkaz na druhom zariadení.',
   'Link copied. Send it to your other device with Messages or AirDrop and open it there.': 'Odkaz je skopírovaný. Pošlite ho na druhé zariadenie cez Správy alebo AirDrop a otvorte ho tam.',
   'Copy this link to your other device:': 'Skopírujte tento odkaz na druhé zariadenie:',
