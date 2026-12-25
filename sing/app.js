@@ -10,6 +10,7 @@ import { styleFor } from './band.js';
 import { lang, setLang, t, tn, num, pct, date, translatePage } from './i18n.js';
 
 translatePage();
+document.title = t('Kiko Sing');
 
 const $ = (s) => document.querySelector(s);
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -1675,7 +1676,7 @@ $('#syncSend').onclick = async () => {
   const url = `${location.origin}${location.pathname}#sync=${await encodeSync(stats, settings)}`;
   // Phones get the share sheet (AirDrop, Messages); a Mac copies the link and shows it.
   if (matchMedia('(pointer: coarse)').matches && navigator.share) {
-    try { await navigator.share({ title: 'Sing', url }); $('#syncMsg').textContent = t('Open the link on your other device.'); return; }
+    try { await navigator.share({ title: t('Sing'), url }); $('#syncMsg').textContent = t('Open the link on your other device.'); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   let copied = true;
