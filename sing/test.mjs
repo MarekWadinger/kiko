@@ -653,3 +653,35 @@ console.log('harmony ok');
   assert.equal(back.stats.xp, now.stats.xp);
   console.log('migrations ok');
 }
+
+// ---------- result review: the worst lines, the tuner target, the demo glides ----------
+{
+  const { worstSpots, direction, spotWord, tunerGap, sirenPath, sighPath } = await import('./review.js');
+  const note = (score, bias, extra = {}) => ({ score, cents: bias === null ? null : Math.abs(bias), bias, late: 0.1, ...extra });
+  const line = (...res) => ({ notes: res.map((r) => ({ m: 60, d: r.d ?? 1 })), res });
+  // Lines scoring 0.95, 0.2, 0.5 and 0.6: the three below 0.7, worst first.
+  const spots = worstSpots([line(note(0.95, 3)), line(note(0.2, -40)), line(note(0.5, 30)), line(note(0.6, 5, { late: 0.5 }))]);
+  assert.deepEqual(spots.map((s) => s.i), [1, 2, 3]);
+  assert.deepEqual([spots[0].dir, spots[0].n], ['flat', 40]);
+  assert.deepEqual([spots[1].dir, spots[1].n], ['sharp', 30]);
+  assert.equal(spots[2].dir, 'late');
+  assert.equal(worstSpots([line(note(0.2, -40)), line(note(0.3, -40)), line(note(0.4, -40)), line(note(0.5, -40))]).length, 3, 'at most three');
+  assert.deepEqual(worstSpots([line(note(0.9, 3)), line(note(0.8, 3))]), [], 'a clean take names nothing');
+  // A long missed note stands for its line, not a short passing note that also missed.
+  const mixed = worstSpots([line({ ...note(0, -60), d: 0.25 }, { ...note(0.3, -30), d: 2 }, { ...note(1, 0), d: 1 })]);
+  assert.equal(mixed[0].k, 1);
+  assert.ok(Math.abs(mixed[0].score - (0.25 * 0 + 2 * 0.3 + 1) / 3.25) < 1e-9, 'weighted by length');
+  assert.deepEqual(direction(note(0, null)), { dir: 'quiet' });
+  assert.deepEqual(direction({ score: 0.4, cents: 35, bias: 4, late: 0.05 }), { dir: 'unsteady', n: 35 });
+  assert.equal(spotWord('twin-'), 'twin'); assert.equal(spotWord('~'), ''); assert.equal(spotWord('star,'), 'star');
+  assert.deepEqual(tunerGap(68.7, 69, 25), { dir: 'up', cents: 30, steps: 0 });
+  assert.deepEqual(tunerGap(69.1, 69, 25), { dir: 'ok', cents: 10, steps: 0 });
+  assert.deepEqual(tunerGap(71.2, 69, 25), { dir: 'down', cents: 220, steps: 2 });
+  const sp = sirenPath(48, 67);
+  assert.deepEqual([sp[0][1], Math.max(...sp.map((p) => p[1])), sp.at(-1)[1]], [50, 65, 50], 'a siren goes up inside the range and back');
+  assert.deepEqual(sirenPath(60, 65).map((p) => p[1]), [60, 60, 65, 65, 60], 'a narrow range uses all of it');
+  assert.ok(sp.every((p, i) => !i || p[0] > sp[i - 1][0]), 'times rise');
+  const sg = sighPath(48, 68);
+  assert.ok(sg[0][1] > sg.at(-1)[1] && sg.at(-1)[1] === 48, 'a sigh falls to the bottom');
+  console.log('review ok');
+}

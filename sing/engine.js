@@ -65,9 +65,13 @@ export function cancel() {
 // against stays exact. The wave is built once per context.
 const PARTIALS = [0, 1, 0.5, 0.28, 0.14, 0.09, 0.05, 0.03];
 let wave = null, waveCtx = null;
+const pianoWave = (ctx) => {
+  if (waveCtx !== ctx) { wave = ctx.createPeriodicWave(new Float32Array(PARTIALS.length), Float32Array.from(PARTIALS)); waveCtx = ctx; }
+  return wave;
+};
 function voice(m, when, dur, vol, dest) {
   const ctx = eng.ctx, f = midiToFreq(m);
-  if (waveCtx !== ctx) { wave = ctx.createPeriodicWave(new Float32Array(PARTIALS.length), Float32Array.from(PARTIALS)); waveCtx = ctx; }
+  pianoWave(ctx);
   const g = ctx.createGain(), lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.Q.value = 0.4;
@@ -290,6 +294,82 @@ function result(s) {
     Object.assign(s, { hit: s.res.score, n: 1, dev: (s.res.cents ?? 0) / 100, dn: s.res.cents === null ? 0 : 1 });
   }
   return s.res;
+}
+
+// ---------- takes: the singer's voice kept for playback on the result screen ----------
+const TAKE_MAX = 240; // seconds: a long song at half speed still fits, a forgotten take stops
+
+// Records the mic until stop(from, to), which trims to the sung span [from, to] in now() time and returns
+// { samples, sr, t0: from }. The voice for a note scheduled at T reaches the mic about lag() later, so the
+// take is shifted by it: sample i then lines up with the score at from + i / sr. A cancel() ends it.
+export function record() {
+  if (!micSource) return null;
+  const tok = session, src = micSource, sr = eng.ctx.sampleRate, chunks = [];
+  let start = null;
+  // ScriptProcessor is deprecated but runs everywhere, Safari included, without a worklet file (as in Talk).
+  const proc = eng.ctx.createScriptProcessor(4096, 1, 1), mute = eng.ctx.createGain();
+  mute.gain.value = 0;
+  const end = () => { proc.onaudioprocess = null; try { src.disconnect(proc); } catch { /* already rebuilt */ } proc.disconnect(); };
+  proc.onaudioprocess = (e) => {
+    if (tok !== session) { end(); return; }
+    const d = e.inputBuffer.getChannelData(0);
+    start ??= now() - d.length / sr;
+    chunks.push(new Float32Array(d));
+    if (chunks.length * d.length > TAKE_MAX * sr) end();
+  };
+  src.connect(proc);
+  proc.connect(mute).connect(eng.ctx.destination);
+  return {
+    stop(from, to) {
+      end();
+      if (start === null) return null;
+      const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+      let o = 0;
+      for (const c of chunks) { all.set(c, o); o += c.length; }
+      const a = Math.max(0, Math.round((from + lag() - start) * sr)), b = Math.min(all.length, Math.round((to + lag() - start) * sr));
+      return b > a ? { samples: all.slice(a, b), sr, t0: from + Math.max(0, start - from - lag()) } : null;
+    },
+  };
+}
+
+// Plays takes back: what = 'ref' (the target notes on the piano), 'you' (the recording) or 'both' together.
+// segs: [{ take: { samples, sr, t0 }, notes: [{ midi, t0, t1 }] }], one after another with a short gap.
+// Returns { stop, done }, done resolving when the playback ends or stops.
+export function playTakes(segs, what) {
+  const out = eng.ctx.createGain();
+  out.connect(bus);
+  let at = now() + 0.15, stopped = null;
+  for (const { take, notes } of segs) {
+    if (what !== 'ref') {
+      const b = eng.ctx.createBuffer(1, take.samples.length, take.sr), src = eng.ctx.createBufferSource();
+      b.copyToChannel(take.samples, 0);
+      src.buffer = b;
+      src.connect(out);
+      src.start(at);
+    }
+    if (what !== 'you') for (const n of notes) voice(n.midi, at + n.t0 - take.t0, n.t1 - n.t0, what === 'both' ? 0.2 : 0.35, out);
+    at += take.samples.length / take.sr + 0.6;
+  }
+  const done = new Promise((r) => { stopped = r; setTimeout(r, (at - now()) * 1000); });
+  return { stop() { out.disconnect(); stopped(); }, done };
+}
+
+// A demo slide on the piano voice through path: [[seconds from the start, MIDI]], even in pitch between the
+// points (review.js sirenPath, sighPath). Returns the seconds until it ends.
+export function glide(path, vol = 0.3) {
+  const ctx = eng.ctx, t0 = now() + 0.1, end = t0 + path.at(-1)[0];
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.setPeriodicWave(pianoWave(ctx));
+  o.frequency.setValueAtTime(midiToFreq(path[0][1]), t0);
+  for (const [s, m] of path.slice(1)) o.frequency.exponentialRampToValueAtTime(midiToFreq(m), t0 + s);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.08);
+  g.gain.setValueAtTime(vol, end - 0.2);
+  g.gain.linearRampToValueAtTime(0, end);
+  o.connect(g).connect(bus);
+  o.start(t0);
+  o.stop(end + 0.05);
+  return end - now();
 }
 
 function loop() {

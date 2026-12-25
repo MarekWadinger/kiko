@@ -114,8 +114,8 @@ const SK = {
   'Microphone level': 'Hlasitosť mikrofónu',
   'Lower octave': 'O oktávu nižšie',
   'Higher octave': 'O oktávu vyššie',
-  'Sing anything: the line is your pitch, green means in tune. Tap a key to hear it.':
-    'Spievajte čokoľvek: čiara ukazuje výšku vášho hlasu, zelená znamená čisto. Ťuknite na klávesu a zaznie.',
+  'Sing anything: the line is your pitch, green means in tune. Tap a key to hear it and make it your target; tap it again to clear.':
+    'Spievajte čokoľvek: čiara ukazuje výšku vášho hlasu, zelená znamená čisto. Ťuknite na klávesu: zaznie a stane sa vaším cieľom. Ďalším ťuknutím cieľ zrušíte.',
   'One minute per device: speaker test for pitch accuracy, the best microphone setting, your softest singing and your hiss. Rerun it if the app stops hearing you.':
     'Minúta pre každé zariadenie: test reproduktora na presnosť výšky tónu, najlepšie nastavenie mikrofónu, váš najtichší spev a syčanie. Zopakujte ho, ak vás aplikácia prestane počuť.',
   'Exercises': 'Cvičenia',
@@ -427,6 +427,7 @@ const SK = {
 
   // ---------- sing along ----------
   'Guide melody (use headphones for an honest score)': 'Vodiaca melódia (so slúchadlami bude hodnotenie presné)',
+  'Guide melody (needs headphones: turn on "I use headphones" in Practice)': 'Vodiaca melódia (potrebuje slúchadlá: zapnite „Používam slúchadlá“ v časti Tréning)',
   'Speed': 'Rýchlosť',
   'speed|Normal': 'Normálne',
   'level|Medium': 'Stredná',
@@ -740,6 +741,42 @@ const SK = {
   'Hold a steady tone': 'Udržte stabilný tón',
   'Reach a 12-note combo': 'Dosiahnite kombo 12 tónov',
   'Sing for 5 minutes': 'Spievajte 5 minút',
+
+  // ---------- result review, tuner target, demo glides, headphones ----------
+  'Listen back': 'Vypočujte si to',
+  '▶ Reference': '▶ Predloha',
+  '▶ You': '▶ Vy',
+  '▶ Both': '▶ Oboje',
+  'Work on these': 'Na tomto zapracujte',
+  'Practise this line': 'Precvičiť tento riadok',
+  'Practise this round': 'Precvičiť toto kolo',
+  'Practise line {n}': 'Precvičenie: riadok {n}',
+  'Practise round {n}': 'Precvičenie: kolo {n}',
+  'Line {n}, "{word}": {what}': 'Riadok {n}, „{word}“: {what}',
+  'Line {n}, {note}: {what}': 'Riadok {n}, {note}: {what}',
+  'Round {n}, {note}: {what}': 'Kolo {n}, {note}: {what}',
+  'not heard: sing out': 'nebolo vás počuť: spievajte nahlas',
+  '{n}¢ flat: aim higher': 'o {n} ¢ nižšie: mierte vyššie',
+  '{n}¢ sharp: aim lower': 'o {n} ¢ vyššie: mierte nižšie',
+  '{s} s late: come in right on the bar': 'o {s} s neskôr: nastúpte presne so začiatkom pruhu',
+  '{n}¢ off on average: hold it steadier': 'priemerne o {n} ¢ vedľa: držte tón pevnejšie',
+  'Your turn: sing it back.': 'Teraz vy: zaspievajte to.',
+  'Clean: nothing left to fix here.': 'Čisto: tu už nie je čo opravovať.',
+  '🎯 {note}: sing it': '🎯 {note}: zaspievajte ho',
+  '🎯 {note} · ✓ in tune': '🎯 {note} · ✓ čisto',
+  '🎯 {note} · {c}¢ flat: go up': '🎯 {note} · o {c} ¢ nižšie: choďte vyššie',
+  '🎯 {note} · {c}¢ sharp: go down': '🎯 {note} · o {c} ¢ vyššie: choďte nižšie',
+  '🎯 {note} · {n} half step low: go up': ['🎯 {note} · o {n} poltón nižšie: choďte vyššie', '🎯 {note} · o {n} poltóny nižšie: choďte vyššie', '🎯 {note} · o {n} poltónov nižšie: choďte vyššie'],
+  '🎯 {note} · {n} half step high: go down': ['🎯 {note} · o {n} poltón vyššie: choďte nižšie', '🎯 {note} · o {n} poltóny vyššie: choďte nižšie', '🎯 {note} · o {n} poltónov vyššie: choďte nižšie'],
+  'Listen first: a siren slides from low to high and back.': 'Najprv počúvajte: siréna sa kĺže zdola nahor a späť.',
+  'Listen first: one gentle sigh, from high to low.': 'Najprv počúvajte: jeden jemný povzdych zhora nadol.',
+  'Use headphones for honest scores': 'So slúchadlami je hodnotenie poctivé',
+  'Through a speaker the microphone also hears the melody I play and can count it as your singing, so the score comes out too good. With headphones it hears only you. Without them, I leave the melody out while you sing, so only your voice counts.':
+    'Cez reproduktor mikrofón počuje aj melódiu, ktorú hrám, a môže ju započítať ako váš spev, takže hodnotenie vyjde príliš dobré. So slúchadlami počuje len vás. Bez nich počas spevu melódiu vynechám, takže sa počíta len váš hlas.',
+  'I use headphones': 'Používam slúchadlá',
+  'No headphones': 'Bez slúchadiel',
+  'Headphones keep the score honest: through a speaker the microphone hears the guide melody too. Without them the songs leave the melody out while you sing.':
+    'Slúchadlá udržia hodnotenie poctivé: cez reproduktor mikrofón počuje aj vodiacu melódiu. Bez nich piesne melódiu počas spevu vynechajú.',
 
   // ---------- song credits and notes (titles and lyrics stay in their own language) ----------
   'Tune "New Britain" (1829), words John Newton (1779)': 'Melódia „New Britain“ (1829), text John Newton (1779)',
