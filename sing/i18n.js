@@ -259,7 +259,6 @@ const SK = {
   'You came in about {s} s late: start right on the bar.': 'Nastúpili ste asi o {s} s neskôr: začnite presne so začiatkom pruhu.',
   '60% earns a star. Try again!': 'Za 60 % je hviezda. Skúste to znova!',
   'new best!': 'nový rekord!',
-  '{icon} New badge: {name}': '{icon} Nový odznak: {name}',
   'Wow, perfect!': 'Paráda, bez chyby!',
   'Nice singing!': 'Pekne zaspievané!',
   'Nice, just a bit sharp.': 'Pekne, len trochu vysoko.',
@@ -279,7 +278,7 @@ const SK = {
   'Which interval is it?': 'Aký je to interval?',
   '✓ Right.': '✓ Správne.',
   '✗ Not quite.': '✗ Nie celkom.',
-  'A note counts as in tune within {n} cents ({diff} difficulty).': 'Za čistý tón sa počíta odchýlka do {n} centov (náročnosť {diff}).',
+  'In tune means within {n} cents ({diff}).': 'Čisto znamená do {n} centov ({diff}).',
   'Grey bars play first; blue bars are your turn.': 'Sivé pruhy zaznejú najprv, modré spievate vy.',
   'Lower': 'Nižší',
   'Higher': 'Vyšší',
@@ -396,7 +395,7 @@ const SK = {
 
   // ---------- set up my voice ----------
   'Getting the microphone ready (it needs a few seconds to warm up)…': 'Pripravujem mikrofón (potrebuje pár sekúnd na zahriatie)…',
-  'Speaker test {i}/3: stay quiet while the phone plays {note}…': 'Test reproduktora {i}/3: buďte ticho, kým telefón hrá tón {note}…',
+  'Speaker test: stay quiet while the phone plays {note}…': 'Test reproduktora: buďte ticho, kým telefón hrá tón {note}…',
   'Sing now: a steady "aaah" at normal volume…': 'Teraz spievajte: vyrovnané „aaah“ normálnou hlasitosťou…',
   'Soft singing': 'Tichý spev',
   'This device heard the test notes a little off, so I corrected for it.': 'Toto zariadenie počulo testovacie tóny trochu falošne, teraz je to opravené.',
@@ -478,7 +477,6 @@ const SK = {
   'Ear {id}: {title}': 'Sluch {id}: {title}',
   'Lesson {id}: {title}': 'Lekcia {id}: {title}',
   'Lv {n}': 'Úr. {n}',
-  'Lv {n}+ · {xp} XP': 'Úr. {n}+ · {xp} XP',
   'Goal done! Sing a carol just for fun?': 'Cieľ splnený! Zaspievate si koledu len tak pre radosť?',
   "Your {n}-day streak ended. Let's start a new one today!": ['Vaša séria ({n} deň v rade) sa skončila. Začnime dnes novú!', 'Vaša séria ({n} dni v rade) sa skončila. Začnime dnes novú!', 'Vaša séria ({n} dní v rade) sa skončila. Začnime dnes novú!'],
   'A streak freeze saved your {n}-day streak!': ['Zmrazenie série zachránilo vašu sériu ({n} deň v rade)!', 'Zmrazenie série zachránilo vašu sériu ({n} dni v rade)!', 'Zmrazenie série zachránilo vašu sériu ({n} dní v rade)!'],
@@ -518,8 +516,12 @@ const SK = {
   'Average distance from the target note. Lower is better.': 'Priemerná vzdialenosť od cieľového tónu. Menej je lepšie.',
   'Length of the "sss" hiss in each session.': 'Dĺžka syčania „sss“ pri každom cvičení.',
   'Siren range': 'Rozsah sirén',
-  'Half steps covered by your sirens.': 'Koľko poltónov (pt) prejdete pri sirénach.',
-  '{n} st': '{n} pt',
+  'Half steps covered by your sirens.': 'Koľko poltónov prejdete pri sirénach.',
+  '{n} half step': ['{n} poltón', '{n} poltóny', '{n} poltónov'],
+  'New badge': ['Nový odznak', 'Nové odznaky', 'Nových odznakov'],
+  'How it works': 'Ako to funguje',
+  'Lowest so far: {note}': 'Zatiaľ najnižší: {note}',
+  'Highest so far: {note}': 'Zatiaľ najvyšší: {note}',
 
   // ---------- voice page ----------
   'Your range': 'Váš rozsah',

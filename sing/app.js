@@ -62,14 +62,18 @@ eng.onNote = (s) => { bump(s.score >= 0.7); if (verdict(s.score, s.res?.bias) ==
 const fanfare = (notes = [72, 76, 79, 84]) => notes.forEach((m, i) => tone(m, now() + 0.05 + i * 0.11, 0.22, 0.22));
 
 // One toast at a time, announced to screen readers; later ones wait their turn.
-let toastQ = Promise.resolve();
+let toastQ = Promise.resolve(), toastGen = 0;
 function toast(text) {
+  const gen = toastGen;
   toastQ = toastQ.then(() => new Promise((done) => {
+    if (gen !== toastGen) { done(); return; }
     const el = h('div', { className: 'toast' }, text);
     $('#toasts').append(el);
     setTimeout(() => { el.remove(); done(); }, 2200);
   }));
 }
+// A toast belongs to the screen that raised it: drop shown and queued ones when the screen changes.
+const clearToasts = () => { toastGen++; $('#toasts').replaceChildren(); };
 function confetti() {
   for (let i = 0; i < 40; i++) {
     const c = h('i', { className: 'cf' });
@@ -79,13 +83,17 @@ function confetti() {
   }
 }
 const badgeName = (b, tier) => `${t(b.name)} · ${t(TIERS[tier - 1].name)}`;
-function checkBadges() {
+// Result screens list the new badges themselves (badgeList); pass toastThem where nothing else shows them.
+function checkBadges(toastThem = false) {
   const won = newBadges(stats, {
     streak: streak(stats), span: settings.high - settings.low, level: levelOf(stats.xp).level,
   });
-  won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
+  if (toastThem) won.forEach((b) => toast(t('{icon} Badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) })));
   return won;
 }
+// New badges on a result screen: one row of chips under a small heading, not a line each.
+const badgeList = (won) => (won.length ? [h('div', { className: 'newbadges' }, h('small', {}, tn(won.length, 'New badge', 'New badges')),
+  ...won.map((b) => h('span', {}, `${TIERS[b.tier - 1].icon} ${badgeName(b, b.tier)}`)))] : []);
 const diff = () => DIFFICULTY[settings.diff] ? settings.diff : 'normal';
 const tolFor = (cents) => scaleTol(cents, diff());
 // Returns the XP actually given: stricter difficulties pay more.
@@ -156,13 +164,28 @@ function act({ title, step = '', text = '', stage = false, lyrics = false, words
   $('#actStep').textContent = step;
   $('#actText').textContent = text;
   $('#actBar').style.width = progress === null ? '0' : `${progress * 100}%`;
-  for (const id of ['#actBig', '#actTimer', '#actQuiz', '#actResult', '#actBtns']) $(id).replaceChildren();
+  for (const id of ['#actBig', '#actHow', '#actTimer', '#actQuiz', '#actResult', '#actBtns']) $(id).replaceChildren();
+  $('#actHow').hidden = true;
   if (stage) { if ($('#stage').parentNode !== $('#actStage')) $('#actStage').append($('#stage')); }
   else $('#practiceStage').append($('#stage'));
 }
 // Shows buttons and resolves with the index of the one tapped.
-const buttons = (...labels) => new Promise((r) => $('#actBtns').replaceChildren(
-  ...labels.map((l, i) => h('button', { className: i ? '' : 'go', onclick: () => r(i) }, l))));
+// A label too long for its share of the row puts the main button on a row of its own (the .stack rule).
+const buttons = (...labels) => new Promise((r) => {
+  const box = $('#actBtns');
+  box.classList.remove('stack');
+  box.replaceChildren(...labels.map((l, i) => h('button', { className: i ? '' : 'go', onclick: () => r(i) }, l)));
+  if ([...box.children].some((b) => b.scrollWidth > b.clientWidth)) box.classList.add('stack');
+});
+// How a lesson runs and is scored, in a card under its one-line goal.
+function showHow(...lines) {
+  lines = lines.filter(Boolean);
+  if (!lines.length) return;
+  $('#actHow').replaceChildren(h('b', {}, t('How it works')), ...lines.map((l) => h('p', {}, l)));
+  $('#actHow').hidden = false;
+}
+const lessonHow = (lesson) => showHow(lesson.kind === 'quiz' ? '' : t('Grey bars play first; blue bars are your turn.'),
+  lesson.tol ? t('In tune means within {n} cents ({diff}).', { n: tolFor(lesson.tol), diff: t(DIFFICULTY[diff()].name) }) : '');
 
 function countdown(sec, label) {
   let over = false;
@@ -172,13 +195,24 @@ function countdown(sec, label) {
   return Promise.race([buttons(label), tick]).then(() => { over = true; $('#actTimer').textContent = ''; });
 }
 
+// The activity screen is a modal dialog: the app behind it is out of reach, and focus returns where it was.
+const behindAct = () => [...document.body.children].filter((el) => !['act', 'toasts', 'party'].includes(el.id) && el.tagName !== 'SCRIPT');
+let focusBack = null;
+function openAct() {
+  clearToasts();
+  if (!$('#act').hidden) return;
+  focusBack = document.activeElement;
+  $('#act').hidden = false;
+  behindAct().forEach((el) => (el.inert = true));
+  $('#actClose').focus();
+}
 async function run(flow) {
   cancel();
   const tok = token();
   tape = [];
   combo = 0;
   $('#combo').textContent = '';
-  $('#act').hidden = false;
+  openAct();
   wakeLock();
   try {
     await flow((p) => guard(tok, p));
@@ -189,7 +223,11 @@ async function run(flow) {
 }
 function closeAct() {
   cancel();
+  clearToasts();
+  const was = !$('#act').hidden;
   $('#act').hidden = true;
+  behindAct().forEach((el) => (el.inert = false));
+  if (was && focusBack?.isConnected) focusBack.focus();
   $('#practiceStage').append($('#stage'));
   eng.tol = tolFor(25);
   eng.view = { lo: settings.low - 3, hi: settings.high + 3 };
@@ -198,6 +236,7 @@ function closeAct() {
   celebrate();
 }
 $('#actClose').onclick = closeAct;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#act').hidden && $('#party').hidden) closeAct(); });
 
 // ---------- lessons ----------
 function finish(lesson, score, cents) {
@@ -300,7 +339,7 @@ function showResult(res) {
     h('div', { className: 'huge' }, pct(res.score)),
     h('p', {}, [...advice(res.notes, res.cents), res.stars ? '' : t('60% earns a star. Try again!')].filter(Boolean).join(' ')),
     h('p', { className: 'xp' }, `+${res.xp} XP${res.newBest ? ` · ${t('new best!')}` : res.replay ? ` · ${t('Beat your best for full XP.')}` : ''}`),
-    ...res.badges.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: TIERS[b.tier - 1].icon, name: badgeName(b, b.tier) }))),
+    ...badgeList(res.badges),
     spotList(res.spots), playRow(),
   );
   // A take that leans steadily sharp or flat isn't perfect, however many notes landed in the full-credit band.
@@ -373,8 +412,8 @@ const playLesson = (g, lesson, count) => (lesson.kind === 'quiz' ? quizLesson(g,
 function openLesson(lesson) {
   run(async (g) => {
     for (;;) {
-      const tolNote = lesson.tol ? t('A note counts as in tune within {n} cents ({diff} difficulty).', { n: tolFor(lesson.tol), diff: t(DIFFICULTY[diff()].name) }) : '';
-      act({ title: lessonTitle(lesson), text: [t(lesson.desc), tolNote, lesson.kind === 'quiz' ? '' : t('Grey bars play first; blue bars are your turn.')].filter(Boolean).join(' ') });
+      act({ title: lessonTitle(lesson), text: t(lesson.desc) });
+      lessonHow(lesson);
       await g(buttons(t('Start')));
       const res = await playLesson(g, lesson);
       if (!res) return;
@@ -399,7 +438,7 @@ const level = (sec) => new Promise((r) => {
 const dbPos = (x) => Math.max(0, Math.min(100, ((20 * Math.log10(x + 1e-9)) + 70) / 60 * 100));
 function meter() {
   const fill = h('i'), mark = h('b');
-  $('#actResult').replaceChildren(h('div', { className: 'meter' }, fill, mark));
+  $('#actResult').replaceChildren(h('div', { className: 'hissmeter' }, fill, mark));
   return (rms, thr) => { fill.style.width = `${dbPos(rms)}%`; mark.style.left = `${dbPos(thr)}%`; fill.classList.toggle('on', rms > thr); };
 }
 // Seconds of continuous hiss: starts when the level rises above thr, ends after 0.8 s below it.
@@ -699,6 +738,7 @@ function todaySession() {
       if (step.kind !== 'lesson') { await doStep(g, step.kind, label); continue; }
       const lesson = lessonById(step.id);
       act({ title: lessonTitle(lesson), step: label, text: t(lesson.desc) });
+      lessonHow(lesson);
       await g(buttons(t('Start')));
       const res = await playLesson(g, lesson, step.count);
       if (res) { showResult(res); $('#actStep').textContent = label; await g(buttons(t('Continue'))); }
@@ -716,7 +756,7 @@ function todaySession() {
     act({ title: t('Session complete 🎉'), progress: 1, text: sang ? tn(st, 'Great work. 🔥 {n}-day streak.', 'Great work. 🔥 {n}-day streak.')
       : t("I didn't hear you sing this session, so it earned no bonus XP. Check the microphone in Practice.") });
     $('#actBig').textContent = `+${stats.xp - xp0} XP`;
-    $('#actResult').append(...won.map((b) => h('p', {}, t('{icon} New badge: {name}', { icon: b.icon, name: t(b.name) }))));
+    $('#actResult').append(...badgeList(won));
     if (sang) confetti();
     await g(buttons(t('Done')));
   });
@@ -756,7 +796,7 @@ async function measureSpeaker(g, saved) {
   const misses = [], delays = [];
   let peak = -Infinity;
   for (const [i, m] of [57, 45, 69].entries()) {
-    act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Speaker test {i}/3: stay quiet while the phone plays {note}…', { i: i + 1, note: midiName(m) }) });
+    act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Speaker test: stay quiet while the phone plays {note}…', { note: midiName(m) }) });
     // The previous test note must have died away, or its tail would count as this one arriving at once.
     for (let k = 0; k < 40 && eng.clarity >= 0.7; k++) await g(wait(50));
     const at = now() + 0.05;
@@ -1164,16 +1204,15 @@ function rangeCheck() {
     for (const [key, text] of [['lo', 'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.'],
       ['hi', 'Now your highest comfortable note: no straining, no shouting. Hold it for a second.']]) {
       act({ title: t('Range check'), step: key === 'lo' ? '1/2' : '2/2', stage: true, text: t(text) });
-      $('#actBig').textContent = '';
       let hold = null;
-      const stop = watch((t) => {
+      const stop = watch((at) => {
         const c = eng.current;
         if (c === null) { hold = null; return; }
-        if (!hold || Math.abs(c - hold.m) > 0.5) { hold = { m: c, since: t }; return; }
-        if (t - hold.since > 0.5) { // held half a second: count it
+        if (!hold || Math.abs(c - hold.m) > 0.5) { hold = { m: c, since: at }; return; }
+        if (at - hold.since > 0.5) { // held half a second: count it
           const r = Math.round(hold.m);
           found[key] = key === 'lo' ? Math.min(found.lo ?? r, r) : Math.max(found.hi ?? r, r);
-          $('#actBig').textContent = midiName(found[key]);
+          $('#actTimer').textContent = t(key === 'lo' ? 'Lowest so far: {note}' : 'Highest so far: {note}', { note: midiName(found[key]) });
         }
       });
       await g(buttons(t('Got it')));
@@ -1216,8 +1255,7 @@ function freePractice(title, makeRounds) {
     const avg = mean(scores), xp = gain(Math.round(avg * 50));
     act({ title, progress: 1, text: t('{pct} in tune.', { pct: pct(avg) }) });
     $('#actBig').textContent = `+${xp} XP`;
-    $('#actResult').append(spotList(spots(groups)), playRow());
-    checkBadges();
+    $('#actResult').append(spotList(spots(groups)), playRow(), ...badgeList(checkBadges()));
     await g(buttons(t('Done')));
   });
 }
@@ -1323,12 +1361,10 @@ function greet(today, st) {
 }
 function renderHome() {
   const lv = levelOf(stats.xp), today = day(stats).xp ?? 0, st = streak(stats), tier = tierOf(lv.level);
-  $('#lvl').textContent = t('Level {level} · {icon} {tier}', { level: lv.level, icon: tier.icon, tier: t(tier.name) });
   if (!$('#start') || $('#start').hidden) greet(today, st);
-  $('#chip').textContent = `${num(stats.xp)} XP`;
   $('#title').textContent = t(lv.title);
   $('#xpbar').style.width = `${((stats.xp - lv.from) / (lv.to - lv.from)) * 100}%`;
-  $('#xptext').textContent = t('{n} XP to level {level}', { n: num(lv.to - stats.xp), level: lv.level + 1 });
+  $('#xptext').textContent = `${t('Level {level} · {icon} {tier}', { level: lv.level, icon: tier.icon, tier: t(tier.name) })} · ${t('{n} XP to level {level}', { n: num(lv.to - stats.xp), level: lv.level + 1 })}`;
   $('#flame').textContent = tn(st, '🔥 {n} day', '🔥 {n} days');
   const fz = freezes(stats);
   $('#freezes').textContent = fz ? tn(fz, '🧊 ×{n} streak freeze', '🧊 ×{n} streak freezes') : t('🧊 Earn a streak freeze every 7 days in a row');
@@ -1576,7 +1612,7 @@ function renderProgress() {
   const tile = (v, label) => h('div', { className: 'tile' }, h('b', {}, v), h('span', {}, label));
   const tierNow = tierOf(lv.level);
   $('#tiers').replaceChildren(...TIERS.map((tier) => h('div', { className: `tier${tier === tierNow ? ' on' : ''}${lv.level < tier.from ? ' locked' : ''}`, style: `--tc:${tier.color}` },
-    h('span', {}, tier.icon), h('b', {}, t(tier.name)), h('small', {}, t('Lv {n}+ · {xp} XP', { n: tier.from, xp: num(levelXP(tier.from)) })))));
+    h('span', {}, tier.icon), h('b', {}, t(tier.name)), h('small', {}, `${t('Lv {n}', { n: tier.from })}+`), h('small', {}, `${num(levelXP(tier.from))} XP`))));
   const st = streak(stats);
   $('#tiles').replaceChildren(
     tile(t('Lv {n}', { n: lv.level }), t(lv.title)), tile(num(stats.xp), t('XP in total')), tile(`🔥 ${st}`, tn(st, 'day streak · best {best}', 'day streak · best {best}', { best: bestStreak(stats) })),
@@ -1588,7 +1624,7 @@ function renderProgress() {
     lineChart(t('In tune'), days.filter(([, d]) => d.n).map(([k, d]) => ({ label: short(k), v: d.sum / d.n })), pct, t("Share of each day's notes sung in tune. Higher is better.")),
     lineChart(t('Pitch error'), days.filter(([, d]) => d.cn).map(([k, d]) => ({ label: short(k), v: d.cents / d.cn })), (v) => `${Math.round(v)}¢`, t('Average distance from the target note. Lower is better.')),
     lineChart(t('Breath'), stats.breath.map(([k, v]) => ({ label: short(k), v })), (v) => `${num(v, 1)} s`, t('Length of the "sss" hiss in each session.')),
-    lineChart(t('Siren range'), stats.ranges.map(([k, lo, hi]) => ({ label: short(k), v: hi - lo })), (v) => t('{n} st', { n: Math.round(v) }), t('Half steps covered by your sirens.')),
+    lineChart(t('Siren range'), stats.ranges.map(([k, lo, hi]) => ({ label: short(k), v: hi - lo })), (v) => tn(Math.round(v), '{n} half step', '{n} half steps'), t('Half steps covered by your sirens.')),
   );
   $('#notemap').replaceChildren(...Array.from({ length: settings.high - settings.low + 1 }, (_, i) => {
     const m = settings.low + i, r = stats.notes[m], cell = h('div', {}, midiName(m), h('br'), r ? pct(r[0] / r[1]) : '–');
@@ -1696,7 +1732,15 @@ function replaceFromBackup(b) {
   persist(); location.reload();
 }
 
-function render() { renderHud(); renderHome(); renderVoice(); renderCourse(); renderProgress(); renderSongs(); }
+// One broken record must not blank every tab: a section that throws is logged and left empty.
+const SECTIONS = [[() => renderHud(), []], [() => renderHome(), ['#quests', '#chest', '#planList']], [() => renderVoice(), ['#voice']],
+  [() => renderCourse(), ['#units']], [() => renderProgress(), ['#tiers', '#tiles', '#charts', '#notemap', '#badges']],
+  [() => renderSongs(), ['#songPicks', '#songXmas', '#songFolk', '#songClassic', '#songSk']]];
+function render() {
+  for (const [draw, boxes] of SECTIONS) {
+    try { draw(); } catch (e) { console.error(e); boxes.forEach((s) => $(s).replaceChildren()); }
+  }
+}
 
 function goTab(name) {
   document.querySelectorAll('nav.tabs button').forEach((x) => {

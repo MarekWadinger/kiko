@@ -497,6 +497,7 @@ function draw(t) {
     if (m % 12 === 0) { g.fillStyle = '#ffffff30'; g.fillRect(0, y(m) + rowH / 2, W, 1); }
     if (!black && rowH > 6) { g.fillStyle = '#ffffff55'; g.fillText(midiName(m), 4, y(m)); }
   }
+  const words = []; // drawn last, over the pitch line, so a syllable never hides under it
   for (const s of targets) {
     const x0 = x(s.t0), x1 = x(s.t1);
     if (x1 < 0 || x0 > W) continue;
@@ -507,10 +508,7 @@ function draw(t) {
       const next = targets.find((o) => o.w && o.t0 > s.t0 && o.listen === s.listen);
       const room = next ? x(next.t0) - x0 - 6 : W;
       const below = y(s.midi) + rowH * 0.45 + 20, ty = below > H - 14 ? y(s.midi) - rowH * 0.45 - 20 : below;
-      g.font = `800 ${eng.words ? 30 : 17}px system-ui`;
-      g.fillStyle = t >= s.t0 && t <= s.t1 ? '#ffd166' : t > s.t1 ? '#ffffff70' : '#fff';
-      g.fillText(s.w, x0, ty, Math.max(24, room));
-      g.font = `${Math.min(12, rowH * 0.85)}px system-ui`;
+      words.push([s.w, x0, ty, Math.max(24, room), t >= s.t0 && t <= s.t1 ? '#ffd166' : t > s.t1 ? '#ffffff70' : '#fff']);
     }
     else if (!s.listen && x1 - x0 > 28 && rowH > 9) { g.fillStyle = '#000a'; g.fillText(noOctave(s.midi), x0 + 4, y(s.midi)); }
     if (s.score !== undefined && !s.w) { // songs show the verdict by colour only: their notes are too short for labels
@@ -531,6 +529,16 @@ function draw(t) {
     const tgt = targets.find((s) => !s.listen && b.t >= s.t0 && b.t <= s.t1);
     g.strokeStyle = devColor(Math.abs(b.m - (tgt ? tgt.midi : Math.round(b.m))) * 100);
     g.beginPath(); g.moveTo(x(a.t), y(a.m)); g.lineTo(x(b.t), y(b.m)); g.stroke();
+  }
+  // A dark outline keeps each syllable readable where the pitch line crosses it.
+  g.font = `800 ${eng.words ? 30 : 17}px system-ui`;
+  g.lineJoin = 'round';
+  g.lineWidth = 6;
+  g.strokeStyle = '#0b0d12';
+  for (const [w, wx, wy, max, color] of words) {
+    g.strokeText(w, wx, wy, max);
+    g.fillStyle = color;
+    g.fillText(w, wx, wy, max);
   }
 }
 
