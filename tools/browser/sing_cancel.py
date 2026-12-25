@@ -1,4 +1,4 @@
-"""Kiko Sing stops cleanly when an activity is closed while the mic warms up or a test runs.
+"""Kiko Sing stops cleanly when an activity is closed while it starts or a test runs.
 
 A song closed during the mic wait plays nothing afterwards and leaves no bars on the home screen;
 a double tap on Start opens one mic; voice setup closed mid-way puts back its pitch correction,
@@ -56,7 +56,7 @@ def run(browser, base, out):
     problems += [f"sing_cancel start: {e}" for e in errs]
     pg.context.close()
 
-    # A song closed while the mic warms up: nothing plays afterwards, nothing runs on the home screen.
+    # A song closed while it starts (mic warm-up or count-in): nothing plays afterwards, nothing runs on the home screen.
     pg, errs = open_app(browser, base)
     pg.click("#startBtn")
     pg.wait_for_timeout(600)
@@ -64,8 +64,8 @@ def run(browser, base, out):
     pg.wait_for_timeout(500)
     pg.evaluate("[...document.querySelectorAll('#actBtns button')].at(-1).click()")
     pg.wait_for_timeout(800)
-    if not pg.evaluate("singEngine.micWait > 0"):
-        problems.append("sing_cancel: the song did not wait for the mic, so this check proves nothing")
+    if pg.evaluate("document.querySelector('#act').hidden"):
+        problems.append("sing_cancel: the song never opened, so this check proves nothing")
     pg.evaluate("document.querySelector('#actClose').click()")
     before = started(pg)
     pg.wait_for_timeout(9000)

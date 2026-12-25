@@ -519,7 +519,14 @@ console.log('harmony ok');
     createGain() { return new Node(); } createOscillator() { return new Node(); } createBiquadFilter() { return new Node(); }
     createAnalyser() { return new Node(); } createMediaStreamSource() { return new Node(); } createPeriodicWave() { return {}; }
   };
-  const stream = () => ({ getAudioTracks: () => [{ readyState: 'live' }], getTracks: () => [{ stop() {} }] });
+  // tunable: the track takes new settings in place (applyConstraints); ignores: it accepts them but keeps its own.
+  let tunable = false, ignores = false;
+  const track = () => {
+    if (!tunable) return { readyState: 'live' };
+    const set = {};
+    return { readyState: 'live', getSettings: () => ({ ...set }), applyConstraints: async (c) => { if (!ignores) Object.assign(set, c); else set.autoGainControl = 'kept'; } };
+  };
+  const stream = () => { const tr = track(); return { getAudioTracks: () => [tr], getTracks: () => [{ stop() {} }] }; };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { getUserMedia: async (c) => {
     calls.gum.push(c.audio);
     await new Promise((r) => setTimeout(r, 20));
@@ -534,6 +541,7 @@ console.log('harmony ok');
   assert.equal(E.warmingAt(4600, 0, null), false, 'a silent mic stops blocking');
   assert.equal(E.warmingAt(2000, 0, 300), true, 'pitch reads sharp right after the signal starts');
   assert.equal(E.warmingAt(3400, 0, 300), false, 'settled 3 s after the signal');
+  assert.equal(E.warmingAt(400, 0, 300, 0), false, 'no settling when the context runs at the mic rate');
 
   // Two quick taps on Start open one mic and one AudioContext.
   await Promise.all([E.startAudio(), E.startAudio()]);
@@ -546,14 +554,13 @@ console.log('harmony ok');
   // A phrase and a song closed while the mic warms up play nothing and leave no bars.
   const p = E.phrase([60, 62], 0.5), s = E.song([{ m: 60, b: 0, d: 1 }], 0.5, { backing: true });
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(eng.micWait, 2, 'both wait for the mic');
+  assert.ok(E.warming(), 'both wait for the mic');
   E.cancel();
   await assert.rejects(never, E.Cancelled);
   await assert.rejects(p, E.Cancelled);
   await assert.rejects(s, E.Cancelled);
   assert.equal(calls.osc, 0, 'no note played after the close');
   assert.equal(eng.targets().length, 0, 'no bars after the close');
-  assert.equal(eng.micWait, 0);
 
   // A mode switch that fails leaves the working mic on, in its old mode.
   failMic = true;
@@ -567,6 +574,18 @@ console.log('harmony ok');
   assert.equal(calls.gum.at(-1).echoCancellation, true, 'same mode');
   await E.setAutoGain(true);
   assert.equal(calls.gum.at(-1).autoGainControl, true);
+  // A track that takes settings in place changes without a new capture (and its seconds of silence).
+  tunable = true;
+  await E.setMicMode('raw');
+  const opened = calls.gum.length;
+  await E.setAutoGain(false);
+  await E.setMicMode('voice');
+  assert.equal(calls.gum.length, opened, 'no new getUserMedia');
+  assert.equal(E.micSettings().echoCancellation, true, 'voice mode applied in place');
+  // A track that accepts settings but ignores them is reopened.
+  ignores = true;
+  await E.setAutoGain(true);
+  assert.equal(calls.gum.length, opened + 1, 'reopened');
   console.log('engine ok');
 }
 

@@ -302,14 +302,13 @@ const levelWord = (db) => (db < QUIET_DB ? ['bad', t('Too quiet: come closer')] 
 // quietSec: free speech needs longer, since a speaker stops to think between points.
 async function capture(g, { text = '', reps = 1, maxSec = null, rate = null, quietSec = 1.8 }) {
   const bar = h('i'), band = h('span', { className: 'band', style: `left:${meterPos(GOOD_DB[0])}%;width:${meterPos(GOOD_DB[1]) - meterPos(GOOD_DB[0])}%` });
-  const lvl = h('small', { className: 'lvl' }), left = h('small', { className: 'left' }), said = h('p', {}, t('Getting the microphone ready…'));
+  const lvl = h('small', { className: 'lvl' }), left = h('small', { className: 'left' }), said = h('p', {}, t('Speak now…'));
   const note = h('small', { className: 'small' }, t('It stops by itself when you go quiet.'));
   const live = h('div', { className: 'live' }, h('div', { className: 'meter' }, band, bar), h('div', { className: 'split meta' }, lvl, left), said, note);
   $('#actStage').replaceChildren(live);
   live.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // the how-to card can push the meter under the buttons
   if (!eng.mic) said.textContent = t('Microphone off ({error}). On iPhone: Settings › Apps › Safari › Microphone › Allow, then reopen the app.', { error: eng.error || t('not allowed') });
-  if (warming()) await g(micReady());
-  said.textContent = t('Speak now…');
+  if (warming()) await g(micReady()); // only right after the start screen: the mic's first silent seconds
   const limit = maxSec ?? Math.min(30, Math.max(5, (syllables(text, COURSE.lang) * reps) / 2 + 4));
   const rec = record(), asr = asrOn() ? listen(COURSE.asr, (s) => { said.className = 'heard'; said.textContent = s; }) : null;
   listening = true;
@@ -561,7 +560,7 @@ async function warmSteps(g, steps, title, progressOf = (i) => i / steps.length) 
       if (listens) checked++; // ponytail: without a mic a sound step can't be checked, so it can't block the star
       const note = h('p', { role: 'status', 'aria-live': 'polite' }), dot = h('span', { className: 'dot', 'aria-hidden': 'true' });
       $('#actStage').append(h('div', { className: 'live warm' }, dot, note));
-      note.textContent = listens ? t('Getting the microphone ready…') : t("Microphone off: Kiko can't hear this one.");
+      note.textContent = listens ? '' : t("Microphone off: Kiko can't hear this one.");
       if (listens) (async () => {
         await micReady(); // a fresh mic's first seconds of digital silence must not count against the step
         if (over) return;

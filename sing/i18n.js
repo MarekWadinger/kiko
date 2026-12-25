@@ -394,7 +394,6 @@ const SK = {
   'Your note is {note}. Sing {name} from it, following the bars.': 'Váš tón je {note}. Zaspievajte z neho „{name}“ podľa pruhov.',
 
   // ---------- set up my voice ----------
-  'Getting the microphone ready (it needs a few seconds to warm up)…': 'Pripravujem mikrofón (potrebuje pár sekúnd na zahriatie)…',
   'Speaker test: stay quiet while the phone plays {note}…': 'Test reproduktora: buďte ticho, kým telefón hrá tón {note}…',
   'Sing now: a steady "aaah" at normal volume…': 'Teraz spievajte: vyrovnané „aaah“ normálnou hlasitosťou…',
   'Soft singing': 'Tichý spev',
@@ -586,7 +585,6 @@ const SK = {
     'Mikrofón je vypnutý ({error}). Na iPhone: Nastavenia › Aplikácie › Safari › Mikrofón › Povoliť, potom aplikáciu znova otvorte.',
   'not allowed': 'nepovolený',
   'Audio is paused by the system ({state}). Tap anywhere to wake it.': 'Systém pozastavil zvuk ({state}). Ťuknite kamkoľvek a zvuk sa obnoví.',
-  'Microphone warming up…': 'Mikrofón sa zahrieva…',
   'The microphone sends pure silence. Close the app fully (swipe it away) and open it again.':
     'Mikrofón posiela úplné ticho. Aplikáciu úplne zatvorte (potiahnutím nahor) a znova ju otvorte.',
   'No mic': 'Bez mik.',

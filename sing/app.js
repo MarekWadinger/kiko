@@ -144,12 +144,6 @@ eng.onFrame.add(() => {
   const b = $('#actKiko');
   if (b.getAttribute('mood') === 'sing') b.level = eng.current === null ? 0 : Math.min(1, eng.rms * 12);
 });
-// A step waiting for the mic to warm up says so on the activity screen; with the stage shown, its mic line already does.
-let warmShown = false;
-eng.onFrame.add(() => {
-  const on = eng.micWait > 0 && !$('#act').hidden && $('#stage').parentNode !== $('#actStage');
-  if (on !== warmShown) $('#actTimer').textContent = (warmShown = on) ? t('Microphone warming up…') : '';
-});
 function pipSays(b, mood, text) {
   b.setAttribute('mood', mood);
   if (text) b.say(text, 3200);
@@ -469,7 +463,6 @@ const hiss = (thr) => new Promise((r) => {
 // to nothing, with a tap when it ends. The cutoff sits halfway (in dB) between the faintest hiss and the room.
 async function hissCalibrate(g, label = '') {
   const title = t('Calibrate hiss');
-  act({ title, step: label, text: t('Getting the microphone ready…') });
   await g(micReady());
   act({ title, step: label, text: t('Stay quiet for a moment…') });
   const room = await g(level(1.5));
@@ -780,7 +773,7 @@ const record = (sec) => new Promise((r) => {
 // Plays A3, A2 and A4 through the speaker and checks the mic hears them at the right pitch. The notes are exact, so a
 // steady miss is the device's own error (a resampling slip came out 89 cents sharp): save it as a correction.
 async function speakerTest(g) {
-  act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
+  act({ title: t('Set up my voice'), step: '1/5', stage: true, text: t('Getting the microphone ready…') });
   await g(setMicMode('raw')); // call-style processing cancels the phone's own speaker on purpose
   await g(micReady());
   const saved = eng.offset;
@@ -841,7 +834,7 @@ async function tryModes(g) {
   const cal = await speakerTest(g);
   const res = {};
   for (const [i, mode] of ['raw', 'voice'].entries()) {
-    act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Getting the microphone ready (it needs a few seconds to warm up)…') });
+    act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Getting the microphone ready…') });
     await g(setMicMode(mode));
     await g(micReady());
     act({ title: t('Set up my voice'), step: `${i + 2}/5`, stage: true, text: t('Sing now: a steady "aaah" at normal volume…') });
@@ -1201,7 +1194,6 @@ function setRange(lo, hi) {
 
 function rangeCheck() {
   run(async (g) => {
-    act({ title: t('Range check'), text: t('Getting the microphone ready…') });
     await g(micReady());
     const found = {};
     for (const [key, text] of [['lo', 'Sing down to your lowest comfortable note and hold it for a second. Try a few times, going a little lower each time.'],
