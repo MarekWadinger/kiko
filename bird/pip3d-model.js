@@ -30,7 +30,7 @@
 //             space: JP(J_HEAD) maps a world point into the head's rest space, and so on for each
 //             joint (J_<NAME> upper-cased). The renderer supplies the helpers (sdEllipsoid,
 //             sdRoundCone, sdCapsule, smin, sminK, rotX/Y/Z) and the uniforms uLid, uTilt, uJoy,
-//             uHat, uWing, uFluff.
+//             uHat, uPhones, uWing, uFluff.
 //   anchors   { joint, p } points the effects hang on: beakTip, beakBase (notes leave along this
 //             line), headTop ("?", confetti, sparkles), hatTop ("?" when festive), eyeL, eyeR (tear),
 //             centre, wingL, wingR (whoosh marks of a fast wingbeat).
@@ -102,6 +102,8 @@ const vec3 C_LEG = vec3(0.64, 0.65, 0.72);
 const vec3 C_EYE = vec3(0.04, 0.03, 0.04);
 const vec3 C_HAT = vec3(0.88, 0.16, 0.20);
 const vec3 C_FUR = vec3(0.98, 0.98, 0.98);
+const vec3 C_PHONE = vec3(0.49, 0.43, 1.0);
+const vec3 C_PAD = vec3(0.16, 0.17, 0.22);
 
 const vec3 HEAD_C = vec3(0.0, 0.97, 0.1);
 const vec3 HEAD_R = vec3(0.345, 0.325, 0.33);
@@ -340,6 +342,25 @@ float dHatFur(vec3 q) {
   return min(brim, pom) * HAT_S;
 }
 
+// Headphones in head rest space: a band over the crown and a cup on each side, behind the eyes.
+// The cups' ends hide inside the cups, so the band needs no end caps.
+const vec3 PH_C = vec3(0.0, 0.95, 0.02);
+float sdCylX(vec3 q, float r, float h) {
+  vec2 d = abs(vec2(length(q.yz), q.x)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+float dPhoneShell(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  float cup = sdCylX(a - vec3(0.405, 0.0, 0.0), 0.11, 0.03) - 0.02;
+  vec2 t = vec2(length(a.xy) - 0.4, a.z);
+  float band = max(length(t * vec2(1.0, 0.6)) - 0.028, -a.y);
+  return min(cup, band);
+}
+float dPhonePad(vec3 q) {
+  vec3 a = vec3(abs(q.x), q.y, q.z) - PH_C;
+  return sdCylX(a - vec3(0.35, 0.0, 0.0), 0.1, 0.025) - 0.025;
+}
+
 float map(vec3 p) {
   vec3 qb = JP(J_BODY), qh = JP(J_HEAD);
   float d = smin(dBody(qb), dHead(qh), 0.13);
@@ -352,7 +373,8 @@ float map(vec3 p) {
   d = min(d, dEyes(qh));
   d = smin(d, dLeg(JP(J_LEGL), 1.0), 0.03);
   d = smin(d, dLeg(JP(J_LEGR), -1.0), 0.03);
-  if (uHat > 0.5) { vec3 qt = JP(J_HAT); d = min(d, min(dHatRed(qt), dHatFur(qt))); }
+  if (uPhones > 0.5) d = min(d, min(dPhoneShell(qh), dPhonePad(qh)));
+  else if (uHat > 0.5) { vec3 qt = JP(J_HAT); d = min(d, min(dHatRed(qt), dHatFur(qt))); }
   return d;
 }
 
@@ -406,7 +428,11 @@ float mapMat(vec3 p, out vec4 mat) {
   if (dm < d) { d = dm; col = C_MOUTH; kind = 2.0; }
   float de = dEyes(qh);
   if (de < d) { d = de; col = eyeMat(qh, kind); }
-  if (uHat > 0.5) {
+  if (uPhones > 0.5) {
+    float ds = dPhoneShell(qh), dp = dPhonePad(qh);
+    if (ds < d) { d = ds; col = C_PHONE; kind = 4.0; }
+    if (dp < d) { d = dp; col = C_PAD; kind = 4.0; }
+  } else if (uHat > 0.5) {
     vec3 qa = JP(J_HAT);
     float dr = dHatRed(qa), df = dHatFur(qa);
     if (dr < d) { d = dr; col = C_HAT; kind = 4.0; }

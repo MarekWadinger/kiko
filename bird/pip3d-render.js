@@ -53,7 +53,7 @@ uniform vec3 uCamPos, uCamR, uCamU, uCamF;
 uniform vec4 uView;    // canvas px per box, canvas height px, box x of canvas left, box y of canvas top
 uniform vec4 uBound;   // world centre xyz, radius
 uniform vec4 uShadow;  // ground x, z, radius, strength
-uniform float uLid, uTilt, uJoy, uHat, uQuality;
+uniform float uLid, uTilt, uJoy, uHat, uPhones, uQuality;
 uniform vec2 uWing;    // lift of the left and right wing, degrees
 uniform float uFluff;  // 0 sleek .. 1 feathers puffed out (the poof); below 0 wet and slicked (the bath)
 #define JP(J) ((uJ[J] * vec4(p, 1.0)).xyz)
@@ -206,7 +206,7 @@ export function getRenderer() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uQuality', 'uWing', 'uFluff'])
+    for (const n of ['uJ', 'uCamPos', 'uCamR', 'uCamU', 'uCamF', 'uView', 'uBound', 'uShadow', 'uLid', 'uTilt', 'uJoy', 'uHat', 'uPhones', 'uQuality', 'uWing', 'uFluff'])
       U[n] = gl.getUniformLocation(prog, n);
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     shared = { gl, canvas, U, draw };
@@ -241,6 +241,7 @@ function draw(ctx, w, h, pxPerBox, f) {
   gl.uniform1f(U.uTilt, f.tilt);
   gl.uniform1f(U.uJoy, f.joy);
   gl.uniform1f(U.uHat, f.hat ? 1 : 0);
+  gl.uniform1f(U.uPhones, f.phones ? 1 : 0);
   gl.uniform1f(U.uQuality, f.quality);
   gl.uniform2fv(U.uWing, f.wing ?? [0, 0]);
   gl.uniform1f(U.uFluff, f.fluff ?? 0);

@@ -46,7 +46,7 @@ MediaDevices.prototype.getUserMedia = async () => {
   window.fakeSing = (f) => os.forEach(([o, h]) => o.frequency.setValueAtTime(f * h, c.currentTime));
   return d.stream;
 };
-localStorage.settings = JSON.stringify({ low: 45, high: 69, tol: 25, setupDone: '2026-12-01' });
+localStorage.settings = JSON.stringify({ low: 45, high: 69, tol: 25, setupDone: '2026-12-01', hpTip: '2026-12-01' });
 if (!localStorage.stats) localStorage.stats = JSON.stringify({ xp: 1350 });
 """
 # The fake singer follows the song's own clock: every 15 ms it sings the note due now, in the singer's key.
